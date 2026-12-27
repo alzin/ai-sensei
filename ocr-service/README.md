@@ -97,7 +97,7 @@ detector), cached per PDF.
 | `OCR_ARABIC_LANG`     | `arabic`| PaddleOCR lang for Arabic pages. |
 | `OCR_MIN_CONFIDENCE`  | `0.5`   | Recognition confidence floor.    |
 | `OCR_LAYOUT_MIN_SCORE`| `0.5`   | Layout region score floor.       |
-| `OCR_ENABLE_MKLDNN`   | `false` | Enable Paddle CPU MKLDNN/oneDNN. |
+| `OCR_ENABLE_MKLDNN`   | `false` | Enable Paddle CPU MKLDNN/oneDNN. Roughly halves the time to read a page. Needs `paddlepaddle==3.2.2` as pinned: 3.3.0 and 3.3.1 crash with it on. Set `OCR_CPU_THREADS` to the vCPU count alongside it. |
 | `OCR_AUTH_TOKEN`      | *(empty)* | Shared secret required in the `X-OCR-Token` header (set `OCR_SERVICE_TOKEN` on the backend to the same value). Empty leaves the service open. |
 | `OCR_ALLOWED_URL_HOSTS` | *(empty)* | Comma-separated hosts PDFs may be fetched from, e.g. `s3.ap-northeast-1.amazonaws.com`. Empty allows any host. |
 | `OCR_RANGE_BLOCK_BYTES` | `32768` | Block size for range reads. |

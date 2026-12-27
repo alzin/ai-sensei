@@ -2,5 +2,8 @@ pypdfium2>=4.30
 numpy>=1.26,<2.3
 Pillow>=10.4
 
-paddlepaddle>=3.0
+# 3.3.0 and 3.3.1 crash with OCR_ENABLE_MKLDNN=true (PaddlePaddle/Paddle#77340);
+# 3.2.2 is the newest release where the oneDNN path works. Unpin once a
+# release carries the fix.
+paddlepaddle==3.2.2
 paddleocr>=3.0

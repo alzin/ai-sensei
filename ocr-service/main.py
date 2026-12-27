@@ -174,9 +174,11 @@ def _extract_pages(body: dict) -> dict:
     if key:
         known = _model_cache.get(key)
     rendered = renderer.render(pdf, pages)
+    rendered_at = time.time()
     model, detected, recognized = recognize_pages(
         ocr.recognize, [image for _, image in rendered], known
     )
+    recognized_at = time.time()
     if key and detected:
         _model_cache[key] = detected
     out_pages = []
@@ -185,11 +187,15 @@ def _extract_pages(body: dict) -> dict:
         lines = group_into_lines(items)
         out_pages.append({"page_number": page_number, "text": to_page_text(lines, regions, model)})
     log.info(
-        "extracted %d page(s) with %s model%s in %dms · fetched %d of %d pdf bytes in %d range request(s)",
+        "extracted %d page(s) with %s model%s in %dms (fetch+render %dms, text %dms, layout %dms)"
+        " · fetched %d of %d pdf bytes in %d range request(s)",
         len(out_pages),
         model,
         " (detected from these pages)" if detected else "",
         int((time.time() - started) * 1000),
+        int((rendered_at - started) * 1000),
+        int((recognized_at - rendered_at) * 1000),
+        int((time.time() - recognized_at) * 1000),
         pdf.bytes_fetched - fetched_before,
         pdf.size,
         pdf.requests_made - requests_before,
