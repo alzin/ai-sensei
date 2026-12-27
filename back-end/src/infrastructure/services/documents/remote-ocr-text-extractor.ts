@@ -12,9 +12,8 @@ interface RemotePage {
 }
 interface ExtractResponse {
   pages: RemotePage[];
-}
-interface DetectModelResponse {
-  model?: string;
+  /** Set when the service chose the model from this request's pages. */
+  detected_model?: string | null;
 }
 
 // Only "no instance free right now" is retried here. Everything else — a
@@ -62,33 +61,20 @@ export class RemoteOcrTextExtractor implements DocumentTextExtractor {
 
     const result = await this.call<ExtractResponse>("/extract-pages", body, options?.signal);
     const pages = result.pages ?? [];
+    if (!options?.model && result.detected_model) {
+      options?.onDetectedModel?.(result.detected_model);
+    }
 
     this.logger
       .scope("remote-ocr")
       .info(
         `extracted ${pages.length}/${pageNumbers.length} page(s) via s3-url in ` +
-        `${Date.now() - started}ms (model=${options?.model ?? "auto"})`
+        `${Date.now() - started}ms (model=${options?.model ?? `auto→${result.detected_model ?? "undecided"}`})`
       );
 
     return pages
       .map((page) => ({ pageNumber: page.page_number, text: page.text }))
       .sort((a, b) => a.pageNumber - b.pageNumber);
-  }
-
-  async resolveModel(pdfUrl: string, signal?: AbortSignal): Promise<string | null> {
-    try {
-      const result = await this.call<DetectModelResponse>(
-        "/detect-model",
-        { url: pdfUrl },
-        signal
-      );
-      return result.model ?? null;
-    } catch (error) {
-      this.logger
-        .scope("remote-ocr")
-        .warn("model detection unavailable — falling back to per-request detection", error);
-      return null;
-    }
   }
 
   private async call<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {

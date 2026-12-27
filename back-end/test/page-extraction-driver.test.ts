@@ -170,3 +170,26 @@ test("one bad page is tried once per attempt and does not sink the rest", async 
   assert.deepEqual(file?.failed, [2]);
   assert.deepEqual(Object.keys(file?.pages ?? {}).sort(), ["1", "3"]);
 });
+
+test("pages go out without a model until one page settles it for the rest", async () => {
+  const sent: Array<{ page: number; model: string | undefined }> = [];
+  const extractor: DocumentTextExtractor = {
+    async extractPages(_url, pages, options): Promise<DocumentPage[]> {
+      for (const page of pages) sent.push({ page, model: options?.model });
+      // Page 1 is a sparse cover the OCR service cannot judge; page 2 can.
+      if (!options?.model && !pages.includes(1)) options?.onDetectedModel?.("arabic");
+      return pages.map((pageNumber) => ({ documentId: "doc", pageNumber, text: `page ${pageNumber}` }));
+    }
+  };
+  const { store, drive } = setup(extractor, { concurrency: 2 });
+
+  await drive(6);
+
+  const modelFor = (page: number): string | undefined =>
+    sent.find((call) => call.page === page)?.model;
+  assert.equal(sent.length, 6, "every page is requested exactly once, with no separate probe");
+  assert.equal(modelFor(1), undefined);
+  assert.equal(modelFor(2), undefined);
+  for (const page of [3, 4, 5, 6]) assert.equal(modelFor(page), "arabic");
+  assert.equal((await store.read("user", "doc"))?.file.done, true);
+});

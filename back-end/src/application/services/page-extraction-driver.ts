@@ -4,7 +4,10 @@ import { PageWriteBuffer } from "@/application/services/page-write-buffer";
 import type { DocumentPagesFile } from "@/domain/entities/document-pages";
 import { pagesNeedingWork } from "@/domain/entities/document-pages";
 import { NotFoundError } from "@/domain/errors/app-error";
-import type { DocumentTextExtractor } from "@/domain/services/document-text-extractor";
+import type {
+  DocumentTextExtractor,
+  ExtractPagesOptions
+} from "@/domain/services/document-text-extractor";
 import type { FileStorage } from "@/domain/services/file-storage";
 
 export interface PageExtractionDriverOptions {
@@ -21,6 +24,11 @@ export interface PageExtractionDriverOptions {
   readonly flushEveryPages: number;
   readonly flushEveryMs: number;
   readonly activeReportIntervalMs: number;
+}
+
+/** The OCR model for one drive: unset until a page has enough text to tell. */
+interface DocumentModel {
+  value: string | null;
 }
 
 /** Tracks back-to-back failures across the workers of one drive. */
@@ -70,7 +78,10 @@ export class PageExtractionDriver {
       contentType: "application/pdf"
     });
 
-    const model = await this.resolveModel(pdfUrl, session);
+    // The first requests go out without a model, so every OCR instance starts
+    // working at once. The first page with enough text to judge settles the
+    // model for the rest of the document.
+    const model: DocumentModel = { value: null };
 
     const buffer = new PageWriteBuffer(
       this.pagesStore,
@@ -88,8 +99,7 @@ export class PageExtractionDriver {
     const concurrency = this.normalized(this.options.concurrency);
     log.info(
       `document ${documentId} · driving extraction of ${pageCount} page(s) · ` +
-      `${concurrency} worker(s) × ${this.normalized(this.options.batchSize)} page(s)/request` +
-      `${model ? ` · model=${model}` : ""}`
+      `${concurrency} worker(s) × ${this.normalized(this.options.batchSize)} page(s)/request`
     );
 
     const active = new Set<number>();
@@ -150,7 +160,7 @@ export class PageExtractionDriver {
     pdfUrl: string,
     targets: readonly number[],
     buffer: PageWriteBuffer,
-    model: string | null,
+    model: DocumentModel,
     active: Set<number>,
     breaker: CircuitBreaker
   ): Promise<void> {
@@ -179,7 +189,7 @@ export class PageExtractionDriver {
     pdfUrl: string,
     pages: number[],
     buffer: PageWriteBuffer,
-    model: string | null,
+    model: DocumentModel,
     active: Set<number>,
     breaker: CircuitBreaker
   ): Promise<void> {
@@ -190,10 +200,11 @@ export class PageExtractionDriver {
     }
 
     try {
-      const extracted = await this.extractor.extractPages(pdfUrl, pages, {
-        ...(model ? { model } : {}),
-        signal: session.signal
-      });
+      const extracted = await this.extractor.extractPages(
+        pdfUrl,
+        pages,
+        this.requestOptions(session, model)
+      );
       const textByPage = new Map(extracted.map((page) => [page.pageNumber, page.text]));
       await buffer.recordExtracted(
         pages.map((pageNumber) => ({
@@ -230,17 +241,18 @@ export class PageExtractionDriver {
     pdfUrl: string,
     pages: number[],
     buffer: PageWriteBuffer,
-    model: string | null,
+    model: DocumentModel,
     breaker: CircuitBreaker
   ): Promise<void> {
     const { documentId, queue, log } = session;
     for (const page of pages) {
       if (session.signal.aborted || breaker.tripped) return;
       try {
-        const extracted = await this.extractor.extractPages(pdfUrl, [page], {
-          ...(model ? { model } : {}),
-          signal: session.signal
-        });
+        const extracted = await this.extractor.extractPages(
+          pdfUrl,
+          [page],
+          this.requestOptions(session, model)
+        );
         const text = extracted.find((item) => item.pageNumber === page)?.text ?? "";
         await buffer.recordExtracted([{ pageNumber: page, text }]);
         queue.push({ event: "page-ready", data: { page } });
@@ -277,18 +289,16 @@ export class PageExtractionDriver {
     return () => clearInterval(timer);
   }
 
-  private async resolveModel(
-    pdfUrl: string,
-    session: PageExtractionSession
-  ): Promise<string | null> {
-    if (!this.extractor.resolveModel) return null;
-    try {
-      return await this.extractor.resolveModel(pdfUrl, session.signal);
-    } catch {
-      // Detection is an optimisation. Falling through leaves the OCR service
-      // detecting per request, exactly as it did before.
-      return null;
-    }
+  private requestOptions(session: PageExtractionSession, model: DocumentModel): ExtractPagesOptions {
+    if (model.value) return { model: model.value, signal: session.signal };
+    return {
+      signal: session.signal,
+      onDetectedModel: (detected) => {
+        if (model.value) return;
+        model.value = detected;
+        session.log.info(`document ${session.documentId} · OCR model settled · ${detected}`);
+      }
+    };
   }
 
   private retryBackoffMs(pass: number): number {

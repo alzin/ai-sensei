@@ -37,6 +37,7 @@ import numpy as np
 from assembly import group_into_lines
 from config import Settings
 from layout import LayoutEngine
+from model_choice import recognize_pages
 from ocr import OcrEngine
 from remote_pdf import RemotePdf, open_remote_pdf
 from render import PageRenderer
@@ -162,29 +163,38 @@ def _extract_pages(body: dict) -> dict:
 
     started = time.time()
     fetched_before, requests_before = pdf.bytes_fetched, pdf.requests_made
-    # The caller may pass the model it already resolved via /detect-model. The
-    # probe is deterministic for a given PDF, so this is the same choice the
-    # local detection would make — it just is not recomputed on every instance
-    # that has not seen this document before.
+    # The caller passes the model once it knows it. Until then the model is
+    # chosen from these very pages: the default-model reading doubles as the
+    # evidence, so no page is read just to detect the script.
     requested = body.get("model")
-    model = requested if requested in _VALID_MODELS else _choose_model(pdf)
+    known = requested if requested in _VALID_MODELS else None
+    key = None if known else pdf.fingerprint()
+    if key:
+        known = _model_cache.get(key)
     rendered = renderer.render(pdf, pages)
+    model, detected, recognized = recognize_pages(
+        ocr.recognize, [image for _, image in rendered], known
+    )
+    if key and detected:
+        _model_cache[key] = detected
     out_pages = []
-    for page_number, image in rendered:
-        items = ocr.recognize(image, model)
+    for (page_number, image), items in zip(rendered, recognized):
         regions = layout.detect(image)
         lines = group_into_lines(items)
         out_pages.append({"page_number": page_number, "text": to_page_text(lines, regions, model)})
     log.info(
-        "extracted %d page(s) with %s model in %dms · fetched %d of %d pdf bytes in %d range request(s)",
+        "extracted %d page(s) with %s model%s in %dms · fetched %d of %d pdf bytes in %d range request(s)",
         len(out_pages),
         model,
+        " (detected from these pages)" if detected else "",
         int((time.time() - started) * 1000),
         pdf.bytes_fetched - fetched_before,
         pdf.size,
         pdf.requests_made - requests_before,
     )
-    return {"pages": out_pages}
+    # `detected_model` is set only when these pages held enough text to judge
+    # (or an earlier request on this instance already judged the document).
+    return {"pages": out_pages, "model": model, "detected_model": detected or (known if key else None)}
 
 
 def _count_pages(body: dict) -> dict:
