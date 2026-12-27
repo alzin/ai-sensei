@@ -43,6 +43,7 @@ from remote_pdf import RemotePdf, open_remote_pdf
 from render import PageRenderer
 from script_detector import RecognitionSample, default_model_failed
 from text_assembly import to_page_text
+from text_layer import SAMPLE_HEIGHT, SAMPLE_WIDTH, agrees_with_image
 
 logging.basicConfig(
     level=logging.INFO,
@@ -176,23 +177,58 @@ def _extract_pages(body: dict) -> dict:
     key = None if known else f"path:{pdf.key}"
     if key:
         known = _model_cache.get(key)
-    rendered = renderer.render(pdf, pages)
+    rendered = renderer.render_pages(pdf, pages)
     rendered_at = time.time()
-    model, detected, recognized = recognize_pages(
-        ocr.recognize, [image for _, image in rendered], known
-    )
+    # Pages whose own text passes both tests are not recognised at all.
+    from_layer: dict[int, list] = {}
+    fallbacks: list[str] = []
+    for page in rendered:
+        layer = page.text_layer
+        if layer.items is None:
+            if layer.reason != "off":
+                fallbacks.append(f"p{page.page_number} {layer.reason}")
+            continue
+        accepted, score = agrees_with_image(
+            layer, page.image, ocr.recognize, _settings.text_layer_min_agreement
+        )
+        if accepted:
+            from_layer[page.page_number] = layer.items
+        else:
+            fallbacks.append(f"p{page.page_number} disagrees with the image ({score:.2f})")
+    to_recognize = [page for page in rendered if page.page_number not in from_layer]
+    if to_recognize:
+        model, detected, recognized = recognize_pages(
+            ocr.recognize, [page.image for page in to_recognize], known
+        )
+    else:
+        model, detected, recognized = known or "default", None, []
+    recognized_items = {page.page_number: items for page, items in zip(to_recognize, recognized)}
     recognized_at = time.time()
     if key and detected:
         _model_cache[key] = detected
     out_pages = []
-    for (page_number, image), items in zip(rendered, recognized):
-        regions = layout.detect(image)
-        lines = group_into_lines(items)
-        out_pages.append({"page_number": page_number, "text": to_page_text(lines, regions, model)})
+    for page in rendered:
+        regions = layout.detect(page.image)
+        if page.page_number in from_layer:
+            # The layer is already in logical order and in the document's own
+            # characters, so it is assembled as default-model text.
+            items, page_model, source = from_layer[page.page_number], "default", "text-layer"
+        else:
+            items, page_model, source = recognized_items[page.page_number], model, "ocr"
+        out_pages.append(
+            {
+                "page_number": page.page_number,
+                "text": to_page_text(group_into_lines(items), regions, page_model),
+                "source": source,
+            }
+        )
     log.info(
-        "extracted %d page(s) with %s model%s in %dms (fetch+render %dms, text %dms, layout %dms)"
+        "extracted %d page(s), %d from the text layer%s, with %s model%s in %dms"
+        " (fetch+render %dms, text %dms, layout %dms)"
         " · fetched %d of %d pdf bytes in %d range request(s)",
         len(out_pages),
+        len(from_layer),
+        f" (recognised instead: {'; '.join(fallbacks)})" if fallbacks else "",
         model,
         " (detected from these pages)" if detected else "",
         int((time.time() - started) * 1000),
@@ -227,6 +263,10 @@ def _warmup() -> None:
         blank = np.zeros((320, 320, 3), dtype="uint8")
         for model in _WARMUP_MODELS:
             _get_ocr().recognize(blank, model)
+        if _settings.text_layer and "default" in _WARMUP_MODELS:
+            # The text-layer check recognises a small sample of this exact shape.
+            sample = np.full((SAMPLE_HEIGHT, SAMPLE_WIDTH, 3), 255, dtype="uint8")
+            _get_ocr().recognize(sample, "default")
         log.info(
             "warmup complete in %.1fs (models=%s)", time.time() - started, ",".join(_WARMUP_MODELS)
         )
