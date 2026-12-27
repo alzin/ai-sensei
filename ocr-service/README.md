@@ -8,12 +8,35 @@ no Dockerfile** — flat files + a single entry point (`ocr`).
 ## Pipeline (all in Python)
 
 ```
-render (pypdfium2)                       PDF page → image
+render (pypdfium2)                       PDF page → image, plus the page's own text if it has any
+  → text layer check (text_layer.py)     use the page's own text when it can be trusted, else:
   → recognize (paddleocr: PaddleOCR)     detect + recognize text (+ boxes, scores)
   → layout (paddleocr: LayoutDetection)  regions (tables/figures/headers)
   → reading-order + RTL + normalize      ported from the backend TS
   → final page text
 ```
+
+### Pages that already contain their text
+
+A typed (not scanned) PDF carries its text and the position of every character.
+Reading that is exact and takes milliseconds; recognising the same page takes
+seconds. A page's own text is used only when it passes two tests, otherwise the
+page is recognised as before:
+
+1. **Structure** — the page is upright, has at least `OCR_TEXT_LAYER_MIN_CHARS`
+   characters, pictures cover no more than `OCR_TEXT_LAYER_MAX_IMAGE_COVER` of
+   it (a scan with hidden text, or figures whose labels are pixels), it has no
+   broken characters, and it is not right-to-left (those layers are often
+   stored in display order).
+2. **Agreement** — a 640×128 sample of the rendered page is recognised and
+   compared with the page's text for the same spot; they must be at least
+   `OCR_TEXT_LAYER_MIN_AGREEMENT` alike. This catches fonts with a wrong
+   character table, whose text looks clean but is not what the page shows.
+
+Layout detection and reading order run the same way on both kinds of page.
+Each returned page says where its text came from: `"source": "text-layer"` or
+`"ocr"`, and the request log line counts both and gives the reason for every
+page that was recognised instead.
 
 OCR/layout use the official package exactly like the course:
 
@@ -28,7 +51,8 @@ layout = LayoutDetection(); boxes = layout.predict(img)[0]['boxes']  # label / s
 ```
 main.py            entry point def ocr(request); model auto-select; returns text
 remote_pdf.py      reads the PDF by HTTP range — only the bytes a page needs
-render.py          pypdfium2 → 150dpi page images
+render.py          pypdfium2 → 150dpi page images (+ the page's own text)
+text_layer.py      decides whether a page's own text can replace recognition
 ocr.py             official PaddleOCR (detect + recognize)
 layout.py          official PaddleOCR LayoutDetection
 reading_order.py   port of ReadingOrderBuilder (columns/tables/reading order)
@@ -98,6 +122,10 @@ detector), cached per PDF.
 | `OCR_MIN_CONFIDENCE`  | `0.5`   | Recognition confidence floor.    |
 | `OCR_LAYOUT_MIN_SCORE`| `0.5`   | Layout region score floor.       |
 | `OCR_ENABLE_MKLDNN`   | `false` | Enable Paddle CPU MKLDNN/oneDNN. Roughly halves the time to read a page. Needs `paddlepaddle==3.2.2` as pinned: 3.3.0 and 3.3.1 crash with it on. Set `OCR_CPU_THREADS` to the vCPU count alongside it. |
+| `OCR_TEXT_LAYER`     | `true`  | Use a page's own text when it passes both tests above. `false` recognises every page. |
+| `OCR_TEXT_LAYER_MIN_CHARS` | `80` | Fewer characters than this and the page is recognised. |
+| `OCR_TEXT_LAYER_MAX_IMAGE_COVER` | `0.25` | Share of the page that pictures may cover. |
+| `OCR_TEXT_LAYER_MIN_AGREEMENT` | `0.7` | How alike (0–1) the page's text and the recognised sample must be. |
 | `OCR_AUTH_TOKEN`      | *(empty)* | Shared secret required in the `X-OCR-Token` header (set `OCR_SERVICE_TOKEN` on the backend to the same value). Empty leaves the service open. |
 | `OCR_ALLOWED_URL_HOSTS` | *(empty)* | Comma-separated hosts PDFs may be fetched from, e.g. `s3.ap-northeast-1.amazonaws.com`. Empty allows any host. |
 | `OCR_RANGE_BLOCK_BYTES` | `32768` | Block size for range reads. |
