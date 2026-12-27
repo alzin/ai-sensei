@@ -4,6 +4,7 @@ import type { IdGenerator } from "@/domain/services/id-generator";
 import type { UploadValidator } from "@/domain/logic/upload-validator";
 import type { FileNaming } from "@/domain/logic/file-naming";
 import type { Logger } from "@/domain/services/logger";
+import type { OcrPrewarmer } from "@/domain/services/ocr-prewarmer";
 
 export interface CreateUploadUrlInput {
   readonly userId: string;
@@ -25,7 +26,8 @@ export class CreateUploadUrlUseCase {
     private readonly validator: UploadValidator,
     private readonly naming: FileNaming,
     private readonly idGenerator: IdGenerator,
-    private readonly logger: Logger
+    private readonly logger: Logger,
+    private readonly prewarmer?: OcrPrewarmer
   ) { }
 
   async execute(input: CreateUploadUrlInput): Promise<CreateUploadUrlResult> {
@@ -45,6 +47,11 @@ export class CreateUploadUrlUseCase {
     const key = `${input.userId}/${documentId}/${this.naming.safe(input.filename)}`;
     const url = await this.storage.presignPut(key, contentType);
     log.info(`issued presigned PUT for documentId=${documentId}`);
+
+    // The browser now spends several seconds sending the file to storage and
+    // registering it. Start the OCR instances meanwhile, so their model load
+    // overlaps with that instead of delaying the first page.
+    await this.prewarmer?.prewarm().catch(() => undefined);
 
     return { documentId, key, url, contentType };
   }

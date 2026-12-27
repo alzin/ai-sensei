@@ -58,6 +58,7 @@ import { PdfiumPageRenderer } from "@/infrastructure/services/documents/pdfium-p
 import { PaddleOcrTextExtractor } from "@/infrastructure/services/documents/paddle-ocr-text-extractor";
 import { HfVlTextExtractor } from "@/infrastructure/services/documents/hf-vl-text-extractor";
 import { DocLayoutRegionDetector } from "@/infrastructure/services/documents/doclayout-region-detector";
+import { RemoteOcrPrewarmer } from "@/infrastructure/services/documents/remote-ocr-prewarmer";
 import { RemoteOcrTextExtractor } from "@/infrastructure/services/documents/remote-ocr-text-extractor";
 
 import { StoragePageCache } from "@/infrastructure/services/cache/storage-page-cache";
@@ -198,7 +199,8 @@ export async function buildContainer(): Promise<Container> {
     uploadValidator,
     fileNaming,
     idGenerator,
-    logger
+    logger,
+    new RemoteOcrPrewarmer(ENV_CONFIG, logger)
   );
   const registerUpload = new RegisterUploadUseCase(
     documentRepository,
