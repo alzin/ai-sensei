@@ -74,8 +74,11 @@ _WARMUP_MODELS = [
     for model in re.split(r"[,:;\s]+", os.getenv("OCR_WARMUP_MODELS", "default,arabic"))
     if model in _VALID_MODELS
 ]
+_WARMUP_WAIT_S = 90
 _warmup_started = False
 _warmup_lock = threading.Lock()
+# Set once the engines are built (or warmup gave up), so /warmup can wait on it.
+_warmup_done = threading.Event()
 
 # Shared secret the backend sends as X-OCR-Token. Empty keeps the service open,
 # as it was — set it (and OCR_SERVICE_TOKEN on the backend) to close it.
@@ -231,6 +234,29 @@ def _warmup() -> None:
         # Warmup is an optimisation; a failure here must not stop the service
         # from starting, since the lazy path still works.
         log.warning("warmup failed (engines will load on first request): %s", error)
+    finally:
+        _warmup_done.set()
+
+
+def _warmup_route(body: dict) -> dict:
+    """Holds the request open while this instance's engines are being built.
+
+    The backend calls this while an upload is on its way, so instances load
+    their models then instead of when the first page is asked for. Holding the
+    request is the point: Cloud Run only gives the instance CPU while it is
+    serving one. `hold_ms` caps the hold, because an instance takes one request
+    at a time and a page request would otherwise queue behind this one.
+    """
+    started = time.time()
+    try:
+        hold_s = float(body.get("hold_ms", _WARMUP_WAIT_S * 1000)) / 1000
+    except (TypeError, ValueError):
+        hold_s = _WARMUP_WAIT_S
+    hold_s = max(0.0, min(_WARMUP_WAIT_S, hold_s))
+    if not _WARMUP_ENABLED and not _warmup_done.is_set():
+        _warmup()
+    ready = _warmup_done.wait(timeout=hold_s)
+    return {"ready": ready, "waited_ms": int((time.time() - started) * 1000)}
 
 
 def _ensure_warmup() -> None:
@@ -281,6 +307,8 @@ def ocr(request):
             return _extract_pages(body)
         if path.endswith("/detect-model"):
             return _detect_model_route(body)
+        if path.endswith("/warmup"):
+            return _warmup_route(body)
     except ValueError as error:
         return ({"error": str(error)}, 400)
     except KeyError as error:
