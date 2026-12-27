@@ -61,10 +61,12 @@ export class PageExtractionWatcher {
         return;
       }
 
+      // A held lease means a worker is alive, even while it has no page in
+      // flight yet (it downloads and renders the file first).
       if (
-        active.length === 0 &&
         requeues < MAX_REQUEUES &&
-        Date.now() - lastEnqueueAt >= REQUEUE_INTERVAL_MS
+        Date.now() - lastEnqueueAt >= REQUEUE_INTERVAL_MS &&
+        !(await this.lease.isHeld(userId, documentId))
       ) {
         lastEnqueueAt = Date.now();
         requeues += 1;
