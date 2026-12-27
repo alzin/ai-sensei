@@ -35,11 +35,11 @@ interface DocumentModel {
   value: string | null;
   readonly votes: Map<string, number>;
   /**
-   * Default-model readings of pages that held too little text to judge (a
-   * cover, a chapter title). Stored text is never overwritten, so these wait
-   * here until the document's model is known.
+   * Pages with too little text to judge (a cover, a chapter title). They are
+   * stored as the default model read them, and read again if the document
+   * turns out to need another model.
    */
-  readonly held: Map<number, string>;
+  readonly undecided: Set<number>;
 }
 
 /** Tracks back-to-back failures across the workers of one drive. */
@@ -92,7 +92,7 @@ export class PageExtractionDriver {
     // The first requests go out without a model, so every OCR instance starts
     // working at once. Each such page is read with the model its own text
     // calls for; once pages agree, later requests are told the model.
-    const model: DocumentModel = { value: null, votes: new Map(), held: new Map() };
+    const model: DocumentModel = { value: null, votes: new Map(), undecided: new Set() };
 
     const buffer = new PageWriteBuffer(
       this.pagesStore,
@@ -131,7 +131,7 @@ export class PageExtractionDriver {
         }
 
         await this.runPool(session, pdfUrl, targets, buffer, model, active, breaker);
-        await this.releaseHeld(session, pdfUrl, buffer, model, true);
+        await this.rereadUndecided(session, pdfUrl, buffer, model, breaker);
         await buffer.flush();
       }
 
@@ -215,21 +215,18 @@ export class PageExtractionDriver {
       const request = this.requestOptions(session, model);
       const extracted = await this.extractor.extractPages(pdfUrl, pages, request.options);
       const textByPage = new Map(extracted.map((page) => [page.pageNumber, page.text]));
-      breaker.success();
-      if (request.judged()) {
-        await buffer.recordExtracted(
-          pages.map((pageNumber) => ({
-            pageNumber,
-            text: textByPage.get(pageNumber) ?? ""
-          }))
-        );
-        for (const page of pages) {
-          queue.push({ event: "page-ready", data: { page } });
-        }
-      } else {
-        for (const page of pages) model.held.set(page, textByPage.get(page) ?? "");
+      await buffer.recordExtracted(
+        pages.map((pageNumber) => ({
+          pageNumber,
+          text: textByPage.get(pageNumber) ?? ""
+        }))
+      );
+      for (const page of pages) {
+        queue.push({ event: "page-ready", data: { page } });
       }
-      await this.releaseHeld(session, pdfUrl, buffer, model, false);
+      breaker.success();
+      if (!request.judged()) for (const page of pages) model.undecided.add(page);
+      await this.rereadUndecided(session, pdfUrl, buffer, model, breaker);
     } catch (error) {
       if (session.signal.aborted) return;
       log.warn(`document ${documentId} · batch [${pages.join(", ")}] extraction failed`, error);
@@ -265,14 +262,11 @@ export class PageExtractionDriver {
         const request = this.requestOptions(session, model);
         const extracted = await this.extractor.extractPages(pdfUrl, [page], request.options);
         const text = extracted.find((item) => item.pageNumber === page)?.text ?? "";
+        await buffer.recordExtracted([{ pageNumber: page, text }]);
+        queue.push({ event: "page-ready", data: { page } });
         breaker.success();
-        if (request.judged()) {
-          await buffer.recordExtracted([{ pageNumber: page, text }]);
-          queue.push({ event: "page-ready", data: { page } });
-        } else {
-          model.held.set(page, text);
-        }
-        await this.releaseHeld(session, pdfUrl, buffer, model, false);
+        if (!request.judged()) model.undecided.add(page);
+        await this.rereadUndecided(session, pdfUrl, buffer, model, breaker);
       } catch (error) {
         if (session.signal.aborted) return;
         breaker.failure();
@@ -306,8 +300,8 @@ export class PageExtractionDriver {
   }
 
   /**
-   * Options for one OCR request, and whether its pages' reading can be stored
-   * as it comes back: yes when the model was given or the pages had enough
+   * Options for one OCR request, and whether its pages were read with a model
+   * chosen on evidence: yes when the model was given or the pages had enough
    * text to pick one, no when they were too sparse to judge.
    */
   private requestOptions(
@@ -335,40 +329,39 @@ export class PageExtractionDriver {
   }
 
   /**
-   * Stores the held sparse pages once the document's model is known, or at
-   * the end of a pass (`force`) if it never was. If the document needs another
-   * model than the default, those pages are read again with it first.
+   * Once the document is known to need another model than the default, reads
+   * its sparse pages again with that model and replaces their stored text.
    */
-  private async releaseHeld(
+  private async rereadUndecided(
     session: PageExtractionSession,
     pdfUrl: string,
     buffer: PageWriteBuffer,
     model: DocumentModel,
-    force: boolean
+    breaker: CircuitBreaker
   ): Promise<void> {
-    if (model.held.size === 0 || (!model.value && !force)) return;
-    const held = [...model.held].sort(([a], [b]) => a - b);
-    model.held.clear();
+    if (!model.value || model.undecided.size === 0) return;
+    const pages = [...model.undecided].sort((a, b) => a - b);
+    model.undecided.clear();
+    if (model.value === "default") return;
 
-    for (const [page, defaultText] of held) {
-      let text = defaultText;
-      if (model.value && model.value !== "default" && !session.signal.aborted) {
-        try {
-          const extracted = await this.extractor.extractPages(pdfUrl, [page], {
-            model: model.value,
-            signal: session.signal
-          });
-          text = extracted.find((item) => item.pageNumber === page)?.text ?? defaultText;
-        } catch (error) {
-          session.log.warn(
-            `document ${session.documentId} · page ${page} re-read with ${model.value} failed · ` +
-            `keeping the default reading`,
-            error
-          );
-        }
+    for (const page of pages) {
+      if (session.signal.aborted || breaker.tripped) return;
+      try {
+        const extracted = await this.extractor.extractPages(pdfUrl, [page], {
+          model: model.value,
+          signal: session.signal
+        });
+        const text = extracted.find((item) => item.pageNumber === page)?.text;
+        if (text === undefined) continue;
+        await buffer.recordExtracted([{ pageNumber: page, text, replace: true }]);
+        session.queue.push({ event: "page-ready", data: { page } });
+      } catch (error) {
+        session.log.warn(
+          `document ${session.documentId} · page ${page} re-read with ${model.value} failed · ` +
+          `keeping the default reading`,
+          error
+        );
       }
-      await buffer.recordExtracted([{ pageNumber: page, text }]);
-      session.queue.push({ event: "page-ready", data: { page } });
     }
   }
 

@@ -168,7 +168,9 @@ def _extract_pages(body: dict) -> dict:
     # evidence, so no page is read just to detect the script.
     requested = body.get("model")
     known = requested if requested in _VALID_MODELS else None
-    key = None if known else pdf.fingerprint()
+    # Keyed by the object's storage path, which costs nothing to compute; the
+    # content fingerprint would fetch the file's head and tail first.
+    key = None if known else f"path:{pdf.key}"
     if key:
         known = _model_cache.get(key)
     rendered = renderer.render(pdf, pages)
