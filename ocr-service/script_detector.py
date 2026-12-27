@@ -36,21 +36,25 @@ def _cjk_count(text: str) -> int:
     )
 
 
-def default_model_failed(samples: list[RecognitionSample]) -> bool:
+def judge_default_model(samples: list[RecognitionSample]) -> str | None:
+    """"default" or "arabic" when the samples are enough to tell, else None."""
     confident = [s for s in samples if s.confidence >= _MIN_CONFIDENCE]
     if len(confident) < _MIN_CONFIDENT_BOXES:
-        return False
+        return None
 
     letters = sum(_letter_count(s.text) for s in confident)
     if letters == 0:
-        return False
+        return None
 
     if _cjk_count("".join(s.text for s in confident)) / letters >= _CJK_GUARD_RATIO:
-        return False
+        return "default"
 
     if letters / len(confident) < _MAX_LETTERS_PER_BOX:
-        return True
-
+        return "arabic"
 
     mean_confidence = sum(s.confidence for s in confident) / len(confident)
-    return mean_confidence < _MIN_MEAN_CONFIDENCE
+    return "arabic" if mean_confidence < _MIN_MEAN_CONFIDENCE else "default"
+
+
+def default_model_failed(samples: list[RecognitionSample]) -> bool:
+    return judge_default_model(samples) == "arabic"

@@ -170,3 +170,66 @@ test("one bad page is tried once per attempt and does not sink the rest", async 
   assert.deepEqual(file?.failed, [2]);
   assert.deepEqual(Object.keys(file?.pages ?? {}).sort(), ["1", "3"]);
 });
+
+/** Records the model each request carried; `verdict` is what the OCR service detects per page. */
+function detectingExtractor(verdict: (page: number) => string | null) {
+  const sent: Array<{ page: number; model: string | undefined }> = [];
+  const extractor: DocumentTextExtractor = {
+    async extractPages(_url, pages, options): Promise<DocumentPage[]> {
+      for (const page of pages) sent.push({ page, model: options?.model });
+      const detected = options?.model ? null : verdict(pages[0]!);
+      if (detected) options?.onDetectedModel?.(detected);
+      const reader = options?.model ?? detected ?? "default";
+      return pages.map((pageNumber) => ({
+        documentId: "doc",
+        pageNumber,
+        text: `page ${pageNumber} via ${reader}`
+      }));
+    }
+  };
+  const modelsFor = (page: number): Array<string | undefined> =>
+    sent.filter((call) => call.page === page).map((call) => call.model);
+  return { extractor, sent, modelsFor };
+}
+
+test("an ordinary document is requested once per page, with no separate probe", async () => {
+  const { extractor, sent, modelsFor } = detectingExtractor(() => "default");
+  const { store, drive } = setup(extractor, { concurrency: 2 });
+
+  await drive(6);
+
+  assert.equal(sent.length, 6);
+  assert.deepEqual(modelsFor(1), [undefined]);
+  assert.deepEqual(modelsFor(2), [undefined]);
+  for (const page of [3, 4, 5, 6]) assert.deepEqual(modelsFor(page), ["default"]);
+  assert.equal((await store.read("user", "doc"))?.file.done, true);
+});
+
+test("an Arabic document settles on two pages and re-reads its sparse cover", async () => {
+  // Page 1 is a cover with too little text to judge.
+  const { extractor, modelsFor } = detectingExtractor((page) => (page === 1 ? null : "arabic"));
+  const { store, drive } = setup(extractor, { concurrency: 2 });
+
+  await drive(6);
+
+  assert.deepEqual(modelsFor(1), [undefined, "arabic"], "cover read again once the model is known");
+  assert.deepEqual(modelsFor(2), [undefined]);
+  assert.deepEqual(modelsFor(3), [undefined], "one vote is not enough to settle");
+  for (const page of [4, 5, 6]) assert.deepEqual(modelsFor(page), ["arabic"]);
+  const pages = (await store.read("user", "doc"))?.file.pages ?? {};
+  assert.equal(pages["1"], "page 1 via arabic");
+});
+
+test("one odd page does not set the model for the whole document", async () => {
+  // Page 2 alone looks like a script the default model cannot read.
+  const { extractor, sent, modelsFor } = detectingExtractor((page) =>
+    page === 2 ? "arabic" : "default"
+  );
+  const { drive } = setup(extractor, { concurrency: 2 });
+
+  await drive(6);
+
+  assert.equal(sent.length, 6);
+  assert.ok(!sent.some((call) => call.model === "arabic"));
+  assert.deepEqual(modelsFor(6), ["default"]);
+});

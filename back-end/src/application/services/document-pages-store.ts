@@ -6,6 +6,12 @@ import type { Logger } from "@/domain/services/logger";
 export interface PageEntry {
   readonly pageNumber: number;
   readonly text: string;
+  /**
+   * Stored page text is first-write-wins, so two workers reading the same
+   * page cannot flip it. Set this for a deliberate second reading that must
+   * take the place of the first.
+   */
+  readonly replace?: boolean;
 }
 
 export interface MergeOptions {
@@ -91,7 +97,7 @@ export class DocumentPagesStore {
   ): DocumentPagesFile {
     const pages: Record<string, string> = { ...(existing?.pages ?? {}) };
     for (const entry of entries) {
-      if (pages[String(entry.pageNumber)] === undefined) {
+      if (entry.replace || pages[String(entry.pageNumber)] === undefined) {
         pages[String(entry.pageNumber)] = entry.text;
       }
     }
