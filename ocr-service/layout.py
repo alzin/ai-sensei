@@ -18,6 +18,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from config import Settings
+from inference_lock import INFERENCE_LOCK
 
 log = logging.getLogger("layout")
 
@@ -50,7 +51,8 @@ class LayoutEngine:
 
     def detect(self, image: np.ndarray) -> list[Region]:
         try:
-            result = self._engine.predict(image)
+            with INFERENCE_LOCK:
+                result = self._engine.predict(image)
             if not result:
                 return []
             regions: list[Region] = []

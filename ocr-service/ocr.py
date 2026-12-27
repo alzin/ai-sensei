@@ -19,6 +19,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from config import Settings
+from inference_lock import INFERENCE_LOCK
 
 log = logging.getLogger("ocr")
 
@@ -68,13 +69,15 @@ class OcrEngine:
                 if model == "arabic"
                 else self._s.recognition_model_name
             )
-            engine = PaddleOCR(**kwargs)
+            with INFERENCE_LOCK:
+                engine = PaddleOCR(**kwargs)
             self._engines[model] = engine
             return engine
 
     def recognize(self, image: np.ndarray, model: str) -> list[OcrItem]:
         engine = self._engine(model)
-        result = engine.predict(image)
+        with INFERENCE_LOCK:
+            result = engine.predict(image)
         if not result:
             return []
 
