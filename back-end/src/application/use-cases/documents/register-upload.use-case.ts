@@ -7,6 +7,7 @@ import type { FileNaming } from "@/domain/logic/file-naming";
 import type { PdfCompressor } from "@/domain/services/pdf-compressor";
 import type { ExtractionQueue } from "@/domain/services/extraction-queue";
 import type { Logger } from "@/domain/services/logger";
+import type { OcrPrewarmer } from "@/domain/services/ocr-prewarmer";
 
 export interface RegisterUploadInput {
   readonly userId: string;
@@ -29,7 +30,8 @@ export class RegisterUploadUseCase {
     private readonly naming: FileNaming,
     private readonly compressor: PdfCompressor,
     private readonly extractionQueue: ExtractionQueue,
-    private readonly logger: Logger
+    private readonly logger: Logger,
+    private readonly prewarmer?: OcrPrewarmer
   ) { }
 
   async execute(input: RegisterUploadInput): Promise<RegisterUploadResult> {
@@ -58,7 +60,16 @@ export class RegisterUploadUseCase {
     }
 
     const contentType = input.mimeType || this.validator.defaultContentType(validation.kind);
-    const storedSize = await this.shrinkStoredFile(key, contentType, meta.size);
+    // Compressing and saving takes seconds; OCR instances load their models
+    // meanwhile and are let go just before extraction needs them.
+    const releaseOcr = this.startPrewarm(pageCount);
+    let storedSize: number;
+    try {
+      storedSize = await this.shrinkStoredFile(key, contentType, meta.size);
+    } catch (error) {
+      releaseOcr();
+      throw error;
+    }
 
     const now = new Date().toISOString();
     const record: DocumentRecord = {
@@ -77,7 +88,11 @@ export class RegisterUploadUseCase {
       error: null
     };
 
-    await this.repository.save(record);
+    try {
+      await this.repository.save(record);
+    } finally {
+      releaseOcr();
+    }
     log.info(`registered documentId=${input.documentId} · ${pageCount} page(s) · ${storedSize} bytes`);
 
     try {
@@ -90,6 +105,14 @@ export class RegisterUploadUseCase {
     }
 
     return { documentId: input.documentId, status: record.status };
+  }
+
+  private startPrewarm(pageCount: number): () => void {
+    try {
+      return this.prewarmer?.registering(pageCount) ?? (() => undefined);
+    } catch {
+      return () => undefined;
+    }
   }
 
   private async shrinkStoredFile(

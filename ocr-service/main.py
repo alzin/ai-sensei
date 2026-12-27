@@ -238,18 +238,24 @@ def _warmup() -> None:
         _warmup_done.set()
 
 
-def _warmup_route() -> dict:
-    """Holds the request open until this instance's engines are built.
+def _warmup_route(body: dict) -> dict:
+    """Holds the request open while this instance's engines are being built.
 
-    The backend calls this when an upload starts, so instances load their
-    models while the file is still on its way to storage instead of when the
-    first page is asked for. Holding the request is the point: Cloud Run only
-    gives the instance CPU while it is serving one.
+    The backend calls this while an upload is on its way, so instances load
+    their models then instead of when the first page is asked for. Holding the
+    request is the point: Cloud Run only gives the instance CPU while it is
+    serving one. `hold_ms` caps the hold, because an instance takes one request
+    at a time and a page request would otherwise queue behind this one.
     """
     started = time.time()
+    try:
+        hold_s = float(body.get("hold_ms", _WARMUP_WAIT_S * 1000)) / 1000
+    except (TypeError, ValueError):
+        hold_s = _WARMUP_WAIT_S
+    hold_s = max(0.0, min(_WARMUP_WAIT_S, hold_s))
     if not _WARMUP_ENABLED and not _warmup_done.is_set():
         _warmup()
-    ready = _warmup_done.wait(timeout=_WARMUP_WAIT_S)
+    ready = _warmup_done.wait(timeout=hold_s)
     return {"ready": ready, "waited_ms": int((time.time() - started) * 1000)}
 
 
@@ -302,7 +308,7 @@ def ocr(request):
         if path.endswith("/detect-model"):
             return _detect_model_route(body)
         if path.endswith("/warmup"):
-            return _warmup_route()
+            return _warmup_route(body)
     except ValueError as error:
         return ({"error": str(error)}, 400)
     except KeyError as error:

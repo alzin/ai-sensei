@@ -194,13 +194,14 @@ export async function buildContainer(): Promise<Container> {
   });
 
   // ─── Application use cases ───────────────────────────────────────────────
+  const ocrPrewarmer = new RemoteOcrPrewarmer(ENV_CONFIG, logger);
   const createUploadUrl = new CreateUploadUrlUseCase(
     fileStorage,
     uploadValidator,
     fileNaming,
     idGenerator,
     logger,
-    new RemoteOcrPrewarmer(ENV_CONFIG, logger)
+    ocrPrewarmer
   );
   const registerUpload = new RegisterUploadUseCase(
     documentRepository,
@@ -209,7 +210,8 @@ export async function buildContainer(): Promise<Container> {
     fileNaming,
     pdfCompressor,
     extractionQueue,
-    logger
+    logger,
+    ocrPrewarmer
   );
   const loadLessonPages = new LoadLessonPagesUseCase(
     fileStorage,
