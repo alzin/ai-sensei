@@ -9,6 +9,7 @@ import { RegisterUploadUseCase } from "@/application/use-cases/documents/registe
 import { LoadLessonPagesUseCase } from "@/application/use-cases/documents/load-lesson-pages.use-case";
 import { PrepareLessonPagesUseCase } from "@/application/use-cases/documents/prepare-lesson-pages.use-case";
 import { ExtractDocumentPagesUseCase } from "@/application/use-cases/documents/extract-document-pages.use-case";
+import { CompressStoredPdfUseCase } from "@/application/use-cases/documents/compress-stored-pdf.use-case";
 import { RunExtractionJobUseCase } from "@/application/use-cases/documents/run-extraction-job.use-case";
 import { DocumentPagesStore } from "@/application/services/document-pages-store";
 import { ExtractionLease } from "@/application/services/extraction-lease";
@@ -208,7 +209,6 @@ export async function buildContainer(): Promise<Container> {
     fileStorage,
     uploadValidator,
     fileNaming,
-    pdfCompressor,
     extractionQueue,
     logger,
     ocrPrewarmer
@@ -272,7 +272,15 @@ export async function buildContainer(): Promise<Container> {
     ENV_CONFIG.MAX_PAGE_EXTRACTION_ATTEMPTS,
     Math.max(15_000, Math.floor((ENV_CONFIG.EXTRACTION_LEASE_TTL_SECONDS * 1000) / 3))
   );
-  inProcessQueue?.setRunner((job) => runExtractionJob.execute(job));
+  const compressStoredPdf = new CompressStoredPdfUseCase(
+    documentRepository,
+    fileStorage,
+    pdfCompressor,
+    logger
+  );
+  inProcessQueue?.setRunner((job) =>
+    job.kind === "compress" ? compressStoredPdf.execute(job) : runExtractionJob.execute(job)
+  );
   const streamChat = new StreamChatUseCase(
     documentRepository,
     tutorService,
@@ -323,7 +331,7 @@ export async function buildContainer(): Promise<Container> {
       getCurrentUser,
       logger
     ),
-    internal: new InternalController(runExtractionJob),
+    internal: new InternalController(runExtractionJob, compressStoredPdf),
     requireAuth,
     requireWorkerToken,
     logger

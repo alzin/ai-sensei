@@ -126,6 +126,7 @@ export class RunExtractionJobUseCase {
 
     if (pendingAfter === 0) {
       log.info(`document ${documentId} · extraction complete`);
+      await this.queueCompression(userId, documentId);
       return { status: "done", remaining: 0 };
     }
 
@@ -140,6 +141,23 @@ export class RunExtractionJobUseCase {
     log.info(`document ${documentId} · ${pendingAfter} page(s) left · queueing continuation`);
     await this.queue.enqueue({ userId, documentId });
     return { status: "continued", remaining: pendingAfter };
+  }
+
+  /**
+   * The stored PDF is shrunk only now, as its own task: nothing reads the
+   * file in ranges any more, and the task gets a full request of its own.
+   */
+  private async queueCompression(userId: string, documentId: string): Promise<void> {
+    try {
+      await this.queue.enqueue(
+        { userId, documentId, kind: "compress" },
+        { dedupeKey: `compress-${documentId}` }
+      );
+    } catch (error) {
+      this.logger
+        .scope("extraction-job")
+        .warn(`document ${documentId} · could not queue compression`, error);
+    }
   }
 
   private async readPages(userId: string, documentId: string): Promise<DocumentPagesFile | null> {
