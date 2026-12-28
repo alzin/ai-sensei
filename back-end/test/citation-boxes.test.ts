@@ -96,6 +96,61 @@ test("repeated words are taken at their next occurrence down the page", () => {
   assert.deepEqual(wrapped.map((citation) => citation.quote), ["nucleus", "wall"]);
 });
 
+test("a repeated sentence is taken at its nearest copy, even when that copy is broken across lines", () => {
+  // The same two sentences appear twice: first wrapped over lines, later on one line.
+  const text = [
+    "Engineers plan reservoirs. Water moves in a cycle. Heat from the sun",
+    "turns water into vapour. Rain falls again.",
+    "Table 1",
+    "Water moves in a cycle. Heat from the sun turns water into vapour."
+  ].join("\n");
+  const page: DocumentPage = { pageNumber: 1, text };
+  const found = resolver.resolve(
+    [
+      { pageNumber: 1, quote: "Water moves in a cycle." },
+      { pageNumber: 1, quote: "Heat from the sun turns water into vapour." }
+    ],
+    [page]
+  );
+  const first = text.indexOf("Water moves in a cycle.");
+  const wrapped = text.indexOf("Heat from the sun");
+  assert.deepEqual(
+    found.map((citation) => citation.start),
+    [first, wrapped]
+  );
+  assert.equal(found[1]!.quote, "Heat from the sun\nturns water into vapour.");
+});
+
+test("a quote that overlaps the previous one is found where it overlaps", () => {
+  const text = "a continuous cycle. Heat rises.\nLater: cycle. Heat rises.";
+  const found = resolver.resolve(
+    [
+      { pageNumber: 1, quote: "continuous cycle." },
+      { pageNumber: 1, quote: "cycle. Heat rises." }
+    ],
+    [{ pageNumber: 1, text }]
+  );
+  assert.deepEqual(
+    found.map((citation) => citation.start),
+    [text.indexOf("continuous"), text.indexOf("cycle.")]
+  );
+});
+
+test("the same words cited twice in a row move on to their next copy", () => {
+  const text = "the cell wall\nthe cell membrane";
+  const found = resolver.resolve(
+    [
+      { pageNumber: 1, quote: "cell" },
+      { pageNumber: 1, quote: "cell" }
+    ],
+    [{ pageNumber: 1, text }]
+  );
+  assert.deepEqual(
+    found.map((citation) => citation.start),
+    [text.indexOf("cell"), text.lastIndexOf("cell")]
+  );
+});
+
 test("positions of the wrong shape are dropped", () => {
   assert.equal(validPageBoxes([1, 2, 3]), undefined);
   assert.equal(validPageBoxes([0, 4, 1, 1, "x", 1]), undefined);
