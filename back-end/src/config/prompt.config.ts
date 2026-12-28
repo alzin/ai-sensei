@@ -77,6 +77,7 @@ CITATIONS:
 [[2]] page=<PAGE> "another short verbatim quote copied word-for-word from that page"
 
 Rules for the citations block:
+- If a quote's words appear more than once on that page, add the words right next to them until the quote appears only once.
 - Replace <PAGE> with the REAL page number the quote came from — the number in the "===== PAGE N =====" header above the text you quoted in the lesson material.
 `;
 

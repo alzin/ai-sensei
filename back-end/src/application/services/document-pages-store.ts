@@ -6,6 +6,8 @@ import type { Logger } from "@/domain/services/logger";
 export interface PageEntry {
   readonly pageNumber: number;
   readonly text: string;
+  /** Where the text sits on the page (see DocumentPage.boxes). */
+  readonly boxes?: number[];
   /**
    * Stored page text is first-write-wins, so two workers reading the same
    * page cannot flip it. Set this for a deliberate second reading that must
@@ -96,9 +98,14 @@ export class DocumentPagesStore {
     options?: MergeOptions
   ): DocumentPagesFile {
     const pages: Record<string, string> = { ...(existing?.pages ?? {}) };
+    const boxes: Record<string, number[]> = { ...(existing?.boxes ?? {}) };
     for (const entry of entries) {
-      if (entry.replace || pages[String(entry.pageNumber)] === undefined) {
-        pages[String(entry.pageNumber)] = entry.text;
+      const key = String(entry.pageNumber);
+      if (entry.replace || pages[key] === undefined) {
+        pages[key] = entry.text;
+        // Positions index the text they came with, so they change with it.
+        if (entry.boxes?.length) boxes[key] = entry.boxes;
+        else delete boxes[key];
       }
     }
     const failed = new Set<number>(existing?.failed ?? []);
@@ -122,6 +129,7 @@ export class DocumentPagesStore {
       pageCount,
       done: this.computeDone(pageCount, pages, failed, attempts),
       pages,
+      ...(Object.keys(boxes).length > 0 ? { boxes } : {}),
       failed: failedList,
       attempts
     };
@@ -155,11 +163,16 @@ export class DocumentPagesStore {
         typeof raw.attempts === "object" && raw.attempts !== null
           ? (raw.attempts as Record<string, number>)
           : {};
+      const boxes =
+        typeof raw.boxes === "object" && raw.boxes !== null
+          ? (raw.boxes as Record<string, number[]>)
+          : undefined;
       return {
         version: 1,
         pageCount,
         done: this.computeDone(pageCount, pages, new Set(failed), attempts),
         pages,
+        ...(boxes ? { boxes } : {}),
         failed,
         attempts
       };

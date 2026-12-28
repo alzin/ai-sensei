@@ -3,6 +3,8 @@ export interface DocumentPagesFile {
   readonly pageCount: number;
   readonly done: boolean;
   readonly pages: Record<string, string>;
+  /** Positions of each page's text (see DocumentPage.boxes), by page number. */
+  readonly boxes?: Record<string, number[]>;
   readonly failed: number[];
   readonly attempts: Record<string, number>;
 }
