@@ -26,10 +26,12 @@ export class CitationResolver {
 
     const resolved: Citation[] = [];
     const seen = new Set<string>();
-    // Where the previous citation on each page ended. A reply walks down a
-    // page, so words that occur several times are taken at their next
-    // occurrence after it, not always at their first.
-    const lastEnd = new Map<number, number>();
+    // Just past where the previous citation on each page began. A reply
+    // walks down a page, so words that occur several times are taken at
+    // their next occurrence from there, not always at their first. Counting
+    // from the start, not the end, keeps a quote that overlaps the previous
+    // one in reach.
+    const searchFrom = new Map<number, number>();
 
     for (const candidate of candidates) {
       const page = pageByNumber.get(candidate.pageNumber);
@@ -37,11 +39,11 @@ export class CitationResolver {
       if (!page || !quote || !CitationResolver.longEnough(quote)) {
         continue;
       }
-      const span = this.locator.locate(page.text, quote, lastEnd.get(page.pageNumber) ?? 0);
+      const span = this.locator.locate(page.text, quote, searchFrom.get(page.pageNumber) ?? 0);
       if (!span) {
         continue;
       }
-      lastEnd.set(page.pageNumber, span.end);
+      searchFrom.set(page.pageNumber, span.start + 1);
       const key = `${page.pageNumber}:${span.start}:${span.end}`;
       if (seen.has(key)) {
         continue;
