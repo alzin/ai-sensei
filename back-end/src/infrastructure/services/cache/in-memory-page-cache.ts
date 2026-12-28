@@ -1,19 +1,19 @@
-import type { PageCache } from "@/domain/services/page-cache";
+import type { CachedPage, PageCache } from "@/domain/services/page-cache";
 
 export class InMemoryPageCache implements PageCache {
-  private readonly byUser = new Map<string, Map<string, string>>();
+  private readonly byUser = new Map<string, Map<string, CachedPage>>();
 
-  async get(userId: string, documentId: string, pageNumber: number): Promise<string | undefined> {
+  async get(userId: string, documentId: string, pageNumber: number): Promise<CachedPage | undefined> {
     return this.byUser.get(userId)?.get(this.keyOf(documentId, pageNumber));
   }
 
-  async set(userId: string, documentId: string, pageNumber: number, text: string): Promise<void> {
+  async set(userId: string, documentId: string, pageNumber: number, page: CachedPage): Promise<void> {
     let pages = this.byUser.get(userId);
     if (!pages) {
       pages = new Map();
       this.byUser.set(userId, pages);
     }
-    pages.set(this.keyOf(documentId, pageNumber), text);
+    pages.set(this.keyOf(documentId, pageNumber), page);
   }
 
   async retain(userId: string, documentId: string, pageNumbers: number[]): Promise<void> {

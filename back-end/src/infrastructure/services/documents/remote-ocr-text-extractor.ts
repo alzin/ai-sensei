@@ -5,10 +5,13 @@ import type {
   ExtractPagesOptions
 } from "@/domain/services/document-text-extractor";
 import type { Logger } from "@/domain/services/logger";
+import { validPageBoxes } from "@/domain/logic/citation/citation-boxes";
 
 interface RemotePage {
   page_number: number;
   text: string;
+  /** Where each piece of `text` sits on the page (see DocumentPage.boxes). */
+  boxes?: unknown;
 }
 interface ExtractResponse {
   pages: RemotePage[];
@@ -73,7 +76,10 @@ export class RemoteOcrTextExtractor implements DocumentTextExtractor {
       );
 
     return pages
-      .map((page) => ({ pageNumber: page.page_number, text: page.text }))
+      .map((page): DocumentPage => {
+        const boxes = validPageBoxes(page.boxes);
+        return { pageNumber: page.page_number, text: page.text, ...(boxes ? { boxes } : {}) };
+      })
       .sort((a, b) => a.pageNumber - b.pageNumber);
   }
 

@@ -10,25 +10,47 @@ export class QuoteLocator {
     private readonly similarity: TokenSimilarity
   ) { }
 
-  locate(pageText: string, quote: string): Span | null {
-    const direct = pageText.indexOf(quote);
+  /**
+   * `after` is a position in the page the match should preferably follow: of
+   * several exact occurrences, the first at or beyond it wins, and the page's
+   * first occurrence is used when there is none.
+   */
+  locate(pageText: string, quote: string, after = 0): Span | null {
+    const direct = QuoteLocator.indexOfPreferring(pageText, quote, after);
     if (direct !== -1) {
       return { start: direct, end: direct + quote.length };
     }
     return (
-      this.matchCollapsed(pageText, this.normalizer.collapseWhitespace(quote)) ??
-      this.matchLoose(pageText, quote)
+      this.matchCollapsed(pageText, this.normalizer.collapseWhitespace(quote), after) ??
+      this.matchLoose(pageText, quote, after)
     );
   }
 
-  private matchCollapsed(pageText: string, target: string): Span | null {
+  private static indexOfPreferring(text: string, target: string, from: number): number {
+    const later = from > 0 ? text.indexOf(target, from) : -1;
+    return later !== -1 ? later : text.indexOf(target);
+  }
+
+  /** The first index of `offsets` that maps to `position` or beyond. */
+  private static normalizedFrom(offsets: number[], position: number): number {
+    if (position <= 0) return 0;
+    const index = offsets.findIndex((offset) => offset >= position);
+    return index === -1 ? offsets.length : index;
+  }
+
+  private matchCollapsed(pageText: string, target: string, after: number): Span | null {
     if (!target) {
       return null;
     }
     const { normalized, offsets } = this.normalizer.collapseWithOffsets(pageText);
-    let index = normalized.indexOf(target);
+    const from = QuoteLocator.normalizedFrom(offsets, after);
+    let index = QuoteLocator.indexOfPreferring(normalized, target, from);
     if (index === -1) {
-      index = normalized.toLowerCase().indexOf(target.toLowerCase());
+      index = QuoteLocator.indexOfPreferring(
+        normalized.toLowerCase(),
+        target.toLowerCase(),
+        from
+      );
     }
     if (index === -1) {
       return null;
@@ -36,14 +58,18 @@ export class QuoteLocator {
     return this.normalizer.mapToSpan(offsets, index, target.length, pageText.length);
   }
 
-  private matchLoose(pageText: string, quote: string): Span | null {
+  private matchLoose(pageText: string, quote: string, after: number): Span | null {
     const { normalized: looseQuote } = this.normalizer.looseWithOffsets(quote);
     if (!looseQuote) {
       return null;
     }
     const { normalized: loosePage, offsets } = this.normalizer.looseWithOffsets(pageText);
 
-    const direct = loosePage.indexOf(looseQuote);
+    const direct = QuoteLocator.indexOfPreferring(
+      loosePage,
+      looseQuote,
+      QuoteLocator.normalizedFrom(offsets, after)
+    );
     if (direct !== -1) {
       return this.normalizer.mapToSpan(offsets, direct, looseQuote.length, pageText.length);
     }

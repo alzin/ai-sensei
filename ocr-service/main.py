@@ -13,6 +13,7 @@ Entry point: `ocr` (functions-framework). Routes on request path:
   POST /count-pages    → { count }          · body: { url }
   POST /detect-model   → { model }          · body: { url }
   POST /extract-pages  → { pages:[...] }    · body: { url, pages, model? }
+                         each page: { page_number, text, boxes, source }
 
 `model` on /extract-pages is the choice /detect-model already made for this
 document. Passing it skips a two-page probe that every fresh instance would
@@ -42,7 +43,7 @@ from ocr import OcrEngine
 from remote_pdf import RemotePdf, open_remote_pdf
 from render import PageRenderer
 from script_detector import RecognitionSample, default_model_failed
-from text_assembly import to_page_text
+from text_assembly import to_page
 from text_layer import SAMPLE_HEIGHT, SAMPLE_WIDTH, agrees_with_image
 
 logging.basicConfig(
@@ -215,12 +216,12 @@ def _extract_pages(body: dict) -> dict:
             items, page_model, source = from_layer[page.page_number], "default", "text-layer"
         else:
             items, page_model, source = recognized_items[page.page_number], model, "ocr"
+        height, width = page.image.shape[:2]
+        text, boxes = to_page(group_into_lines(items), regions, page_model, width, height)
+        # `boxes` says where each piece of `text` sits on the page (see
+        # text_assembly.to_page), so a quote from it can be highlighted.
         out_pages.append(
-            {
-                "page_number": page.page_number,
-                "text": to_page_text(group_into_lines(items), regions, page_model),
-                "source": source,
-            }
+            {"page_number": page.page_number, "text": text, "boxes": boxes, "source": source}
         )
     log.info(
         "extracted %d page(s), %d from the text layer%s, with %s model%s in %dms"

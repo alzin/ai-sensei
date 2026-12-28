@@ -1,120 +1,149 @@
-import type { DocumentCitation } from "@/types";
-
 /**
- * Re-locates a citation's quote inside the page text built from the PDF.js
- * text layer. Backend `start/end` offsets are computed on the backend's own
- * OCR page text, whose character order can diverge from the front-end text
- * map (especially on multi-column pages), so highlights anchored on the quote
- * itself are more reliable. Falls back to the backend offsets when the quote
- * cannot be found.
+ * Finds a citation's quote inside the page text built from the PDF.js text
+ * layer. Used only when the server sent no boxes for the citation.
+ *
+ * The server's character offsets are never used here: they index the
+ * server's own page text, whose order and spacing differ from this one, so
+ * applying them would highlight unrelated words. A quote that cannot be
+ * found yields no spans, and nothing is drawn.
  */
-export function relocateCitation(
-  pageText: string,
-  citation: DocumentCitation
-): DocumentCitation {
-  const span = locateQuote(pageText, citation.quote);
-  return span ? { ...citation, ...span } : citation;
-}
 
-interface Span {
+export interface TextSpan {
   start: number;
   end: number;
 }
 
-function locateQuote(pageText: string, quote: string): Span | null {
-  if (!quote) return null;
-  const direct = pageText.indexOf(quote);
-  if (direct !== -1) {
-    return { start: direct, end: direct + quote.length };
+interface Normalized {
+  text: string;
+  /** For each character of `text`, its index in the original string. */
+  offsets: number[];
+}
+
+type Normalizer = (value: string) => Normalized;
+
+/** Share of a multi-line quote that must be found for a partial highlight. */
+const MIN_FOUND_SHARE = 0.6;
+const MIN_BARE_LENGTH = 4;
+const MIN_BARE_LENGTH_CJK = 2;
+const CJK = /[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\uff66-\uff9f]/;
+
+export function locateCitationSpans(pageText: string, quote: string): TextSpan[] {
+  if (!pageText || !quote.trim()) return [];
+  const page = new PageIndex(pageText);
+
+  const whole = page.find(quote, 0);
+  if (whole) return [whole];
+
+  // The quote runs over several lines of the server's text. Where the page
+  // has columns side by side, this text interleaves them, so those lines are
+  // not next to each other here: find them one by one, in order.
+  const lines = quote
+    .split(/\n+/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (lines.length < 2) return [];
+
+  const spans: TextSpan[] = [];
+  let cursor = 0;
+  let found = 0;
+  let total = 0;
+  for (const line of lines) {
+    total += line.length;
+    const span = page.find(line, cursor) ?? page.find(line, 0);
+    if (!span) continue;
+    spans.push(span);
+    found += line.length;
+    cursor = span.end;
   }
-  return (
-    matchCollapsed(pageText, quote.replace(/\s+/g, " ").trim()) ??
-    matchLoose(pageText, quote)
-  );
+  return found >= total * MIN_FOUND_SHARE ? spans : [];
 }
 
-/** Whitespace-insensitive, then case-insensitive match (mirrors backend QuoteLocator). */
-function matchCollapsed(pageText: string, target: string): Span | null {
-  if (!target) return null;
-  const { normalized, offsets } = collapseWithOffsets(pageText);
-  let index = normalized.indexOf(target);
-  if (index === -1) {
-    index = normalized.toLowerCase().indexOf(target.toLowerCase());
+/** The page text under each normalisation, built on first use. */
+class PageIndex {
+  private readonly cache = new Map<Normalizer, Normalized>();
+
+  constructor(private readonly pageText: string) { }
+
+  find(quote: string, from: number): TextSpan | null {
+    const direct = this.pageText.indexOf(quote, from);
+    if (direct !== -1) return { start: direct, end: direct + quote.length };
+    return (
+      this.findWith(collapse, quote, from, 1) ??
+      this.findWith(loose, quote, from, 1) ??
+      // Last: letters and digits only, no gaps at all. Some PDFs store one
+      // letter per piece, which puts a space between every letter here.
+      this.findWith(bare, quote, from, CJK.test(quote) ? MIN_BARE_LENGTH_CJK : MIN_BARE_LENGTH)
+    );
   }
-  if (index === -1) return null;
-  return mapToSpan(offsets, index, target.length, pageText.length);
-}
 
-/** Letters/digits-only match, tolerant of punctuation differences. */
-function matchLoose(pageText: string, quote: string): Span | null {
-  const { normalized: looseQuote } = looseWithOffsets(quote);
-  if (!looseQuote) return null;
-  const { normalized: loosePage, offsets } = looseWithOffsets(pageText);
-  const index = loosePage.indexOf(looseQuote);
-  if (index === -1) return null;
-  return mapToSpan(offsets, index, looseQuote.length, pageText.length);
-}
-
-function collapseWithOffsets(text: string): { normalized: string; offsets: number[] } {
-  let normalized = "";
-  const offsets: number[] = [];
-  let inWhitespace = false;
-  for (let i = 0; i < text.length; i += 1) {
-    const char = text[i]!;
-    if (/\s/.test(char)) {
-      if (!inWhitespace && normalized.length > 0) {
-        normalized += " ";
-        offsets.push(i);
-      }
-      inWhitespace = true;
-    } else {
-      normalized += char;
-      offsets.push(i);
-      inWhitespace = false;
+  private findWith(
+    normalize: Normalizer,
+    quote: string,
+    from: number,
+    minLength: number
+  ): TextSpan | null {
+    const target = normalize(quote).text;
+    if (target.length < minLength) return null;
+    let page = this.cache.get(normalize);
+    if (!page) {
+      page = normalize(this.pageText);
+      this.cache.set(normalize, page);
     }
+    const index = page.text.indexOf(target, firstAtOrAfter(page.offsets, from));
+    if (index === -1) return null;
+    const start = page.offsets[index];
+    const last = page.offsets[index + target.length - 1];
+    if (start === undefined || last === undefined) return null;
+    return { start, end: Math.min(this.pageText.length, last + 1) };
   }
-  return trimTrailingSpace(normalized, offsets);
 }
 
-function looseWithOffsets(text: string): { normalized: string; offsets: number[] } {
-  let normalized = "";
+function firstAtOrAfter(offsets: number[], from: number): number {
+  if (from <= 0) return 0;
+  let low = 0;
+  let high = offsets.length;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (offsets[mid]! < from) low = mid + 1;
+    else high = mid;
+  }
+  return low;
+}
+
+/** Runs of whitespace become one space; case is ignored. */
+function collapse(value: string): Normalized {
+  return build(value, (char) => (/\s/.test(char) ? "gap" : char.toLowerCase()));
+}
+
+/** Letters and digits only, with one space where anything else stood. */
+function loose(value: string): Normalized {
+  return build(value, (char) => (/[\p{L}\p{N}]/u.test(char) ? char.toLowerCase() : "gap"));
+}
+
+/** Letters and digits only, nothing between them. */
+function bare(value: string): Normalized {
+  return build(value, (char) => (/[\p{L}\p{N}]/u.test(char) ? char.toLowerCase() : "drop"));
+}
+
+function build(value: string, classify: (char: string) => string): Normalized {
+  let text = "";
   const offsets: number[] = [];
-  let inGap = true;
-  for (let i = 0; i < text.length; i += 1) {
-    const char = text[i]!;
-    if (/[\p{L}\p{N}]/u.test(char)) {
-      normalized += char.toLowerCase();
-      offsets.push(i);
-      inGap = false;
-    } else if (!inGap) {
-      normalized += " ";
-      offsets.push(i);
-      inGap = true;
+  let gapAt = -1;
+  for (let i = 0; i < value.length; i += 1) {
+    const kind = classify(value[i]!);
+    if (kind === "drop") continue;
+    if (kind === "gap") {
+      if (text.length > 0 && gapAt === -1) gapAt = i;
+      continue;
     }
+    if (gapAt !== -1) {
+      text += " ";
+      offsets.push(gapAt);
+      gapAt = -1;
+    }
+    // Lower-casing can change a character's length; keep one offset per unit.
+    for (let k = 0; k < kind.length; k += 1) offsets.push(i);
+    text += kind;
   }
-  return trimTrailingSpace(normalized, offsets);
-}
-
-function mapToSpan(
-  offsets: number[],
-  normalizedStart: number,
-  normalizedLength: number,
-  pageLength: number
-): Span | null {
-  const start = offsets[normalizedStart];
-  const endIndex = normalizedStart + normalizedLength - 1;
-  if (start === undefined || endIndex >= offsets.length) return null;
-  const lastChar = offsets[endIndex];
-  if (lastChar === undefined) return null;
-  return { start, end: Math.min(pageLength, lastChar + 1) };
-}
-
-function trimTrailingSpace(
-  normalized: string,
-  offsets: number[]
-): { normalized: string; offsets: number[] } {
-  if (normalized.endsWith(" ")) {
-    return { normalized: normalized.slice(0, -1), offsets: offsets.slice(0, -1) };
-  }
-  return { normalized, offsets };
+  return { text, offsets };
 }

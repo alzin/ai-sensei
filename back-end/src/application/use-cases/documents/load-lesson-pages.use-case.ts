@@ -2,7 +2,7 @@ import type { DocumentPage } from "@/domain/entities/document";
 import { NotFoundError } from "@/domain/errors/app-error";
 import type { DocumentTextExtractor } from "@/domain/services/document-text-extractor";
 import type { FileStorage } from "@/domain/services/file-storage";
-import type { PageCache } from "@/domain/services/page-cache";
+import type { CachedPage, PageCache } from "@/domain/services/page-cache";
 import type { Logger } from "@/domain/services/logger";
 
 export interface LoadLessonPagesInput {
@@ -32,7 +32,7 @@ export class LoadLessonPagesUseCase {
       return [];
     }
 
-    const pages = new Map<number, string>();
+    const pages = new Map<number, CachedPage>();
     const missing: number[] = [];
     for (const pageNumber of requested) {
       const cached = await this.cache.get(userId, documentId, pageNumber);
@@ -62,8 +62,9 @@ export class LoadLessonPagesUseCase {
         missing.map((pageNumber) => this.extractor.extractPages(pdfUrl, [pageNumber]))
       );
       for (const page of extracted.flat()) {
-        await this.cache.set(userId, documentId, page.pageNumber, page.text);
-        pages.set(page.pageNumber, page.text);
+        const read: CachedPage = { text: page.text, boxes: page.boxes };
+        await this.cache.set(userId, documentId, page.pageNumber, read);
+        pages.set(page.pageNumber, read);
       }
     } else {
       log.info(`user ${userId} · document ${documentId} · all pages cached [${requested.join(", ")}]`);
@@ -73,6 +74,6 @@ export class LoadLessonPagesUseCase {
 
     return requested
       .filter((pageNumber) => pages.has(pageNumber))
-      .map((pageNumber) => ({ documentId, pageNumber, text: pages.get(pageNumber)! }));
+      .map((pageNumber) => ({ documentId, pageNumber, ...pages.get(pageNumber)! }));
   }
 }

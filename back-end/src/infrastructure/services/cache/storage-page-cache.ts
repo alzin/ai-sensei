@@ -1,5 +1,5 @@
 import type { DocumentPagesStore } from "@/application/services/document-pages-store";
-import type { PageCache } from "@/domain/services/page-cache";
+import type { CachedPage, PageCache } from "@/domain/services/page-cache";
 import { InMemoryPageCache } from "./in-memory-page-cache";
 
 export class StoragePageCache implements PageCache {
@@ -7,7 +7,7 @@ export class StoragePageCache implements PageCache {
 
   constructor(private readonly pagesStore: DocumentPagesStore) { }
 
-  async get(userId: string, documentId: string, pageNumber: number): Promise<string | undefined> {
+  async get(userId: string, documentId: string, pageNumber: number): Promise<CachedPage | undefined> {
     const inMemory = await this.memory.get(userId, documentId, pageNumber);
     if (inMemory !== undefined) {
       return inMemory;
@@ -16,15 +16,17 @@ export class StoragePageCache implements PageCache {
     if (!stored) {
       return undefined;
     }
-    for (const [key, text] of Object.entries(stored.file.pages)) {
-      await this.memory.set(userId, documentId, Number(key), text);
+    const { pages, boxes } = stored.file;
+    for (const [key, text] of Object.entries(pages)) {
+      await this.memory.set(userId, documentId, Number(key), { text, boxes: boxes?.[key] });
     }
-    return stored.file.pages[String(pageNumber)];
+    const text = pages[String(pageNumber)];
+    return text === undefined ? undefined : { text, boxes: boxes?.[String(pageNumber)] };
   }
 
-  async set(userId: string, documentId: string, pageNumber: number, text: string): Promise<void> {
-    await this.memory.set(userId, documentId, pageNumber, text);
-    await this.pagesStore.mergePages(userId, documentId, [{ pageNumber, text }]);
+  async set(userId: string, documentId: string, pageNumber: number, page: CachedPage): Promise<void> {
+    await this.memory.set(userId, documentId, pageNumber, page);
+    await this.pagesStore.mergePages(userId, documentId, [{ pageNumber, ...page }]);
   }
 
   async retain(userId: string, documentId: string, pageNumbers: number[]): Promise<void> {

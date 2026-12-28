@@ -214,11 +214,12 @@ export class PageExtractionDriver {
     try {
       const request = this.requestOptions(session, model);
       const extracted = await this.extractor.extractPages(pdfUrl, pages, request.options);
-      const textByPage = new Map(extracted.map((page) => [page.pageNumber, page.text]));
+      const byPage = new Map(extracted.map((page) => [page.pageNumber, page]));
       await buffer.recordExtracted(
         pages.map((pageNumber) => ({
           pageNumber,
-          text: textByPage.get(pageNumber) ?? ""
+          text: byPage.get(pageNumber)?.text ?? "",
+          boxes: byPage.get(pageNumber)?.boxes
         }))
       );
       for (const page of pages) {
@@ -261,8 +262,10 @@ export class PageExtractionDriver {
       try {
         const request = this.requestOptions(session, model);
         const extracted = await this.extractor.extractPages(pdfUrl, [page], request.options);
-        const text = extracted.find((item) => item.pageNumber === page)?.text ?? "";
-        await buffer.recordExtracted([{ pageNumber: page, text }]);
+        const read = extracted.find((item) => item.pageNumber === page);
+        await buffer.recordExtracted([
+          { pageNumber: page, text: read?.text ?? "", boxes: read?.boxes }
+        ]);
         queue.push({ event: "page-ready", data: { page } });
         breaker.success();
         if (!request.judged()) model.undecided.add(page);
@@ -351,9 +354,11 @@ export class PageExtractionDriver {
           model: model.value,
           signal: session.signal
         });
-        const text = extracted.find((item) => item.pageNumber === page)?.text;
-        if (text === undefined) continue;
-        await buffer.recordExtracted([{ pageNumber: page, text, replace: true }]);
+        const read = extracted.find((item) => item.pageNumber === page);
+        if (read === undefined) continue;
+        await buffer.recordExtracted([
+          { pageNumber: page, text: read.text, boxes: read.boxes, replace: true }
+        ]);
         session.queue.push({ event: "page-ready", data: { page } });
       } catch (error) {
         session.log.warn(

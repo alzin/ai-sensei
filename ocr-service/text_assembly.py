@@ -48,17 +48,70 @@ def _order_lines(lines: list[list[OcrItem]], regions: list[Region]) -> list[list
     return order_by_geometry(kept)
 
 
-def to_page_text(lines: list[list[OcrItem]], regions: list[Region], model: str = "default") -> str:
+# Positions are stored as whole ten-thousandths of the page's width and height.
+BOX_SCALE = 10_000
 
+
+def _utf16_length(value: str) -> int:
+    """Length as JavaScript counts it, which is how the backend indexes the text."""
+    return len(value.encode("utf-16-le")) // 2
+
+
+def _scaled(value: float, size: float) -> int:
+    if size <= 0:
+        return 0
+    return max(0, min(BOX_SCALE, round(value / size * BOX_SCALE)))
+
+
+def to_page(
+    lines: list[list[OcrItem]],
+    regions: list[Region],
+    model: str = "default",
+    page_width: float = 0,
+    page_height: float = 0,
+) -> tuple[str, list[int]]:
+    """The page's final text, and where each piece of it sits on the page.
+
+    The second value is a flat list, six numbers per piece of text:
+    `start, end, x, y, width, height`. `start`/`end` index the returned text in
+    UTF-16 units; the rest are ten-thousandths of the page size. It is empty
+    when the page size is not given.
+    """
     already_logical = model == "arabic"
     out: list[str] = []
+    boxes: list[int] = []
+    offset = 0
     for line in _order_lines(lines, regions):
         raw = [item.text for item in line]
         if script_direction.is_right_to_left(" ".join(raw)):
-            oriented = raw[::-1] if already_logical else [rtl.to_logical(text) for text in raw][::-1]
+            texts = raw if already_logical else [rtl.to_logical(text) for text in raw]
+            oriented = list(zip(line, texts))[::-1]
         else:
-            oriented = raw
-        texts = [t for t in (_clean_ocr_text(text) for text in oriented) if t]
-        if texts:
-            out.append(" ".join(texts))
-    return "\n".join(out)
+            oriented = list(zip(line, raw))
+        kept = [(item, text) for item, text in ((i, _clean_ocr_text(t)) for i, t in oriented) if text]
+        if not kept:
+            continue
+        if out:
+            offset += 1  # the newline that joins lines
+        for index, (item, text) in enumerate(kept):
+            if index:
+                offset += 1  # the space that joins pieces
+            length = _utf16_length(text)
+            if page_width > 0 and page_height > 0:
+                boxes.extend(
+                    (
+                        offset,
+                        offset + length,
+                        _scaled(item.x, page_width),
+                        _scaled(item.y, page_height),
+                        _scaled(item.width, page_width),
+                        _scaled(item.height, page_height),
+                    )
+                )
+            offset += length
+        out.append(" ".join(text for _, text in kept))
+    return "\n".join(out), boxes
+
+
+def to_page_text(lines: list[list[OcrItem]], regions: list[Region], model: str = "default") -> str:
+    return to_page(lines, regions, model)[0]

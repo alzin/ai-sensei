@@ -26,11 +26,21 @@ export interface LoadedDocument {
   fileUrlExpiresAt: string | null;
 }
 
+/** A rectangle on a page, as shares (0 to 1) of the page's width and height. */
+export interface CitationBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export interface DocumentCitation {
   pageNumber: number;
   start: number;
   end: number;
   quote: string;
+  /** Where the quote sits on the page, when the server knows it. */
+  boxes?: CitationBox[];
 }
 
 export interface DocumentReference {
