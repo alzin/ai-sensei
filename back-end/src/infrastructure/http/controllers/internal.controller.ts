@@ -1,3 +1,4 @@
+import type { CompressStoredPdfUseCase } from "@/application/use-cases/documents/compress-stored-pdf.use-case";
 import type { Request, Response } from "express";
 
 import type {
@@ -16,13 +17,22 @@ const STATUS_CODES: Record<RunExtractionJobStatus, number> = {
 };
 
 export class InternalController {
-  constructor(private readonly runExtractionJob: RunExtractionJobUseCase) { }
+  constructor(
+    private readonly runExtractionJob: RunExtractionJobUseCase,
+    private readonly compressStoredPdf: CompressStoredPdfUseCase
+  ) { }
 
   runExtraction = async (req: Request, res: Response): Promise<void> => {
     const userId = String(req.body?.userId ?? "");
     const documentId = String(req.body?.documentId ?? "");
     if (!userId || !documentId) {
       res.status(400).json({ error: "userId and documentId are required." });
+      return;
+    }
+
+    if (req.body?.kind === "compress") {
+      // Always 2xx: compression is best effort and must not be retried.
+      res.status(200).json(await this.compressStoredPdf.execute({ userId, documentId }));
       return;
     }
 

@@ -4,7 +4,6 @@ import type { DocumentRepository } from "@/domain/repositories/document-reposito
 import type { FileStorage } from "@/domain/services/file-storage";
 import type { UploadValidator } from "@/domain/logic/upload-validator";
 import type { FileNaming } from "@/domain/logic/file-naming";
-import type { PdfCompressor } from "@/domain/services/pdf-compressor";
 import type { ExtractionQueue } from "@/domain/services/extraction-queue";
 import type { Logger } from "@/domain/services/logger";
 import type { OcrPrewarmer } from "@/domain/services/ocr-prewarmer";
@@ -28,7 +27,6 @@ export class RegisterUploadUseCase {
     private readonly storage: FileStorage,
     private readonly validator: UploadValidator,
     private readonly naming: FileNaming,
-    private readonly compressor: PdfCompressor,
     private readonly extractionQueue: ExtractionQueue,
     private readonly logger: Logger,
     private readonly prewarmer?: OcrPrewarmer
@@ -60,16 +58,12 @@ export class RegisterUploadUseCase {
     }
 
     const contentType = input.mimeType || this.validator.defaultContentType(validation.kind);
-    // Compressing and saving takes seconds; OCR instances load their models
-    // meanwhile and are let go just before extraction needs them.
+    // The file is stored as uploaded. A smaller copy replaces it later, in
+    // the background, once the pages have been read: compressing here kept
+    // the user waiting for minutes on a long PDF. OCR instances load their
+    // models while the record is saved.
     const releaseOcr = this.startPrewarm(pageCount);
-    let storedSize: number;
-    try {
-      storedSize = await this.shrinkStoredFile(key, contentType, meta.size);
-    } catch (error) {
-      releaseOcr();
-      throw error;
-    }
+    const storedSize = meta.size;
 
     const now = new Date().toISOString();
     const record: DocumentRecord = {
@@ -112,44 +106,6 @@ export class RegisterUploadUseCase {
       return this.prewarmer?.registering(pageCount) ?? (() => undefined);
     } catch {
       return () => undefined;
-    }
-  }
-
-  private async shrinkStoredFile(
-    key: string,
-    contentType: string,
-    uploadedSize: number
-  ): Promise<number> {
-    const log = this.logger.scope("upload");
-
-    try {
-      const result = await this.compressor.compress({
-        bytes: uploadedSize,
-        saveTo: (path) => this.storage.downloadToFile(key, path)
-      });
-      try {
-        if (!result.compressed || !result.outputPath) return uploadedSize;
-
-        await this.storage.putFile({
-          key,
-          path: result.outputPath,
-          size: result.bytesAfter,
-          contentType
-        });
-        log.info(
-          `replaced ${key} with compressed copy · ` +
-          `${result.bytesBefore} → ${result.bytesAfter} bytes`
-        );
-        return result.bytesAfter;
-      } finally {
-        await result.dispose();
-      }
-    } catch (error) {
-      log.warn(
-        `compression step skipped for ${key} — ` +
-        `${error instanceof Error ? error.message : String(error)}`
-      );
-      return uploadedSize;
     }
   }
 }

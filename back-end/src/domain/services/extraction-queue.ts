@@ -1,6 +1,8 @@
 export interface ExtractionJob {
   readonly userId: string;
   readonly documentId: string;
+  /** What the worker should do. Page extraction when absent. */
+  readonly kind?: "extract" | "compress";
 }
 
 export interface EnqueueOptions {
