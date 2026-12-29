@@ -13,9 +13,18 @@ import { WaveBars } from "./WaveBars";
 interface TeacherAvatarProps {
   state: AvatarState;
   className?: string;
+  /** Show hands that gesture while speaking. */
+  hands?: boolean;
+  /** Stretch a hand toward the document (needs `hands`). */
+  pointing?: boolean;
 }
 
-function TeacherAvatarComponent({ state, className }: TeacherAvatarProps) {
+function TeacherAvatarComponent({
+  state,
+  className,
+  hands = false,
+  pointing = false
+}: TeacherAvatarProps) {
   const { haloTone, haloAnimation, headAnimation, activeHalo, listening, speaking, thinking } =
     avatarStyleFor(state);
 
@@ -48,6 +57,8 @@ function TeacherAvatarComponent({ state, className }: TeacherAvatarProps) {
         speaking={speaking}
         thinking={thinking}
         state={state}
+        hands={hands}
+        pointing={pointing && state === "speaking"}
       />
       <WaveBars visible={speaking} listening={false} />
     </div>

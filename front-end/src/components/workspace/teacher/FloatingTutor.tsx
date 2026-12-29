@@ -1,7 +1,8 @@
-import { GripVertical } from "lucide-react";
+import { GripVertical, Pointer } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cx } from "@/lib/uiClasses";
 import { useDraggable } from "@/hooks/useDraggable";
+import { usePointingCue } from "@/hooks/usePointingCue";
 import type { AvatarState } from "@/types";
 import {
   face,
@@ -30,6 +31,7 @@ export function FloatingTutor({ state, thinking = false }: FloatingTutorProps) {
   }));
 
   const ready = pos !== null;
+  const pointing = usePointingCue() && state === "speaking";
 
   return (
     <div
@@ -55,6 +57,16 @@ export function FloatingTutor({ state, thinking = false }: FloatingTutorProps) {
           </span>
         </div>
       </div>
+
+      <span
+        className={cx(
+          "pointer-events-none absolute -bottom-1 -left-1 grid h-7 w-7 place-items-center rounded-full border-2 border-night bg-sun text-night transition-[opacity,transform] duration-200",
+          pointing ? "scale-100 opacity-100" : "scale-75 opacity-0"
+        )}
+        aria-hidden
+      >
+        <Pointer size={14} className="-rotate-45" />
+      </span>
 
       {thinking ? (
         <div className={thinkingPill} role="status" aria-live="polite">

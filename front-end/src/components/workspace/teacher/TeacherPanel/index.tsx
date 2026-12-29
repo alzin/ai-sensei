@@ -3,6 +3,7 @@ import { MicPermissionDialog } from "../MicPermissionDialog";
 import { PagePreparingDialog } from "../PagePreparingDialog";
 import { PageSelectionDialog } from "../PageSelectionDialog";
 import { TeacherAvatar } from "../TeacherAvatar";
+import { usePointingCue } from "@/hooks/usePointingCue";
 import { SessionControlBar } from "@/components/workspace/controls/SessionControlBar";
 import { CaptionStrip } from "./CaptionStrip";
 import { ThinkingDots } from "./ThinkingDots";
@@ -69,10 +70,11 @@ export function TeacherPanel({
   const orbState = deriveOrbState(status);
   const statusLabel = t(deriveStatusLabelKey(status, messages.length));
   const isThinking = useThinkingCue(status);
+  const isPointing = usePointingCue();
 
   return (
     <div className="relative grid h-full min-h-0 w-full flex-1 grid-rows-[auto_auto_minmax(0,1fr)_auto] place-items-center gap-[clamp(14px,2.2vh,26px)] px-3 pb-1 pt-[clamp(60px,8vh,72px)]">
-      <TeacherAvatar state={orbState} />
+      <TeacherAvatar state={orbState} hands pointing={isPointing} />
 
       <div className="text-center">
         <h2 className="m-0 text-[1.15rem] font-bold tracking-[0.01em]">{t("teacher.title")}</h2>
