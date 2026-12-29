@@ -1,4 +1,4 @@
-import { LandingGreeting } from "@/components/guide/LandingGreeting";
+import { TeacherCompanion } from "@/components/guide/TeacherCompanion";
 import {
   BookOpenCheck,
   Check,
@@ -100,7 +100,6 @@ export function LoginPage() {
               ) : (
                 <p className="m-0 text-[0.84rem] text-muted">{t("login.freeStart")}</p>
               )}
-              <LandingGreeting />
             </div>
           </div>
 
@@ -224,6 +223,8 @@ export function LoginPage() {
       <footer className="border-t-2 border-night/10 py-6 text-center text-[0.8rem] text-muted">
         {t("login.footer")}
       </footer>
+
+      <TeacherCompanion mode="landing" />
     </div>
   );
 }

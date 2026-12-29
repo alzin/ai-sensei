@@ -300,6 +300,8 @@
     },
     "linesHuman": {
       "welcome": "Hi! I'm your AI teacher. Give me any PDF and I'll teach it to you out loud, one idea at a time. Sign in and let's start."
-    }
+    },
+    "companionLanding": "Hi! Tap me to hear how I teach.",
+    "companionOff": "Tap me and we can talk."
   }
 }
