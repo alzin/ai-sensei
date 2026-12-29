@@ -1,12 +1,15 @@
 import { BookOpen, Check, Phone, X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { VoiceGuideBubble } from "@/components/guide/VoiceGuideBubble";
 import { useEscapeKey } from "@/hooks/useEscapeKey";
 import { MAX_LESSON_PAGES } from "@/lib/constants";
 import { normalizePageSelection, pageStatus } from "@/lib/pageSelection";
 import { cx, ui } from "@/lib/uiClasses";
 import { counter, fade, grid, iconOverride } from "@/styles/components/workspace/teacher/pageSelectionDialog";
 import type { ExtractionState } from "@/types";
+import { parsePageDialogCommand, toGuideLanguage } from "@/voice-guide/commands";
+import { useGuideStep } from "@/voice-guide/useGuideStep";
 import { ExtractionProgressRow } from "./ExtractionProgressRow";
 import { PageButton } from "./PageButton";
 import { TeacherPicker } from "./TeacherPicker";
@@ -29,7 +32,7 @@ export function PageSelectionDialog({
   onCancel
 }: PageSelectionDialogProps) {
 
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [chosen, setChosen] = useState<number[]>(() => normalizePageSelection(selectedPages, pageCount));
 
   useEscapeKey(onCancel);
@@ -51,6 +54,21 @@ export function PageSelectionDialog({
   };
 
   const confirm = () => onConfirm(selected.length > 0 ? selected : [1]);
+
+  // The voice guide: "pages one to three" picks the pages and starts.
+  const guideLanguage = toGuideLanguage(i18n.resolvedLanguage ?? i18n.language);
+  useGuideStep({
+    active: !callMode,
+    line: "pickPages",
+    onHeard: (transcripts) => {
+      const command = parsePageDialogCommand(transcripts, guideLanguage, pageCount);
+      if (!command) return null;
+      if (command.kind === "cancel") return { then: onCancel };
+      const pages = command.kind === "pages" ? command.pages : selected.length > 0 ? selected : [1];
+      if (command.kind === "pages") setChosen(pages);
+      return { say: "starting", then: () => onConfirm(pages) };
+    }
+  });
 
   const titleFor = (page: number, status: ReturnType<typeof pageStatus>, active: boolean) => {
     if (status === "extracting") return t("dialogs.pages.pageExtracting", { page });
@@ -83,6 +101,8 @@ export function PageSelectionDialog({
             </p>
           </div>
         </div>
+
+        <VoiceGuideBubble />
 
         {showProgress ? (
           <ExtractionProgressRow />
