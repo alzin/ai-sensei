@@ -68,7 +68,9 @@
     "a2Body": "Jede Lektion stammt aus den hochgeladenen Seiten. Die Zeile, die gerade erklärt wird, ist markiert.",
     "a3Title": "Standardmäßig privat",
     "a3Body": "Dateien sind privat, werden nie zum KI-Training genutzt und lassen sich jederzeit löschen.",
-    "finalBody": "Bring eine Seite mit, an der du hängst. Danach kannst du sie selbst erklären."
+    "finalBody": "Bring eine Seite mit, an der du hängst. Danach kannst du sie selbst erklären.",
+    "artThinkAlt": "Eine Schülerin erklärt eine Idee laut, die Lehrkraft hört zu.",
+    "artFamilyAlt": "Ein Elternteil und ein Kind sehen sich entspannt gemeinsam eine Lektion an."
   },
   "header": {
     "title": "AI Sensei",

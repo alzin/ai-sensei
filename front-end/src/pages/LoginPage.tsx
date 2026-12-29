@@ -21,6 +21,10 @@ import { GoogleMark } from "./login/GoogleMark";
 import { LessonDemo } from "./login/LessonDemo";
 import { useAuthErrorUrlCleanup } from "./login/useAuthErrorUrlCleanup";
 
+/** Frame for the landing illustrations: an inked card, like the rest of the page. */
+const artFrame =
+  "h-auto w-full rounded-3xl border-2 border-night bg-paper object-cover shadow-[0_6px_0_var(--color-night)]";
+
 const steps = [
   { icon: FileUp, title: "landing.step1Title", body: "landing.step1Body" },
   { icon: Play, title: "landing.step2Title", body: "landing.step2Body" },
@@ -158,7 +162,17 @@ export function LoginPage() {
 
         <section className={cx(container, "py-10 sm:py-14")} aria-labelledby="why-title">
           <h2 id="why-title" className={sectionTitle}>{t("landing.whyTitle")}</h2>
-          <ul className="m-0 mt-8 grid list-none gap-4 p-0 sm:grid-cols-2">
+          <div className="mt-8 grid items-center gap-6 lg:grid-cols-[0.92fr_1.08fr] lg:gap-8">
+          <img
+            src="/landing/think.webp"
+            alt={t("landing.artThinkAlt")}
+            width={1200}
+            height={800}
+            loading="lazy"
+            decoding="async"
+            className={artFrame}
+          />
+          <ul className="m-0 grid list-none gap-4 p-0 sm:grid-cols-2 lg:grid-cols-1">
             {features.map(({ icon: Icon, title, body, tile }) => (
               <li key={title} className="flex gap-4 rounded-2xl border-2 border-line bg-paper-strong p-5">
                 <span className={cx("grid h-12 w-12 flex-none place-items-center rounded-xl border-2 border-night", tile)} aria-hidden>
@@ -171,18 +185,30 @@ export function LoginPage() {
               </li>
             ))}
           </ul>
+          </div>
         </section>
 
         <section className={cx(container, "py-10 sm:py-14")} aria-labelledby="adults-title">
           <div className={cx(ui.gameCard, "px-6 py-9 sm:px-10 sm:py-11")}>
-            <div className="text-center">
-              <p className="m-0 inline-flex rounded-full border-2 border-night bg-sun px-3 py-1 text-[0.8rem] font-bold text-night">
-                {t("landing.adultsEyebrow")}
-              </p>
-              <h2 id="adults-title" className={cx(sectionTitle, "mt-4")}>{t("landing.adultsTitle")}</h2>
-              <p className="mx-auto mb-0 mt-3 max-w-[52ch] text-[1.02rem] leading-[1.6] text-muted">
-                {t("landing.adultsBody")}
-              </p>
+            <div className="grid items-center gap-7 md:grid-cols-[1.05fr_0.95fr] md:gap-10">
+              <div className="text-center md:text-start">
+                <p className="m-0 inline-flex rounded-full border-2 border-night bg-sun px-3 py-1 text-[0.8rem] font-bold text-night">
+                  {t("landing.adultsEyebrow")}
+                </p>
+                <h2 id="adults-title" className={cx(sectionTitle, "mt-4 md:text-start")}>{t("landing.adultsTitle")}</h2>
+                <p className="mx-auto mb-0 mt-3 max-w-[52ch] text-[1.02rem] leading-[1.6] text-muted md:mx-0">
+                  {t("landing.adultsBody")}
+                </p>
+              </div>
+              <img
+                src="/landing/family.webp"
+                alt={t("landing.artFamilyAlt")}
+                width={1200}
+                height={800}
+                loading="lazy"
+                decoding="async"
+                className={artFrame}
+              />
             </div>
             <ul className="m-0 mt-8 grid list-none gap-6 p-0 md:grid-cols-3">
               {adultPoints.map(({ icon: Icon, title, body }) => (

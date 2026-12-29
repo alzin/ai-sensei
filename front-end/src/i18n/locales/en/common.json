@@ -68,7 +68,9 @@
     "a2Body": "Every lesson comes from the pages the student uploaded, with the exact line highlighted as it is explained.",
     "a3Title": "Private by default",
     "a3Body": "Files are private, never used to train AI, and can be deleted at any time.",
-    "finalBody": "Bring one page you are stuck on. Leave able to explain it."
+    "finalBody": "Bring one page you are stuck on. Leave able to explain it.",
+    "artThinkAlt": "A student explains an idea out loud while the teacher listens.",
+    "artFamilyAlt": "A parent and child look at a lesson together, relaxed."
   },
   "header": {
     "title": "AI Sensei",
