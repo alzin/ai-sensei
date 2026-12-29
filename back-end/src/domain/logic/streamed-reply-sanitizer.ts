@@ -1,8 +1,8 @@
 export class StreamedReplySanitizer {
-  private static readonly CONTROL_MARKERS = /\[\[\/?ASK\]\]|\[\[END\]\]/g;
+  private static readonly CONTROL_MARKERS = /\[\[\/?ASK\]\]|\[\[END\]\]|<\/?mark>/gi;
   private static readonly CONFIRMED_TRAILER = /^[ \t]*CITATIONS:?[ \t]*(?=\r?\n)/im;
   private static readonly DANGLING_TRAILER = /^\s*CITATIONS:?[ \t]*$/i;
-  private static readonly MARKER_PREFIXES = ["[[ASK]]", "[[/ASK]]", "[[END]]"];
+  private static readonly MARKER_PREFIXES = ["[[ASK]]", "[[/ASK]]", "[[END]]", "<mark>", "</mark>"];
   private static readonly LONGEST_MARKER_PREFIX =
     Math.max(...StreamedReplySanitizer.MARKER_PREFIXES.map((m) => m.length)) - 1;
 
