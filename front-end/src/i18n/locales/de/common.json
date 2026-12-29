@@ -275,5 +275,30 @@
     "openingDocument": "Dokument wird geöffnet",
     "loadingPdf": "PDF wird geladen …",
     "page": "Seite {{page}}"
+  },
+  "voiceGuide": {
+    "toggle": "Mit Sensei sprechen",
+    "turnOn": "Sprachführung einschalten",
+    "turnOff": "Sprachführung ausschalten",
+    "listening": "Ich höre zu…",
+    "heard": "Verstanden: „{{text}}“",
+    "blocked": "Tippe irgendwo, um mich zu hören",
+    "unsupported": "Sprachbefehle funktionieren in diesem Browser nicht. Nutze die Schaltflächen.",
+    "talk": "Sprechen",
+    "hearTeacher": "Stimme anhören",
+    "stop": "Stopp",
+    "lines": {
+      "welcome": "Hallo! Ich bin dein KI-Lehrer. Gib mir ein PDF, und ich erkläre es dir Schritt für Schritt mit meiner Stimme. Melde dich an, dann legen wir los.",
+      "libraryEmpty": "Willkommen! Tippe auf das Upload-Feld und wähle ein PDF. Ich bereite es vor, dann fangen wir an.",
+      "libraryReturning": "Willkommen zurück! Sag „weiter“, um dein letztes Dokument zu öffnen, oder „hochladen“ für ein neues.",
+      "tapUpload": "Gern. Tippe auf das Upload-Feld und wähle dein PDF.",
+      "pickPages": "Welche Seiten lernen wir heute? Sag zum Beispiel „Seiten eins bis drei“ oder tippe die Seiten an.",
+      "starting": "Sehr gut. Fangen wir an.",
+      "noMatch": "Entschuldige, das habe ich nicht verstanden. Sag es bitte noch einmal.",
+      "useButtons": "Kein Problem. Du kannst auch die Schaltflächen benutzen."
+    },
+    "linesHuman": {
+      "welcome": "Hallo! Ich bin deine KI-Lehrerin. Gib mir ein PDF, und ich erkläre es dir Schritt für Schritt mit meiner Stimme. Melde dich an, dann legen wir los."
+    }
   }
 }

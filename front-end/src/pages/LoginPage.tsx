@@ -1,3 +1,4 @@
+import { LandingGreeting } from "@/components/guide/LandingGreeting";
 import {
   BookOpenCheck,
   Check,
@@ -99,6 +100,7 @@ export function LoginPage() {
               ) : (
                 <p className="m-0 text-[0.84rem] text-muted">{t("login.freeStart")}</p>
               )}
+              <LandingGreeting />
             </div>
           </div>
 

@@ -276,5 +276,30 @@
     "openingDocument": "Opening document",
     "loadingPdf": "Loading PDF…",
     "page": "Page {{page}}"
+  },
+  "voiceGuide": {
+    "toggle": "Talk to Sensei",
+    "turnOn": "Turn on the voice guide",
+    "turnOff": "Turn off the voice guide",
+    "listening": "Listening…",
+    "heard": "I heard: “{{text}}”",
+    "blocked": "Tap anywhere to hear me",
+    "unsupported": "Voice commands don't work in this browser. Use the buttons.",
+    "talk": "Talk to your teacher",
+    "hearTeacher": "Hear your teacher",
+    "stop": "Stop",
+    "lines": {
+      "welcome": "Hi! I'm your AI teacher. Give me any PDF and I'll teach it to you out loud, one idea at a time. Sign in and let's start.",
+      "libraryEmpty": "Welcome! Tap the upload box and choose a PDF. I'll get it ready, then we can start.",
+      "libraryReturning": "Welcome back! Say continue to open your latest document, or say upload to add a new one.",
+      "tapUpload": "Sure. Tap the upload box and choose your PDF.",
+      "pickPages": "Which pages shall we learn today? Say something like pages one to three, or tap the pages.",
+      "starting": "Great. Let's begin.",
+      "noMatch": "Sorry, I didn't catch that. Could you say it again?",
+      "useButtons": "No problem. You can use the buttons instead."
+    },
+    "linesHuman": {
+      "welcome": "Hi! I'm your AI teacher. Give me any PDF and I'll teach it to you out loud, one idea at a time. Sign in and let's start."
+    }
   }
 }

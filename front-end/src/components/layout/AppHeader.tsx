@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { useDocumentStore } from "@/store/documentStore";
 import { LanguageSwitcher } from "@/components/common/LanguageSwitcher";
 import { BrandMark } from "@/components/common/BrandMark";
+import { VoiceGuideToggle } from "@/components/guide/VoiceGuideToggle";
 
 export function AppHeader() {
   const loadedDocument = useDocumentStore((s) => s.loadedDocument);
@@ -21,6 +22,7 @@ export function AppHeader() {
         </div>
       </div>
       <div className="flex flex-none items-center justify-end gap-2">
+        <VoiceGuideToggle />
         <LanguageSwitcher />
       </div>
     </header>

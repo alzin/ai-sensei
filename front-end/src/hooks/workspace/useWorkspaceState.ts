@@ -4,6 +4,7 @@ import { paths } from "@/routes/paths";
 import { useChatStore } from "@/store/chatStore";
 import { useDocumentStore } from "@/store/documentStore";
 import { startExtractionWatch, stopExtractionWatch } from "@/store/extractionStreamRunner";
+import { useGuideStore } from "@/store/guideStore";
 import { useSessionStore } from "@/store/sessionStore";
 import { useSpeechStore } from "@/store/speechStore";
 import { useVoiceStore } from "@/store/voiceStore";
@@ -52,6 +53,15 @@ export function useWorkspaceState() {
     startExtractionWatch(documentId);
     return () => stopExtractionWatch(documentId);
   }, [documentId, extractionDone]);
+
+  // With the voice guide on, opening a document leads straight to the page
+  // picker, where the teacher asks which pages to learn.
+  useEffect(() => {
+    if (!documentId || !useGuideStore.getState().enabled) return;
+    const session = useSessionStore.getState();
+    if (session.callMode || session.pageDialogOpen) return;
+    void session.handleCallToggle();
+  }, [documentId]);
 
   const [boardReady, setBoardReady] = useState(false);
   const [loadProgress, setLoadProgress] = useState<PdfLoadProgress | null>(null);
