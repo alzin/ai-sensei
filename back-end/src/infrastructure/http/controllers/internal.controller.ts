@@ -36,7 +36,12 @@ export class InternalController {
       return;
     }
 
-    const result = await this.runExtractionJob.execute({ userId, documentId });
+    const pages = Array.isArray(req.body?.pages)
+      ? (req.body.pages as unknown[]).filter(
+        (page): page is number => Number.isInteger(page) && (page as number) >= 1
+      )
+      : undefined;
+    const result = await this.runExtractionJob.execute({ userId, documentId, pages });
 
     res.status(STATUS_CODES[result.status]).json(result);
   };

@@ -109,7 +109,7 @@ function setup(
     flushEveryMs: 5_000,
     activeReportIntervalMs: 5_000
   });
-  const drive = (pageCount: number): Promise<void> =>
+  const drive = (pageCount: number, targets?: number[]): Promise<void> =>
     driver.drive(
       {
         userId: "user",
@@ -120,7 +120,8 @@ function setup(
         queue: new AsyncEventQueue<PageExtractionEvent>(),
         log: silent
       },
-      null
+      null,
+      targets
     );
   return { store, drive };
 }
@@ -232,4 +233,16 @@ test("one odd page does not set the model for the whole document", async () => {
   assert.equal(sent.length, 6);
   assert.ok(!sent.some((call) => call.model === "arabic"));
   assert.deepEqual(modelsFor(6), ["default"]);
+});
+
+test("only the pages asked for are read, however long the document is", async () => {
+  const extractor = new CountingExtractor(() => false);
+  const { store, drive } = setup(extractor);
+
+  await drive(433, [1, 2, 3, 4, 5]);
+
+  assert.equal(extractor.calls.length, 5);
+  assert.deepEqual(extractor.calls.flat().sort((a, b) => a - b), [1, 2, 3, 4, 5]);
+  const stored = await store.read("user", "doc");
+  assert.deepEqual(Object.keys(stored?.file.pages ?? {}).map(Number).sort((a, b) => a - b), [1, 2, 3, 4, 5]);
 });

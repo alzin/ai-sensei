@@ -7,13 +7,13 @@ import {
   pageButtonExtracting,
   pageButtonFailed,
   pageButtonIdle,
-  pageButtonPending
+  pageButtonUnread
 } from "@/styles/components/workspace/teacher/pageSelectionDialog";
 
 const STATUS_CLASS: Record<PageStatus, string> = {
   ready: pageButtonIdle,
   extracting: pageButtonExtracting,
-  pending: pageButtonPending,
+  unread: pageButtonUnread,
   failed: pageButtonFailed
 };
 

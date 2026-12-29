@@ -2,7 +2,7 @@ import type { DocumentPagesStore } from "@/application/services/document-pages-s
 import { abortableSleep, type PageExtractionSession } from "@/application/services/page-extraction-session";
 import { PageWriteBuffer } from "@/application/services/page-write-buffer";
 import type { DocumentPagesFile } from "@/domain/entities/document-pages";
-import { pagesNeedingWork } from "@/domain/entities/document-pages";
+import { pagesNeedingWork, targetsNeedingWork } from "@/domain/entities/document-pages";
 import { NotFoundError } from "@/domain/errors/app-error";
 import type {
   DocumentTextExtractor,
@@ -71,14 +71,29 @@ export class PageExtractionDriver {
     private readonly options: PageExtractionDriverOptions
   ) { }
 
-  nextBatch(file: DocumentPagesFile | null, pageCount: number): number[] {
-    return pagesNeedingWork(file, pageCount, this.options.maxPageAttempts).slice(
+  nextBatch(
+    file: DocumentPagesFile | null,
+    pageCount: number,
+    targets?: readonly number[]
+  ): number[] {
+    const pending = targets
+      ? targetsNeedingWork(file, targets, this.options.maxPageAttempts)
+      : pagesNeedingWork(file, pageCount, this.options.maxPageAttempts);
+    return pending.slice(
       0,
       this.normalized(this.options.batchSize)
     );
   }
 
-  async drive(session: PageExtractionSession, known: DocumentPagesFile | null): Promise<void> {
+  /**
+   * Reads the pages of `targets` that still need it, or every page of the
+   * document when no targets are given.
+   */
+  async drive(
+    session: PageExtractionSession,
+    known: DocumentPagesFile | null,
+    targets?: readonly number[]
+  ): Promise<void> {
     const { documentId, pageCount, signal, queue, log } = session;
     if (!(await this.storage.head(session.storagePath))) {
       throw new NotFoundError("The document file could not be found.");
@@ -107,9 +122,13 @@ export class PageExtractionDriver {
       }
     );
 
+    const wanted = targets ? new Set(targets) : null;
+    const pending = (): number[] =>
+      wanted ? buffer.pending().filter((page) => wanted.has(page)) : buffer.pending();
+
     const concurrency = this.normalized(this.options.concurrency);
     log.info(
-      `document ${documentId} · driving extraction of ${pageCount} page(s) · ` +
+      `document ${documentId} · driving extraction of ${wanted ? wanted.size : pageCount} page(s) · ` +
       `${concurrency} worker(s) × ${this.normalized(this.options.batchSize)} page(s)/request`
     );
 
@@ -119,25 +138,25 @@ export class PageExtractionDriver {
 
     try {
       for (let pass = 0; !signal.aborted && !breaker.tripped; pass += 1) {
-        const targets = buffer.pending();
-        if (targets.length === 0) break;
+        const batch = pending();
+        if (batch.length === 0) break;
 
         if (pass > 0) {
           log.info(
-            `document ${documentId} · retry pass ${pass} · ${targets.length} page(s) still pending`
+            `document ${documentId} · retry pass ${pass} · ${batch.length} page(s) still pending`
           );
           await abortableSleep(this.retryBackoffMs(pass), signal);
           if (signal.aborted) break;
         }
 
-        await this.runPool(session, pdfUrl, targets, buffer, model, active, breaker);
+        await this.runPool(session, pdfUrl, batch, buffer, model, active, breaker);
         await this.rereadUndecided(session, pdfUrl, buffer, model, breaker);
         await buffer.flush();
       }
 
       if (breaker.tripped) {
         await buffer.flush();
-        const abandoned = buffer.pending();
+        const abandoned = pending();
         log.warn(
           `document ${documentId} · ${this.normalized(this.options.breakerFailures)} page(s) failed ` +
           `in a row · OCR looks unavailable · giving up on ${abandoned.length} pending page(s)`
@@ -155,13 +174,13 @@ export class PageExtractionDriver {
       await (session.reportActive?.([]) ?? Promise.resolve(true)).catch(() => undefined);
     }
 
-    const remaining = buffer.pending().length;
+    const remaining = pending().length;
     if (signal.aborted && remaining > 0) {
       log.info(`document ${documentId} · extraction paused · ${remaining} page(s) left`);
       return;
     }
 
-    if (buffer.snapshot?.done) {
+    if (remaining === 0) {
       log.info(`document ${documentId} · extraction complete`);
       queue.push({ event: "done", data: {} });
     }

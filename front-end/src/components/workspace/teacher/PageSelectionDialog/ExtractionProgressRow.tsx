@@ -1,16 +1,11 @@
 import { Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cx, ui } from "@/lib/uiClasses";
-import { readyFill, readyRow, readyTrack } from "@/styles/components/workspace/teacher/pageSelectionDialog";
+import { readyRow } from "@/styles/components/workspace/teacher/pageSelectionDialog";
 
-interface ExtractionProgressRowProps {
-  readyCount: number;
-  pageCount: number;
-}
-
-export function ExtractionProgressRow({ readyCount, pageCount }: ExtractionProgressRowProps) {
+/** Shown while the first pages of a new document are being read. */
+export function ExtractionProgressRow() {
   const { t } = useTranslation();
-  const percent = pageCount > 0 ? (readyCount / pageCount) * 100 : 0;
 
   return (
     <div className={readyRow} aria-live="polite">
@@ -20,12 +15,7 @@ export function ExtractionProgressRow({ readyCount, pageCount }: ExtractionProgr
         data-extraction-spinner
         aria-hidden
       />
-      <span className="shrink-0">
-        {t("dialogs.pages.ready", { ready: readyCount, total: pageCount })}
-      </span>
-      <div className={readyTrack} aria-hidden>
-        <div className={readyFill} style={{ width: `${percent}%` }} />
-      </div>
+      <span>{t("dialogs.pages.readingFirst")}</span>
     </div>
   );
 }

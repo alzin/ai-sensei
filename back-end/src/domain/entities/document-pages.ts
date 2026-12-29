@@ -53,3 +53,12 @@ export function pagesNeedingWork(
   }
   return pages;
 }
+
+/** The pages among `targets` that are neither read nor given up on. */
+export function targetsNeedingWork(
+  file: DocumentPagesFile | null,
+  targets: readonly number[],
+  maxAttempts: number
+): number[] {
+  return targets.filter((page) => !isPageSettled(file, page, maxAttempts));
+}
