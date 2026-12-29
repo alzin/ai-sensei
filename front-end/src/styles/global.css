@@ -442,4 +442,27 @@
   .animate-spin-fast {
     animation: var(--animate-spin-fast) !important;
   }
+
+  /* The teacher's face is feedback, not decoration: it is how a learner sees
+     that the teacher is talking or listening. These are small, in-place
+     movements, so they keep running; the bobbing, halos and slides stay off. */
+  .animate-blink {
+    animation-duration: 5.2s !important;
+    animation-iteration-count: infinite !important;
+  }
+
+  .animate-mouth-open {
+    animation-duration: 280ms !important;
+    animation-iteration-count: infinite !important;
+  }
+
+  .animate-tongue-show {
+    animation-duration: 280ms !important;
+    animation-iteration-count: infinite !important;
+  }
+
+  .animate-wave-bar {
+    animation-duration: 0.9s !important;
+    animation-iteration-count: infinite !important;
+  }
 }
