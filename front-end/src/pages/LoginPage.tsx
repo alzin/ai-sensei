@@ -1,4 +1,16 @@
-import { FileUp, Highlighter, Languages, Mic, Play, ScanText, ShieldCheck } from "lucide-react";
+import {
+  BookOpenCheck,
+  Check,
+  FileUp,
+  GraduationCap,
+  Highlighter,
+  Languages,
+  Lock,
+  MessageCircleQuestion,
+  Mic,
+  Play,
+  X
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useAuthStore } from "@/store/authStore";
 import { cx, ui } from "@/lib/uiClasses";
@@ -16,9 +28,18 @@ const steps = [
 
 const features = [
   { icon: Highlighter, title: "landing.f1Title", body: "landing.f1Body", tile: "bg-sun text-night" },
-  { icon: ScanText, title: "landing.f2Title", body: "landing.f2Body", tile: "bg-teacher-soft text-night" },
+  { icon: MessageCircleQuestion, title: "landing.f2Title", body: "landing.f2Body", tile: "bg-teacher-soft text-night" },
   { icon: Mic, title: "landing.f3Title", body: "landing.f3Body", tile: "bg-accent text-white" },
   { icon: Languages, title: "landing.f4Title", body: "landing.f4Body", tile: "bg-night text-paper-strong" }
+] as const;
+
+const chatbotPoints = ["landing.cmpBot1", "landing.cmpBot2", "landing.cmpBot3"] as const;
+const senseiPoints = ["landing.cmpUs1", "landing.cmpUs2", "landing.cmpUs3"] as const;
+
+const adultPoints = [
+  { icon: GraduationCap, title: "landing.a1Title", body: "landing.a1Body" },
+  { icon: BookOpenCheck, title: "landing.a2Title", body: "landing.a2Body" },
+  { icon: Lock, title: "landing.a3Title", body: "landing.a3Body" }
 ] as const;
 
 const sectionTitle =
@@ -86,6 +107,38 @@ export function LoginPage() {
           </div>
         </section>
 
+        <section className={cx(container, "py-10 sm:py-14")} aria-labelledby="cmp-title">
+          <h2 id="cmp-title" className={sectionTitle}>{t("landing.cmpTitle")}</h2>
+          <div className="mx-auto mt-8 grid max-w-4xl gap-5 md:grid-cols-2">
+            <div className="rounded-3xl border-2 border-dashed border-line bg-panel p-6">
+              <h3 className="m-0 font-display text-[1.1rem] font-extrabold text-muted">{t("landing.cmpBotTitle")}</h3>
+              <ul className="m-0 mt-4 grid list-none gap-3 p-0">
+                {chatbotPoints.map((key) => (
+                  <li key={key} className="flex items-start gap-3 text-[0.98rem] leading-[1.5] text-muted">
+                    <span className="mt-0.5 grid h-6 w-6 flex-none place-items-center rounded-full bg-line text-muted" aria-hidden>
+                      <X size={14} strokeWidth={3} />
+                    </span>
+                    {t(key)}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className={cx(ui.gameCard, "p-6")}>
+              <h3 className="m-0 font-display text-[1.1rem] font-extrabold text-night">{t("landing.cmpUsTitle")}</h3>
+              <ul className="m-0 mt-4 grid list-none gap-3 p-0">
+                {senseiPoints.map((key) => (
+                  <li key={key} className="flex items-start gap-3 text-[0.98rem] font-semibold leading-[1.5] text-night">
+                    <span className="mt-0.5 grid h-6 w-6 flex-none place-items-center rounded-full border-2 border-night bg-sun text-night" aria-hidden>
+                      <Check size={13} strokeWidth={3.5} />
+                    </span>
+                    {t(key)}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </section>
+
         <section className={cx(container, "py-10 sm:py-14")} aria-labelledby="how-title">
           <h2 id="how-title" className={sectionTitle}>{t("landing.howTitle")}</h2>
           <ol className="m-0 mt-8 grid list-none gap-5 p-0 md:grid-cols-3">
@@ -119,17 +172,39 @@ export function LoginPage() {
           </ul>
         </section>
 
+        <section className={cx(container, "py-10 sm:py-14")} aria-labelledby="adults-title">
+          <div className={cx(ui.gameCard, "px-6 py-9 sm:px-10 sm:py-11")}>
+            <div className="text-center">
+              <p className="m-0 inline-flex rounded-full border-2 border-night bg-sun px-3 py-1 text-[0.8rem] font-bold text-night">
+                {t("landing.adultsEyebrow")}
+              </p>
+              <h2 id="adults-title" className={cx(sectionTitle, "mt-4")}>{t("landing.adultsTitle")}</h2>
+              <p className="mx-auto mb-0 mt-3 max-w-[52ch] text-[1.02rem] leading-[1.6] text-muted">
+                {t("landing.adultsBody")}
+              </p>
+            </div>
+            <ul className="m-0 mt-8 grid list-none gap-6 p-0 md:grid-cols-3">
+              {adultPoints.map(({ icon: Icon, title, body }) => (
+                <li key={title}>
+                  <span className="grid h-12 w-12 place-items-center rounded-xl border-2 border-night bg-teacher-soft text-night" aria-hidden>
+                    <Icon size={22} />
+                  </span>
+                  <h3 className="mb-1.5 mt-3 font-display text-[1.08rem] font-extrabold text-night">{t(title)}</h3>
+                  <p className="m-0 text-[0.95rem] leading-[1.55] text-muted">{t(body)}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
         <section className={cx(container, "pb-12 pt-6 sm:pb-16")}>
           <div className="grid gap-8 rounded-[32px] bg-night px-6 py-10 text-center text-paper-strong sm:px-12 sm:py-14">
             <div>
               <h2 className="m-0 font-display text-[clamp(1.6rem,3.8vw,2.4rem)] font-black leading-tight">
                 {t("landing.finalTitle")}
               </h2>
-              <p className="mx-auto mb-0 mt-4 inline-flex max-w-[52ch] items-start gap-2 text-start text-[0.95rem] leading-[1.55] text-[oklch(0.86_0.02_277)]">
-                <ShieldCheck size={18} className="mt-0.5 flex-none text-sun" aria-hidden />
-                <span>
-                  <strong className="text-paper-strong">{t("landing.trustTitle")}.</strong> {t("landing.trustBody")}
-                </span>
+              <p className="mx-auto mb-0 mt-4 max-w-[52ch] text-[1rem] leading-[1.55] text-[oklch(0.86_0.02_277)]">
+                {t("landing.finalBody")}
               </p>
             </div>
             <div>
