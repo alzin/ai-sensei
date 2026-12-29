@@ -32,10 +32,11 @@ export function QuickReplies({ variant = "lesson", className }: QuickRepliesProp
   const callMode = useSessionStore((s) => s.callMode);
   const pendingQuestion = useSessionStore((s) => s.pendingQuestion);
   const reply = useSessionStore((s) => s.handleVoiceTranscript);
-  const teacherBusy =
-    useChatStore((s) => s.isStreaming) ||
-    useSpeechStore((s) => s.isSpeaking) ||
-    useSpeechStore((s) => s.speechPending);
+  // Read every store unconditionally: hooks must run in the same order each render.
+  const isStreaming = useChatStore((s) => s.isStreaming);
+  const isSpeaking = useSpeechStore((s) => s.isSpeaking);
+  const speechPending = useSpeechStore((s) => s.speechPending);
+  const teacherBusy = isStreaming || isSpeaking || speechPending;
   const hasStarted = useChatStore((s) => s.messages.length > 0);
   const [typing, setTyping] = useState(variant === "question");
   const [text, setText] = useState("");
