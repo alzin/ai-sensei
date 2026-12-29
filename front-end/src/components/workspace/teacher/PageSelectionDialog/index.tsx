@@ -34,12 +34,13 @@ export function PageSelectionDialog({
 
   useEscapeKey(onCancel);
 
-  const selected = chosen.filter((page) => pageStatus(page, extraction) === "ready");
+  // Every page can be picked: one that has not been read yet is read when
+  // the lesson starts.
+  const selected = chosen;
 
   const atLimit = selected.length >= MAX_LESSON_PAGES;
   const pages = Array.from({ length: pageCount }, (_, i) => i + 1);
   const showProgress = extraction !== undefined && !extraction.done;
-  const readyCount = extraction ? extraction.extractedPages.length : pageCount;
 
   const toggle = (page: number) => {
     setChosen(() => {
@@ -53,9 +54,9 @@ export function PageSelectionDialog({
 
   const titleFor = (page: number, status: ReturnType<typeof pageStatus>, active: boolean) => {
     if (status === "extracting") return t("dialogs.pages.pageExtracting", { page });
-    if (status === "pending") return t("dialogs.pages.pagePending");
-    if (status === "failed") return t("dialogs.pages.pageFailed");
     if (!active && atLimit) return t("dialogs.pages.pageAtMost", { max: MAX_LESSON_PAGES });
+    if (status === "unread") return t("dialogs.pages.pageUnread", { page });
+    if (status === "failed") return t("dialogs.pages.pageFailed");
     return t("dialogs.pages.pageLabel", { page });
   };
 
@@ -84,7 +85,7 @@ export function PageSelectionDialog({
         </div>
 
         {showProgress ? (
-          <ExtractionProgressRow readyCount={readyCount} pageCount={pageCount} />
+          <ExtractionProgressRow />
         ) : null}
 
         <div className={counter} aria-live="polite">
@@ -109,7 +110,7 @@ export function PageSelectionDialog({
                   page={page}
                   status={status}
                   active={active}
-                  disabled={status !== "ready" || (!active && atLimit)}
+                  disabled={!active && atLimit}
                   label={t("dialogs.pages.pageLabel", { page })}
                   title={titleFor(page, status, active)}
                   onToggle={toggle}

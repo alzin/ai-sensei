@@ -1,3 +1,4 @@
+import { prereadPages } from "@/config/constant.config";
 import type { DocumentRecord } from "@/domain/entities/document";
 import { UnprocessableEntityError } from "@/domain/errors/app-error";
 import type { DocumentRepository } from "@/domain/repositories/document-repository";
@@ -90,9 +91,11 @@ export class RegisterUploadUseCase {
     log.info(`registered documentId=${input.documentId} · ${pageCount} page(s) · ${storedSize} bytes`);
 
     try {
+      // Only the first pages are read now. The rest are read when picked.
       await this.extractionQueue.enqueue({
         userId: input.userId,
-        documentId: input.documentId
+        documentId: input.documentId,
+        pages: prereadPages(pageCount)
       });
     } catch (error) {
       log.warn(`documentId=${input.documentId} · could not queue extraction`, error);

@@ -6,7 +6,8 @@ import type { PageExtractionDriver } from "@/application/services/page-extractio
 import type { PageExtractionSession } from "@/application/services/page-extraction-session";
 import type { PageExtractionWatcher } from "@/application/services/page-extraction-watcher";
 import type { DocumentPagesFile } from "@/domain/entities/document-pages";
-import { extractedPages, pagesNeedingWork } from "@/domain/entities/document-pages";
+import { prereadPages } from "@/config/constant.config";
+import { extractedPages, targetsNeedingWork } from "@/domain/entities/document-pages";
 import { NotFoundError } from "@/domain/errors/app-error";
 import type { DocumentRepository } from "@/domain/repositories/document-repository";
 import type { ExtractionQueue } from "@/domain/services/extraction-queue";
@@ -63,10 +64,15 @@ export class ExtractDocumentPagesUseCase {
     const { userId, documentId, pageCount, signal, queue, log } = session;
     const heartbeat = setInterval(() => queue.push({ event: "ping", data: {} }), HEARTBEAT_MS);
     try {
+      // Only the first pages are read ahead of time. Any other page is read
+      // when a learner picks it for a lesson, so this stream has nothing to
+      // wait for once those first pages are settled.
+      const targets = prereadPages(pageCount);
       const known = (await this.pagesStore.read(userId, documentId))?.file ?? null;
-      queue.push(await this.snapshot(session, known));
+      const pending = targetsNeedingWork(known, targets, this.maxPageAttempts);
+      queue.push(await this.snapshot(session, known, targets, pending.length === 0));
 
-      if (pagesNeedingWork(known, pageCount, this.maxPageAttempts).length === 0) {
+      if (pending.length === 0) {
         queue.push({ event: "done", data: {} });
         return;
       }
@@ -77,7 +83,7 @@ export class ExtractDocumentPagesUseCase {
       } else {
         try {
           await this.extractionQueue.enqueue(
-            { userId, documentId },
+            { userId, documentId, pages: targets },
             { dedupeKey: `extract-${documentId}-${Math.floor(Date.now() / 60_000)}` }
           );
         } catch (error) {
@@ -85,7 +91,7 @@ export class ExtractDocumentPagesUseCase {
         }
       }
 
-      await this.watcher.follow(session, known);
+      await this.watcher.follow(session, known, targets);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Extraction failed.";
       log.error(`document ${documentId} · extraction stream failed`, error);
@@ -112,7 +118,9 @@ export class ExtractDocumentPagesUseCase {
 
   private async snapshot(
     session: PageExtractionSession,
-    file: DocumentPagesFile | null
+    file: DocumentPagesFile | null,
+    targets: readonly number[],
+    done: boolean
   ): Promise<PageExtractionEvent> {
     return {
       event: "progress",
@@ -120,19 +128,19 @@ export class ExtractDocumentPagesUseCase {
         pageCount: file?.pageCount || session.pageCount,
         extracted: extractedPages(file),
         failed: file?.failed ?? [],
-        extracting: await this.extractingPages(session, file),
-        done: file?.done ?? false
+        extracting: done ? [] : await this.extractingPages(session, file, targets),
+        done
       }
     };
   }
 
   private async extractingPages(
     session: PageExtractionSession,
-    file: DocumentPagesFile | null
+    file: DocumentPagesFile | null,
+    targets: readonly number[]
   ): Promise<number[]> {
     const active = await this.lease.activePages(session.userId, session.documentId);
     if (active.length > 0) return active;
-    if (file?.done) return [];
-    return this.driver.nextBatch(file, session.pageCount);
+    return this.driver.nextBatch(file, session.pageCount, targets);
   }
 }

@@ -5,7 +5,7 @@ import {
   type PageExtractionSession
 } from "@/application/services/page-extraction-session";
 import type { DocumentPagesFile } from "@/domain/entities/document-pages";
-import { extractedPages, pagesNeedingWork } from "@/domain/entities/document-pages";
+import { extractedPages, targetsNeedingWork } from "@/domain/entities/document-pages";
 import type { ExtractionQueue } from "@/domain/services/extraction-queue";
 
 const WATCH_INTERVAL_MS = 5_000;
@@ -22,8 +22,13 @@ export class PageExtractionWatcher {
     private readonly maxPageAttempts: number
   ) { }
 
-  async follow(session: PageExtractionSession, known: DocumentPagesFile | null): Promise<void> {
-    const { userId, documentId, pageCount, signal, queue: events, log } = session;
+  /** Follows the background reading of `targets` until each is read or given up on. */
+  async follow(
+    session: PageExtractionSession,
+    known: DocumentPagesFile | null,
+    targets: readonly number[]
+  ): Promise<void> {
+    const { userId, documentId, signal, queue: events, log } = session;
     let seenPages = new Set(extractedPages(known));
     let seenFailed = new Set(known?.failed ?? []);
     const seenStarted = new Set<number>();
@@ -56,7 +61,7 @@ export class PageExtractionWatcher {
       seenPages = new Set(extractedPages(latest));
       seenFailed = new Set(latest?.failed ?? []);
 
-      if (pagesNeedingWork(latest, pageCount, this.maxPageAttempts).length === 0) {
+      if (targetsNeedingWork(latest, targets, this.maxPageAttempts).length === 0) {
         events.push({ event: "done", data: {} });
         return;
       }
@@ -71,7 +76,7 @@ export class PageExtractionWatcher {
         lastEnqueueAt = Date.now();
         requeues += 1;
         try {
-          await this.queue.enqueue({ userId, documentId });
+          await this.queue.enqueue({ userId, documentId, pages: [...targets] });
         } catch (error) {
           log.warn(`document ${documentId} · could not re-queue extraction`, error);
         }
