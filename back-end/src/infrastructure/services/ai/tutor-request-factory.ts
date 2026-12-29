@@ -56,7 +56,10 @@ export class TutorRequestFactory {
   ): Record<string, unknown> {
     return {
       model: settings.model,
-      instructions: buildTutorInstructions({ allowAsking: request.allowAsking }),
+      instructions: buildTutorInstructions({
+        allowAsking: request.allowAsking,
+        teacher: request.teacher
+      }),
       reasoning: { effort: settings.reasoningEffort },
       max_output_tokens: settings.maxOutputTokens,
       input,

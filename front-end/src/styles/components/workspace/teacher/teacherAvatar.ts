@@ -31,7 +31,7 @@ export function avatarStyleFor(state: AvatarState) {
       : "animate-halo-breath";
 
   const headAnimation = speaking
-    ? "animate-speak-bob"
+    ? "animate-head-talk"
     : listening
       ? "animate-head-tilt"
       : "animate-head-breath";

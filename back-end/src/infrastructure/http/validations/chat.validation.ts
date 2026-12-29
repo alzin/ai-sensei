@@ -46,5 +46,9 @@ export const streamChatValidation: RequestHandler[] = [
     .isBoolean()
     .withMessage("teacherAsks must be a boolean.")
     .toBoolean(),
+  body("teacher")
+    .optional()
+    .isIn(["classic", "human"])
+    .withMessage("teacher must be classic or human."),
   handleValidationErrors
 ];

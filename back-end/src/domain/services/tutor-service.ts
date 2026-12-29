@@ -17,6 +17,7 @@ export interface TutorReplyRequest {
   readonly pages: DocumentPage[];
   readonly selectedPages: number[];
   readonly allowAsking: boolean;
+  readonly teacher?: "classic" | "human";
 }
 
 export interface TutorService {

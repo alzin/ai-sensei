@@ -140,7 +140,12 @@
       "ready": "{{ready}} of {{total}} pages ready",
       "pageExtracting": "Page {{page}} is being read…",
       "pagePending": "This page isn't ready yet",
-      "pageFailed": "This page couldn't be read"
+      "pageFailed": "This page couldn't be read",
+      "teacherTitle": "Your teacher",
+      "teacherClassic": "Hiro",
+      "teacherClassicHint": "Classic cartoon teacher",
+      "teacherHuman": "Mira",
+      "teacherHumanHint": "Human-like teacher"
     },
     "preparing": {
       "startTitle": "Preparing your lesson",
@@ -242,6 +247,19 @@
     "transcribing": "Got that — one sec…",
     "hint": "Speak your answer. This closes on its own.",
     "dismiss": "Dismiss"
+  },
+  "quickReplies": {
+    "aria": "Reply without speaking",
+    "continue": "Continue",
+    "again": "Explain again",
+    "example": "Give me an example",
+    "unsure": "I'm not sure",
+    "hint": "Give me a hint",
+    "dontKnow": "I don't know",
+    "type": "Type a reply",
+    "placeholder": "Type your reply…",
+    "answerPlaceholder": "Type your answer…",
+    "send": "Send"
   },
   "transcriptDrawer": {
     "title": "Transcript",

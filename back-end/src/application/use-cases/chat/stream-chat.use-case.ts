@@ -21,6 +21,8 @@ export interface StreamChatInput {
   readonly messages: ChatMessage[];
   readonly selectedPages: number[];
   readonly teacherAsks?: boolean;
+  /** Which teacher the learner chose: sets the voice and how the teacher refers to itself. */
+  readonly teacher?: "classic" | "human";
 }
 
 export class StreamChatUseCase {
@@ -101,7 +103,8 @@ export class StreamChatUseCase {
         speech,
         (event) => queue.push(event),
         signal,
-        log
+        log,
+        input.teacher === "human" ? "female" : "default"
       );
 
       const producing = (async () => {
@@ -115,7 +118,8 @@ export class StreamChatUseCase {
               history,
               pages,
               selectedPages,
-              allowAsking: input.teacherAsks ?? true
+              allowAsking: input.teacherAsks ?? true,
+              teacher: input.teacher ?? "classic"
             },
             signal
           )) {

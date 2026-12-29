@@ -36,3 +36,12 @@ export const readyTrack =
 
 export const readyFill =
   "h-full rounded-full bg-accent transition-[width] duration-500 ease-out";
+
+export const teacherCard =
+  "relative flex min-h-[56px] items-center gap-2 rounded-2xl border-2 p-1.5 pe-6 transition-[transform,background,border-color,box-shadow] duration-140 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+
+export const teacherCardActive =
+  "border-night bg-sun text-night shadow-[0_3px_0_var(--color-night)]";
+
+export const teacherCardIdle =
+  "border-line bg-paper-strong text-ink hover:-translate-y-px hover:border-night";

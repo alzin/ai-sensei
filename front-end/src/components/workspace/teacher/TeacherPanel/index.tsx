@@ -3,6 +3,7 @@ import { MicPermissionDialog } from "../MicPermissionDialog";
 import { PagePreparingDialog } from "../PagePreparingDialog";
 import { PageSelectionDialog } from "../PageSelectionDialog";
 import { TeacherAvatar } from "../TeacherAvatar";
+import { QuickReplies } from "../QuickReplies";
 import { usePointingCue } from "@/hooks/usePointingCue";
 import { SessionControlBar } from "@/components/workspace/controls/SessionControlBar";
 import { CaptionStrip } from "./CaptionStrip";
@@ -98,6 +99,8 @@ export function TeacherPanel({
       </div>
 
       {showCaption && caption ? <CaptionStrip caption={caption} /> : null}
+
+      <QuickReplies />
 
       <SessionControlBar large showMenu={false} />
 

@@ -140,7 +140,12 @@
       "ready": "{{ready}} von {{total}} Seiten bereit",
       "pageExtracting": "Seite {{page}} wird gelesen…",
       "pagePending": "Diese Seite ist noch nicht bereit",
-      "pageFailed": "Diese Seite konnte nicht gelesen werden"
+      "pageFailed": "Diese Seite konnte nicht gelesen werden",
+      "teacherTitle": "Dein Lehrer",
+      "teacherClassic": "Hiro",
+      "teacherClassicHint": "Die bekannte Comicfigur",
+      "teacherHuman": "Mira",
+      "teacherHumanHint": "Menschlichere Lehrerin"
     },
     "preparing": {
       "startTitle": "Deine Lektion wird vorbereitet",
@@ -242,6 +247,19 @@
     "transcribing": "Verstanden – einen Moment …",
     "hint": "Sprich deine Antwort. Dies schließt sich von selbst.",
     "dismiss": "Schließen"
+  },
+  "quickReplies": {
+    "aria": "Antworten ohne zu sprechen",
+    "continue": "Weiter",
+    "again": "Nochmal erklären",
+    "example": "Gib mir ein Beispiel",
+    "unsure": "Ich bin nicht sicher",
+    "hint": "Gib mir einen Tipp",
+    "dontKnow": "Ich weiß es nicht",
+    "type": "Antwort tippen",
+    "placeholder": "Antwort eingeben…",
+    "answerPlaceholder": "Deine Antwort…",
+    "send": "Senden"
   },
   "transcriptDrawer": {
     "title": "Transkript",

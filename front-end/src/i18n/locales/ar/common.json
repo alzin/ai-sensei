@@ -144,7 +144,12 @@
       "ready": "{{ready}} من {{total}} صفحات جاهزة",
       "pageExtracting": "جارٍ قراءة الصفحة {{page}}…",
       "pagePending": "هذه الصفحة ليست جاهزة بعد",
-      "pageFailed": "تعذّرت قراءة هذه الصفحة"
+      "pageFailed": "تعذّرت قراءة هذه الصفحة",
+      "teacherTitle": "معلّمك",
+      "teacherClassic": "هيرو",
+      "teacherClassicHint": "الشخصية الكرتونية المعتادة",
+      "teacherHuman": "ميرا",
+      "teacherHumanHint": "معلّمة أقرب إلى الإنسان"
     },
     "preparing": {
       "startTitle": "جارٍ تجهيز درسك",
@@ -246,6 +251,19 @@
     "transcribing": "تمّ التقاط إجابتك — لحظة…",
     "hint": "تحدّث بإجابتك. سيُغلق هذا تلقائيًا.",
     "dismiss": "إغلاق"
+  },
+  "quickReplies": {
+    "aria": "الردّ دون كلام",
+    "continue": "تابع",
+    "again": "اشرح مرة أخرى",
+    "example": "أعطني مثالاً",
+    "unsure": "لست متأكداً",
+    "hint": "أعطني تلميحاً",
+    "dontKnow": "لا أعرف",
+    "type": "اكتب ردّاً",
+    "placeholder": "اكتب ردّك…",
+    "answerPlaceholder": "اكتب إجابتك…",
+    "send": "إرسال"
   },
   "transcriptDrawer": {
     "title": "النص",

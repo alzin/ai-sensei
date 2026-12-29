@@ -116,7 +116,8 @@ export const useChatStore = create<ChatStore>((set, get) => {
         language: session.speechLanguage,
         messages: history,
         selectedPages: useSessionStore.getState().selectedPages,
-        teacherAsks: useSessionStore.getState().teacherAsks
+        teacherAsks: useSessionStore.getState().teacherAsks,
+        teacher: useSessionStore.getState().teacherLook
       };
 
       try {

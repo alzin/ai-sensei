@@ -139,7 +139,12 @@
       "ready": "{{total}} ページ中 {{ready}} ページ準備完了",
       "pageExtracting": "{{page}} ページを読み取り中…",
       "pagePending": "このページはまだ準備できていません",
-      "pageFailed": "このページは読み取れませんでした"
+      "pageFailed": "このページは読み取れませんでした",
+      "teacherTitle": "先生を選ぶ",
+      "teacherClassic": "ヒロ",
+      "teacherClassicHint": "おなじみのキャラクター",
+      "teacherHuman": "ミラ",
+      "teacherHumanHint": "人間に近い先生"
     },
     "preparing": {
       "startTitle": "レッスンを準備しています",
@@ -241,6 +246,19 @@
     "transcribing": "受け取りました — 少々お待ちを…",
     "hint": "声に出して答えてください。自動で閉じます。",
     "dismiss": "閉じる"
+  },
+  "quickReplies": {
+    "aria": "声を出さずに返事する",
+    "continue": "続けてください",
+    "again": "もう一度説明して",
+    "example": "例を教えて",
+    "unsure": "よく分かりません",
+    "hint": "ヒントをください",
+    "dontKnow": "分かりません",
+    "type": "文字で返事する",
+    "placeholder": "返事を入力…",
+    "answerPlaceholder": "答えを入力…",
+    "send": "送信"
   },
   "transcriptDrawer": {
     "title": "文字起こし",

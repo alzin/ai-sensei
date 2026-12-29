@@ -1,6 +1,7 @@
 import { memo } from "react";
 import { cx } from "@/lib/uiClasses";
-import type { AvatarState } from "@/types";
+import { useSessionStore } from "@/store/sessionStore";
+import type { AvatarState, TeacherLook } from "@/types";
 import {
   avatarStyleFor,
   container,
@@ -17,14 +18,18 @@ interface TeacherAvatarProps {
   hands?: boolean;
   /** Stretch a hand toward the document (needs `hands`). */
   pointing?: boolean;
+  /** Which teacher to draw. Defaults to the learner's saved choice. */
+  look?: TeacherLook;
 }
 
 function TeacherAvatarComponent({
   state,
   className,
   hands = false,
-  pointing = false
+  pointing = false,
+  look
 }: TeacherAvatarProps) {
+  const savedLook = useSessionStore((s) => s.teacherLook);
   const { haloTone, haloAnimation, headAnimation, activeHalo, listening, speaking, thinking } =
     avatarStyleFor(state);
 
@@ -58,6 +63,7 @@ function TeacherAvatarComponent({
         thinking={thinking}
         state={state}
         hands={hands}
+        look={look ?? savedLook}
         pointing={pointing && state === "speaking"}
       />
       <WaveBars visible={speaking} listening={false} />
