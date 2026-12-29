@@ -299,6 +299,8 @@
     },
     "linesHuman": {
       "welcome": "Hallo! Ich bin deine KI-Lehrerin. Gib mir ein PDF, und ich erkläre es dir Schritt für Schritt mit meiner Stimme. Melde dich an, dann legen wir los."
-    }
+    },
+    "companionLanding": "Hallo! Tippe mich an und hör, wie ich unterrichte.",
+    "companionOff": "Tippe mich an, dann können wir sprechen."
   }
 }

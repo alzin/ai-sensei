@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { VoiceGuideBubble } from "@/components/guide/VoiceGuideBubble";
+import { TeacherCompanion } from "@/components/guide/TeacherCompanion";
 import { useDocumentStore } from "@/store/documentStore";
 import { useSessionStore } from "@/store/sessionStore";
 import { paths } from "@/routes/paths";
@@ -52,9 +52,9 @@ export function UploadView() {
 
   return (
     <main
-      className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-hidden bg-paper p-[clamp(14px,2vw,26px)] pb-[calc(clamp(14px,2vw,26px)+8px)]"
+      className="flex min-h-0 min-w-0 flex-1 overflow-hidden bg-paper p-[clamp(14px,2vw,26px)] pb-[calc(clamp(14px,2vw,26px)+8px)]"
     >
-      <VoiceGuideBubble className="mx-auto w-full max-w-[780px] flex-none" />
+      <TeacherCompanion mode="library" />
       <UploadPanel
         uploadState={uploadState}
         uploadProgress={uploadProgress}
