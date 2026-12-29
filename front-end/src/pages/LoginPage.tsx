@@ -1,30 +1,29 @@
-import { GraduationCap, Mic, ShieldCheck, Sprout } from "lucide-react";
+import { FileUp, Highlighter, Languages, Mic, Play, ScanText, ShieldCheck } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useAuthStore } from "@/store/authStore";
 import { cx, ui } from "@/lib/uiClasses";
+import { BrandLockup } from "@/components/common/BrandMark";
 import { LanguageSwitcher } from "@/components/common/LanguageSwitcher";
-import {
-  benefitList,
-  brand,
-  ctaExtra,
-  footer,
-  header,
-  headline,
-  leftCol,
-  main,
-  section,
-  subtitle
-} from "@/styles/pages/loginPage";
-import { AvatarStage } from "./login/AvatarStage";
 import { GoogleMark } from "./login/GoogleMark";
-import { LoginBackdrop } from "./login/LoginBackdrop";
+import { LessonDemo } from "./login/LessonDemo";
 import { useAuthErrorUrlCleanup } from "./login/useAuthErrorUrlCleanup";
 
-const benefits = [
-  { icon: GraduationCap, key: "login.benefitLearn" },
-  { icon: Mic, key: "login.benefitPractice" },
-  { icon: Sprout, key: "login.benefitGrow" }
+const steps = [
+  { icon: FileUp, title: "landing.step1Title", body: "landing.step1Body" },
+  { icon: Play, title: "landing.step2Title", body: "landing.step2Body" },
+  { icon: Mic, title: "landing.step3Title", body: "landing.step3Body" }
 ] as const;
+
+const features = [
+  { icon: Highlighter, title: "landing.f1Title", body: "landing.f1Body", tile: "bg-sun text-night" },
+  { icon: ScanText, title: "landing.f2Title", body: "landing.f2Body", tile: "bg-teacher-soft text-night" },
+  { icon: Mic, title: "landing.f3Title", body: "landing.f3Body", tile: "bg-accent text-white" },
+  { icon: Languages, title: "landing.f4Title", body: "landing.f4Body", tile: "bg-night text-paper-strong" }
+] as const;
+
+const sectionTitle =
+  "m-0 text-center font-display text-[clamp(1.5rem,3.4vw,2.2rem)] font-black leading-tight tracking-tight text-night";
+const container = "mx-auto w-full max-w-6xl px-5 sm:px-8";
 
 export function LoginPage() {
   const login = useAuthStore((s) => s.login);
@@ -32,68 +31,122 @@ export function LoginPage() {
   const failed = useAuthErrorUrlCleanup();
 
   return (
-    <main className={main}>
-      <LoginBackdrop />
-
-      <header className={header}>
-        <span className={brand}>{t("login.brand")}</span>
-        <LanguageSwitcher />
-      </header>
-
-      <section className={section}>
-
-        <div className={leftCol}>
-          <h1 className={headline}>
-            {t("login.headlineLead")}
-            <br className="hidden sm:block" />{" "}
-            <span className="text-accent">{t("login.headlineAccent")}</span>
-          </h1>
-
-          <p className={subtitle}>
-            {t("login.subtitle")}
-          </p>
-
-          <ul className={benefitList}>
-            {benefits.map(({ icon: Icon, key }) => (
-              <li key={key} className={ui.pill}>
-                <Icon size={15} className="text-accent" aria-hidden />
-                {t(key)}
-              </li>
-            ))}
-          </ul>
-
-          <div className="mt-8 flex flex-col items-center gap-3 lg:items-start">
+    <div className="h-dvh overflow-y-auto scroll-smooth bg-paper text-ink">
+      <header className="sticky top-0 z-30 border-b-2 border-night/10 bg-paper/90 backdrop-blur-sm">
+        <div className={cx(container, "flex min-h-16 items-center justify-between gap-3")}>
+          <BrandLockup name={t("login.brand")} />
+          <div className="flex items-center gap-2">
+            <LanguageSwitcher />
             <button
               type="button"
               onClick={login}
-              className={cx(ui.button, ctaExtra)}
+              className={cx(ui.gameGhost, "!min-h-10 !rounded-xl !px-3.5 !text-[0.88rem] !shadow-[0_3px_0_var(--color-night)] active:!translate-y-[3px] active:!shadow-none max-sm:hidden")}
             >
-              <GoogleMark />
-              {t("login.cta")}
+              {t("landing.navSignIn")}
             </button>
-
-            {failed ? (
-              <p className={ui.errorText}>{t("login.signinError")}</p>
-            ) : (
-              <div className="grid justify-items-center gap-1.5 lg:justify-items-start">
-                <p className="text-[0.82rem] text-muted">{t("login.freeStart")}</p>
-                <p className="inline-flex items-center gap-1.5 text-[0.82rem] font-[560] text-muted">
-                  <ShieldCheck size={14} className="flex-none text-accent" aria-hidden />
-                  {t("login.privacy")}
-                </p>
-              </div>
-            )}
           </div>
         </div>
+      </header>
 
-        <div className="order-1 flex items-end justify-center lg:order-2">
-          <AvatarStage />
-        </div>
-      </section>
+      <main>
+        <section className={cx(container, "grid items-center gap-10 py-10 sm:py-16 lg:grid-cols-[1.05fr_0.95fr]")}>
+          <div className="text-center lg:text-start">
+            <p className="m-0 inline-flex items-center gap-2 rounded-full border-2 border-night bg-paper-strong px-3 py-1 text-[0.8rem] font-bold text-night">
+              <span className="h-2 w-2 rounded-full bg-accent" aria-hidden />
+              {t("landing.badge")}
+            </p>
+            <h1 className="mb-0 mt-5 font-display text-[clamp(2.2rem,5.4vw,3.6rem)] font-black leading-[1.14] tracking-[-0.02em] text-night">
+              {t("landing.headlineLead")}
+              <br />
+              <span className="mt-1.5 inline-block rounded-xl bg-sun px-[0.2em] pb-[0.06em] sm:whitespace-nowrap">
+                {t("landing.headlineAccent")}
+              </span>
+            </h1>
+            <p className="mx-auto mb-0 mt-5 max-w-[48ch] text-[1.08rem] leading-[1.6] text-muted lg:mx-0">
+              {t("landing.subtitle")}
+            </p>
 
-      <footer className={footer}>
+            <div className="mt-8 flex flex-col items-center gap-3 lg:items-start">
+              <button type="button" onClick={login} className={cx(ui.gameSun, "min-h-14 w-full gap-3 px-7 text-[1.08rem] sm:w-auto")}>
+                <span className="grid h-7 w-7 place-items-center rounded-full bg-paper-strong">
+                  <GoogleMark />
+                </span>
+                {t("landing.cta")}
+              </button>
+              {failed ? (
+                <p className={ui.errorText} role="alert">{t("login.signinError")}</p>
+              ) : (
+                <p className="m-0 text-[0.84rem] text-muted">{t("login.freeStart")}</p>
+              )}
+            </div>
+          </div>
+
+          <div className="flex justify-center lg:justify-end">
+            <LessonDemo />
+          </div>
+        </section>
+
+        <section className={cx(container, "py-10 sm:py-14")} aria-labelledby="how-title">
+          <h2 id="how-title" className={sectionTitle}>{t("landing.howTitle")}</h2>
+          <ol className="m-0 mt-8 grid list-none gap-5 p-0 md:grid-cols-3">
+            {steps.map(({ icon: Icon, title, body }, index) => (
+              <li key={title} className={cx(ui.gameCard, "relative p-6 pt-8")}>
+                <span className="absolute -top-4 start-5 grid h-9 w-9 place-items-center rounded-full border-2 border-night bg-sun font-display text-[1rem] font-black text-night" aria-hidden>
+                  {index + 1}
+                </span>
+                <Icon size={26} className="text-night" aria-hidden />
+                <h3 className="mb-1.5 mt-3 font-display text-[1.2rem] font-extrabold text-night">{t(title)}</h3>
+                <p className="m-0 text-[0.96rem] leading-[1.55] text-muted">{t(body)}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section className={cx(container, "py-10 sm:py-14")} aria-labelledby="why-title">
+          <h2 id="why-title" className={sectionTitle}>{t("landing.whyTitle")}</h2>
+          <ul className="m-0 mt-8 grid list-none gap-4 p-0 sm:grid-cols-2">
+            {features.map(({ icon: Icon, title, body, tile }) => (
+              <li key={title} className="flex gap-4 rounded-2xl border-2 border-line bg-paper-strong p-5">
+                <span className={cx("grid h-12 w-12 flex-none place-items-center rounded-xl border-2 border-night", tile)} aria-hidden>
+                  <Icon size={22} />
+                </span>
+                <div>
+                  <h3 className="m-0 font-display text-[1.08rem] font-extrabold text-night">{t(title)}</h3>
+                  <p className="mb-0 mt-1 text-[0.95rem] leading-[1.55] text-muted">{t(body)}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className={cx(container, "pb-12 pt-6 sm:pb-16")}>
+          <div className="grid gap-8 rounded-[32px] bg-night px-6 py-10 text-center text-paper-strong sm:px-12 sm:py-14">
+            <div>
+              <h2 className="m-0 font-display text-[clamp(1.6rem,3.8vw,2.4rem)] font-black leading-tight">
+                {t("landing.finalTitle")}
+              </h2>
+              <p className="mx-auto mb-0 mt-4 inline-flex max-w-[52ch] items-start gap-2 text-start text-[0.95rem] leading-[1.55] text-[oklch(0.86_0.02_277)]">
+                <ShieldCheck size={18} className="mt-0.5 flex-none text-sun" aria-hidden />
+                <span>
+                  <strong className="text-paper-strong">{t("landing.trustTitle")}.</strong> {t("landing.trustBody")}
+                </span>
+              </p>
+            </div>
+            <div>
+              <button type="button" onClick={login} className={cx(ui.gameSunOnDark, "min-h-14 gap-3 px-7 text-[1.08rem] max-sm:w-full")}>
+                <span className="grid h-7 w-7 place-items-center rounded-full bg-paper-strong">
+                  <GoogleMark />
+                </span>
+                {t("landing.cta")}
+              </button>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer className="border-t-2 border-night/10 py-6 text-center text-[0.8rem] text-muted">
         {t("login.footer")}
       </footer>
-    </main>
+    </div>
   );
 }

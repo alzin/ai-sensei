@@ -8,8 +8,21 @@ const focusAccent = "focus-visible:outline-2 focus-visible:outline-offset-2 focu
 const controlBase =
   "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-[oklch(0.74_0.025_86)] bg-paper-strong text-ink transition-[transform,border-color,background] duration-[140ms] ease-out [&:hover:not(:disabled)]:-translate-y-px [&:hover:not(:disabled)]:border-accent";
 
+// Game-style "pressable" buttons: a solid edge under the button that it sinks into when pressed.
+const gameBase = cx(
+  "inline-flex min-h-12 select-none items-center justify-center gap-2 rounded-2xl border-2 px-5 font-display text-[1rem] font-extrabold leading-none",
+  "transition-[transform,box-shadow,filter] duration-100 ease-out active:translate-y-[5px] active:shadow-none disabled:translate-y-0",
+  "[&:hover:not(:disabled)]:brightness-105",
+  focusAccent
+);
+
 export const ui = {
   focusAccent,
+  gameSun: cx(gameBase, "border-night bg-sun text-night shadow-[0_5px_0_var(--color-night)]"),
+  gameSunOnDark: cx(gameBase, "border-sun-deep bg-sun text-night shadow-[0_5px_0_var(--color-sun-deep)]"),
+  gameGo: cx(gameBase, "border-accent-ink bg-accent text-white shadow-[0_5px_0_var(--color-accent-ink)]"),
+  gameGhost: cx(gameBase, "border-night bg-paper-strong text-night shadow-[0_5px_0_var(--color-night)]"),
+  gameCard: "rounded-3xl border-2 border-night bg-paper-strong shadow-[0_6px_0_var(--color-night)]",
   spin: "animate-spin-fast",
   surface: "rounded-lg border border-line bg-paper-strong shadow-app",
   pill:

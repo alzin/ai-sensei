@@ -26,9 +26,9 @@ export function DocumentRow({
     <li>
       <div
         className={cx(
-          "group relative flex w-full items-stretch gap-1 rounded-lg border border-line bg-paper-strong transition-[background,border-color] duration-140 ease-out",
-          "hover:border-accent",
-          isActive && "border-accent bg-[oklch(0.96_0.04_154)]",
+          "group relative flex w-full items-stretch gap-1 rounded-2xl border-2 border-line bg-paper-strong transition-[background,border-color] duration-140 ease-out",
+          "hover:border-night",
+          isActive && "border-night bg-[oklch(0.97_0.05_95)]",
           isDeleting && "opacity-60"
         )}
       >
@@ -39,22 +39,22 @@ export function DocumentRow({
           disabled={isDeleting}
           onClick={() => onSelect(doc.id)}
           className={cx(
-            "flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-s-lg px-3 py-2.5 text-start",
+            "flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-s-2xl px-3 py-2.5 text-start",
             ui.focusAccent,
             "disabled:cursor-not-allowed"
           )}
         >
           <span
             className={cx(
-              "grid h-9 w-9 flex-none place-items-center rounded-md border border-line bg-panel text-muted",
-              isActive && "border-accent bg-accent text-paper-strong"
+              "grid h-10 w-10 flex-none place-items-center rounded-xl border-2 border-night bg-sun text-night",
+              isActive && "bg-night text-sun"
             )}
             aria-hidden
           >
             <FileText size={18} />
           </span>
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate text-[0.95rem] font-[650] leading-tight text-ink">
+            <span className="truncate text-[0.98rem] font-bold leading-tight text-night">
               {label}
             </span>
             <span className="mt-0.5 truncate text-[0.78rem] text-muted">
@@ -72,10 +72,8 @@ export function DocumentRow({
           disabled={isDeleting}
           onClick={() => onSelect(doc.id)}
           className={cx(
-            "my-1.5 me-1.5 inline-flex min-h-11 min-w-11 flex-none items-center justify-center gap-1.5 self-center rounded-md border border-accent bg-accent px-3 text-[0.82rem] font-[650] text-[oklch(0.98_0.01_138)] transition-[transform,filter] duration-140 ease-out",
-            "[&:hover:not(:disabled)]:-translate-y-px [&:hover:not(:disabled)]:brightness-105",
-            "max-sm:px-0",
-            ui.focusAccent,
+            ui.gameGo,
+            "mb-3 me-1.5 mt-1.5 !min-h-11 min-w-11 flex-none self-center !rounded-xl !px-3.5 !text-[0.86rem] !shadow-[0_4px_0_var(--color-accent-ink)] active:!translate-y-1 active:!shadow-none max-sm:!px-0",
             "disabled:cursor-not-allowed disabled:opacity-60"
           )}
         >

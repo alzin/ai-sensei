@@ -22,7 +22,7 @@ interface UploadPanelProps {
 }
 
 const surface = cx(
-  ui.surface,
+  ui.gameCard,
   "m-auto flex max-h-full w-full max-w-[780px] flex-col p-[clamp(18px,3vw,30px)]"
 );
 
@@ -61,7 +61,7 @@ export function UploadPanel({
       {hasLibrary ? (
         <section className="flex min-h-0 flex-1 flex-col gap-3">
           <header className="flex flex-none items-center justify-between gap-2">
-            <h2 className="m-0 inline-flex items-center gap-2 text-[1.05rem] font-bold text-ink">
+            <h2 className="m-0 inline-flex items-center gap-2 font-display text-[1.2rem] font-extrabold text-night">
               <Library size={18} aria-hidden /> {t("upload.yourDocuments")}
             </h2>
           </header>
