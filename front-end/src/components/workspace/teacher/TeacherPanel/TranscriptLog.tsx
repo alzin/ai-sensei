@@ -22,7 +22,7 @@ export function TranscriptLog({ messages }: TranscriptLogProps) {
   return (
     <div
       ref={logRef}
-      className="flex min-h-0 w-full flex-auto flex-col gap-2.5 overflow-y-auto overscroll-contain px-1 pb-3 pt-1 [scrollbar-color:oklch(0.5_0.04_230)_transparent] scrollbar-thin [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[oklch(0.5_0.04_230/0.6)] [&::-webkit-scrollbar]:w-1.5"
+      className="flex min-h-0 w-full flex-auto flex-col gap-2.5 overflow-y-auto overscroll-contain px-1 pb-3 pt-1 [scrollbar-color:oklch(0.5_0.04_277)_transparent] scrollbar-thin [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[oklch(0.5_0.04_277/0.6)] [&::-webkit-scrollbar]:w-1.5"
       aria-live="polite"
     >
       {visible.length === 0 ? (
@@ -41,7 +41,7 @@ function TranscriptBubble({ message }: { message: ChatMessage }) {
       className={cx(
         bubbleBase,
         assistant
-          ? "self-start rounded-bl bg-[oklch(0.34_0.035_232)] text-[oklch(0.96_0.008_100)] border border-[oklch(0.44_0.04_230)]"
+          ? "self-start rounded-bl bg-[oklch(0.34_0.035_277)] text-[oklch(0.96_0.008_100)] border border-[oklch(0.44_0.04_277)]"
           : "self-end rounded-br bg-accent text-[oklch(0.98_0.008_138)]"
       )}
     >

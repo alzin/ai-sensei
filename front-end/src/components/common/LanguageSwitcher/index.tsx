@@ -77,7 +77,7 @@ export function LanguageSwitcher({ className }: LanguageSwitcherProps) {
                   ui.focusAccent,
                   active
                     ? "bg-[oklch(0.95_0.04_154)] text-accent-ink"
-                    : "text-ink [&:hover]:bg-[oklch(0.93_0.014_240)]"
+                    : "text-ink [&:hover]:bg-[oklch(0.93_0.014_277)]"
                 )}
                 onClick={() => {
                   void i18n.changeLanguage(lang.code);

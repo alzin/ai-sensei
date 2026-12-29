@@ -11,7 +11,7 @@ export const wordRow =
 
 export const wordBase = "transition-colors duration-160 ease-out";
 
-export const wordCode = "rounded-[5px] bg-[oklch(0.32_0.025_215/0.65)] px-[4px] font-mono";
+export const wordCode = "rounded-[5px] bg-[oklch(0.32_0.025_277/0.65)] px-[4px] font-mono";
 
 export const wordActiveUser =
   "text-[oklch(0.92_0.12_150)] [text-shadow:0_0_12px_oklch(0.78_0.14_150/0.5)]";
@@ -19,10 +19,10 @@ export const wordActiveUser =
 export const wordActiveTutor =
   "text-[oklch(0.97_0.035_95)] [text-shadow:0_0_12px_oklch(0.85_0.13_90/0.5)]";
 
-export const wordCodeColor = "text-[oklch(0.85_0.07_160)]";
+export const wordCodeColor = "text-[oklch(0.85_0.07_95)]";
 
-export const wordQuotedColor = "text-[oklch(0.8_0.06_220)]";
+export const wordQuotedColor = "text-[oklch(0.8_0.06_277)]";
 
 export const wordBoldColor = "text-[oklch(0.87_0.03_95)]";
 
-export const wordDefaultColor = "text-[oklch(0.68_0.015_215)]";
+export const wordDefaultColor = "text-[oklch(0.68_0.015_277)]";

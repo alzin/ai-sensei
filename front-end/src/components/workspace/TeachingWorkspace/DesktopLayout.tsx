@@ -16,10 +16,10 @@ interface DesktopLayoutProps {
 
 const documentPaneClass = cx(
   "relative h-full min-w-0 overflow-hidden pe-2",
-  "[background:linear-gradient(90deg,oklch(0.91_0.017_84)_1px,transparent_1px)_0_0/36px_36px,var(--color-panel)]"
+  "bg-panel"
 );
 const teacherPaneClass =
-  "relative flex h-full min-w-0 overflow-hidden p-[clamp(14px,2vw,26px)] text-[oklch(0.96_0.008_100)] [background:radial-gradient(120%_80%_at_50%_0%,oklch(0.34_0.06_232)_0%,oklch(0.22_0.035_240)_60%,oklch(0.18_0.03_244)_100%)]";
+  "relative flex h-full min-w-0 overflow-hidden p-[clamp(14px,2vw,26px)] text-[oklch(0.96_0.008_100)] [background:radial-gradient(120%_80%_at_50%_0%,oklch(0.34_0.06_277)_0%,oklch(0.22_0.035_277)_60%,oklch(0.18_0.03_277)_100%)]";
 
 export function DesktopLayout({
   vm,
