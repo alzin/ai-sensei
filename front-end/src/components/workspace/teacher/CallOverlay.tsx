@@ -7,6 +7,7 @@ import { PageSelectionDialog } from "./PageSelectionDialog";
 import { TranscriptDrawer } from "./TranscriptDrawer";
 import { TutorRestingState } from "./TutorRestingState";
 import { CaptionStrip } from "./TeacherPanel/CaptionStrip";
+import { QuickReplies } from "./QuickReplies";
 import { MicStatusBanner } from "./TeacherPanel/MicStatusBanner";
 import { deriveOrbState } from "./TeacherPanel/status";
 import { useMicDialog } from "@/hooks/teacher/useMicDialog";
@@ -107,6 +108,8 @@ export function CallOverlay({
             <CaptionStrip caption={caption} />
           </div>
         ) : null}
+
+        <QuickReplies />
 
         <SessionControlBar />
       </div>

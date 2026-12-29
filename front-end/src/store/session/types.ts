@@ -1,4 +1,4 @@
-import type { SpeechLanguage } from "@/types";
+import type { SpeechLanguage, TeacherLook } from "@/types";
 
 /** View preferences, transient error, and the pending tutor question. */
 export interface UiSlice {
@@ -6,6 +6,7 @@ export interface UiSlice {
   speechLanguage: SpeechLanguage;
   showTranscript: boolean;
   showCaption: boolean;
+  teacherLook: TeacherLook;
   pendingQuestion: string | null;
   setError: (error: string | null) => void;
   setPendingQuestion: (question: string | null) => void;
@@ -13,6 +14,7 @@ export interface UiSlice {
   toggleTranscript: () => void;
   setTranscript: (open: boolean) => void;
   toggleCaption: () => void;
+  setTeacherLook: (look: TeacherLook) => void;
   setSpeechLanguage: (speechLanguage: SpeechLanguage) => void;
 }
 

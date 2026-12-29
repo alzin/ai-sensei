@@ -3,6 +3,7 @@ export type SpeechLanguage = "ja" | "en" | "ar" | "";
 export type MicPermission = "unknown" | PermissionState;
 export type MessageRole = "user" | "assistant";
 export type CaptionSpeaker = "teacher" | "user";
+export type TeacherLook = "classic" | "human";
 export type AvatarState = "idle" | "idle-call" | "listening" | "thinking" | "speaking";
 
 export interface DocumentRecord {
@@ -68,6 +69,7 @@ export interface ChatPayload {
   messages: ChatHistoryMessage[];
   selectedPages: number[];
   teacherAsks: boolean;
+  teacher: TeacherLook;
 }
 
 export type StreamEvent =

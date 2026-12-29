@@ -1,6 +1,6 @@
 import type { StreamEvent } from "@/application/dto/stream-event";
 import type { AiUsage } from "@/domain/services/ai-usage";
-import type { SpeechSynthesisService } from "@/domain/services/speech-services";
+import type { SpeechSynthesisService, SpeechVoice } from "@/domain/services/speech-services";
 import type { Logger } from "@/domain/services/logger";
 
 const MAX_TTS_CHARS = 4000;
@@ -15,7 +15,8 @@ export class ReplySpeechStreamer {
     private readonly speech: SpeechSynthesisService,
     private readonly emit: (event: StreamEvent) => void,
     private readonly signal: AbortSignal,
-    private readonly log: Logger
+    private readonly log: Logger,
+    private readonly voice: SpeechVoice = "default"
   ) { }
 
   /** Queues one sentence; returns immediately. Markers ride along for citation sync. */
@@ -42,7 +43,7 @@ export class ReplySpeechStreamer {
     if (this.signal.aborted) return;
     this.emit({ event: "speech-start", data: { id, text, markers } });
     try {
-      const stream = await this.speech.synthesizeStream(text, this.signal);
+      const stream = await this.speech.synthesizeStream(text, this.signal, this.voice);
       let bytes = 0;
       for await (const chunk of stream.audio) {
         bytes += chunk.length;

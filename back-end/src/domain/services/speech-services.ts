@@ -6,8 +6,15 @@ export interface SynthesizedSpeechStream {
   readonly usage: AiUsage;
 }
 
+/** Which of the teacher voices to speak with. */
+export type SpeechVoice = "default" | "female";
+
 export interface SpeechSynthesisService {
-  synthesizeStream(text: string, signal?: AbortSignal): Promise<SynthesizedSpeechStream>;
+  synthesizeStream(
+    text: string,
+    signal?: AbortSignal,
+    voice?: SpeechVoice
+  ): Promise<SynthesizedSpeechStream>;
 }
 
 export interface TranscriptionInput {

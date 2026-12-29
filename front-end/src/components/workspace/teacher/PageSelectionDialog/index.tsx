@@ -9,6 +9,7 @@ import { counter, fade, grid, iconOverride } from "@/styles/components/workspace
 import type { ExtractionState } from "@/types";
 import { ExtractionProgressRow } from "./ExtractionProgressRow";
 import { PageButton } from "./PageButton";
+import { TeacherPicker } from "./TeacherPicker";
 
 interface PageSelectionDialogProps {
   pageCount: number;
@@ -119,6 +120,8 @@ export function PageSelectionDialog({
 
           <div className={fade} aria-hidden />
         </div>
+
+        <TeacherPicker />
 
         <div className={ui.modalActions}>
           <button className={ui.button} type="button" onClick={onCancel}>

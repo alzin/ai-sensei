@@ -1,6 +1,7 @@
 
 export interface TutorInstructionOptions {
   readonly allowAsking: boolean;
+  readonly teacher?: "classic" | "human";
 }
 
 const personaBlock = `
@@ -115,7 +116,12 @@ When you reply in Arabic, follow these rules:
    The marks are only for the words you say out loud, never for a quote.
 `;
 
+const femaleTeacherBlock = `
+You are a woman, and your name is Mira. In a language that marks gender (Arabic, German, and others), use the feminine forms when you talk about yourself.
+`;
+
 export function buildTutorInstructions(options: TutorInstructionOptions): string {
   const modeBlock = options.allowAsking ? askingModeBlock : lectureModeBlock;
-  return [personaBlock, languageBlock, modeBlock, deliveryBlock].join("\n").trim() + "\n";
+  const identityBlock = options.teacher === "human" ? femaleTeacherBlock : "";
+  return [personaBlock, identityBlock, languageBlock, modeBlock, deliveryBlock].join("\n").trim() + "\n";
 }

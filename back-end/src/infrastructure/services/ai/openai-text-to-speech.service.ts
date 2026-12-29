@@ -2,6 +2,7 @@ import OpenAI from "openai";
 import { UpstreamError } from "@/domain/errors/app-error";
 import type {
   SpeechSynthesisService,
+  SpeechVoice,
   SynthesizedSpeechStream
 } from "@/domain/services/speech-services";
 import type { EnvConfig } from "@/config/env.config";
@@ -14,9 +15,13 @@ export class OpenAiTextToSpeechService implements SpeechSynthesisService {
     this.client = new OpenAI({ apiKey: config.OPENAI_API_KEY });
   }
 
-  async synthesizeStream(text: string, signal?: AbortSignal): Promise<SynthesizedSpeechStream> {
+  async synthesizeStream(
+    text: string,
+    signal?: AbortSignal,
+    voice: SpeechVoice = "default"
+  ): Promise<SynthesizedSpeechStream> {
     try {
-      const response = await this.createSpeech(text, signal);
+      const response = await this.createSpeech(text, signal, voice);
       if (!response.body) {
         throw new Error("speech response has no body");
       }
@@ -30,11 +35,18 @@ export class OpenAiTextToSpeechService implements SpeechSynthesisService {
     }
   }
 
-  private createSpeech(text: string, signal?: AbortSignal): Promise<Response> {
+  private createSpeech(
+    text: string,
+    signal: AbortSignal | undefined,
+    voice: SpeechVoice
+  ): Promise<Response> {
     return this.client.audio.speech.create(
       {
         model: this.config.OPENAI_SPEECH_MODEL,
-        voice: this.config.OPENAI_SPEECH_VOICE,
+        voice:
+          voice === "female"
+            ? this.config.OPENAI_SPEECH_VOICE_FEMALE
+            : this.config.OPENAI_SPEECH_VOICE,
         input: text,
         response_format: "mp3"
       },

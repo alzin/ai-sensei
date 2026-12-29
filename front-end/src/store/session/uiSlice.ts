@@ -6,6 +6,7 @@ export const createUiSlice: StateCreator<SessionStore, [], [], UiSlice> = (set, 
   speechLanguage: "",
   showTranscript: false,
   showCaption: true,
+  teacherLook: "classic",
   pendingQuestion: null,
 
   setError: (error) => set({ error }),
@@ -18,5 +19,6 @@ export const createUiSlice: StateCreator<SessionStore, [], [], UiSlice> = (set, 
   toggleTranscript: () => set((s) => ({ showTranscript: !s.showTranscript })),
   setTranscript: (showTranscript) => set({ showTranscript }),
   toggleCaption: () => set((s) => ({ showCaption: !s.showCaption })),
+  setTeacherLook: (teacherLook) => set({ teacherLook }),
   setSpeechLanguage: (speechLanguage) => set({ speechLanguage })
 });

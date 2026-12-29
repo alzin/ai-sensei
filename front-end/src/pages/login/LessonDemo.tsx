@@ -46,7 +46,7 @@ export function LessonDemo() {
           className="flex flex-col items-center justify-center gap-2 border-s-2 border-night bg-[radial-gradient(circle_at_50%_30%,var(--color-night-soft),var(--color-night))] px-3 py-5"
           aria-hidden
         >
-          <TeacherAvatar state="speaking" hands className="w-[clamp(92px,22vw,132px)]" />
+          <TeacherAvatar state="speaking" hands look="classic" className="w-[clamp(92px,22vw,132px)]" />
         </div>
       </div>
 

@@ -20,6 +20,7 @@ export const useSessionStore = create<SessionStore>()(
       partialize: (s) => ({
         showTranscript: s.showTranscript,
         showCaption: s.showCaption,
+        teacherLook: s.teacherLook,
         teacherAsks: s.teacherAsks
       })
     }
