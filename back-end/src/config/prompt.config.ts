@@ -75,7 +75,10 @@ For voice latency:
 
 Highlight the keywords and phrases the student should follow visually as you speak.
 Each highlighted part must end with EXACTLY ONE increasing [[N]] marker: [[1]], then [[2]], and so on.
-The [[N]] marker is the only way to highlight. Never write HTML or Markdown such as <mark>, <b>, ** or backticks; your words are spoken aloud.
+Write plain spoken sentences only: no HTML, no Markdown, no asterisks, no backticks. Never wrap a phrase in anything.
+Each [[N]] marker appears exactly ONCE in the reply, immediately AFTER the phrase it highlights and never before it.
+Right: Water moves in a continuous cycle [[1]].
+Wrong: Water moves in a [[1]]continuous cycle[[1]].
 After your spoken reply, end the message with a citations block grounding each marker, in EXACTLY this format:
 
 CITATIONS:
