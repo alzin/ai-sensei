@@ -17,7 +17,7 @@ export function MobileLayout({ vm, documentBoard, loadingCover, questionPopup }:
   return (
     <main
       dir="ltr"
-      className="relative min-h-0 flex-1 overflow-hidden [background:linear-gradient(90deg,oklch(0.91_0.017_84)_1px,transparent_1px)_0_0/36px_36px,var(--color-panel)]"
+      className="relative min-h-0 flex-1 overflow-hidden bg-panel"
       data-workspace
     >
       <section className="relative h-full overflow-hidden" aria-label={t("workspace.documentBoard")}>

@@ -15,23 +15,47 @@
     "label": "Sprache"
   },
   "login": {
-    "brand": "KI-Sprachtutor",
-    "headlineLead": "Deine Dokumente,",
-    "headlineAccent": "laut erklärt.",
-    "subtitle": "Ein menschenähnlicher KI-Lehrer, der dir jedes Konzept aus einem textbasierten PDF-Dokument beibringt",
-    "benefitLearn": "Lernen",
-    "benefitPractice": "Üben",
-    "benefitGrow": "Wachsen",
+    "brand": "AI Sensei",
     "cta": "Mit Google fortfahren",
     "signinError": "Die Anmeldung wurde nicht abgeschlossen. Bitte versuche es erneut.",
     "freeStart": "Kostenlos starten · Keine Kreditkarte erforderlich",
     "privacy": "Deine Daten sind privat und sicher – wir trainieren niemals mit deinen Dokumenten.",
-    "avatarAlt": "Freundlicher KI-Lehrer mit einem Notizbuch voller Lektionen, bereit zu beginnen",
-    "footer": "© 2026 KI-Sprachtutor für Dokumente · Klüger lernen, per Stimme."
+    "footer": "© 2026 AI Sensei · Laut lernen.",
+    "logoAlt": "AI Sensei Logo"
+  },
+  "landing": {
+    "navSignIn": "Anmelden",
+    "badge": "Sprachlektionen aus deinen eigenen PDFs",
+    "headlineLead": "Jedes PDF,",
+    "headlineAccent": "laut erklärt.",
+    "subtitle": "Lade ein Dokument hoch. Dein KI-Lehrer erklärt es Seite für Seite, markiert die Zeile, die er gerade liest, und antwortet, wenn du sprichst.",
+    "cta": "Kostenlos mit Google starten",
+    "demoCaption": "Schau dir diese Zeile an. Sie ist der Kern der Seite.",
+    "demoAsk": "Frag einfach laut",
+    "demoAria": "Vorschau einer Lektion: Der Lehrer spricht, während die passende Zeile auf der Seite markiert wird",
+    "howTitle": "In drei Schritten zur ersten Lektion",
+    "step1Title": "PDF hochladen",
+    "step1Body": "Ein Lehrbuchkapitel, Vorlesungsnotizen, ein Bericht. Gescannte Seiten gehen auch.",
+    "step2Title": "Start drücken",
+    "step2Body": "Dein Lehrer beginnt auf der Seite deiner Wahl und liest sie mit dir, Zeile für Zeile.",
+    "step3Title": "Zurückfragen",
+    "step3Body": "Unterbrich, frag nach dem Warum, bitte um ein Beispiel. Die Lektion folgt dir.",
+    "whyTitle": "Damit du das Kapitel wirklich schaffst",
+    "f1Title": "Zeigt, während er spricht",
+    "f1Body": "Der genaue Satz leuchtet auf der Seite auf, damit du nie die Stelle verlierst.",
+    "f2Title": "Scans und Fotos willkommen",
+    "f2Body": "Alte Arbeitsblätter und gescannte Bücher werden wie getippte Dokumente gelesen.",
+    "f3Title": "Fragen per Stimme",
+    "f3Body": "Kein Tippen. Frag wie im Unterricht und hör die Antwort.",
+    "f4Title": "In deiner Sprache",
+    "f4Body": "Nutze AI Sensei auf Deutsch, Englisch, Japanisch oder Arabisch.",
+    "trustTitle": "Deine Dokumente bleiben deine",
+    "trustBody": "Dateien sind privat, werden nie zum KI-Training genutzt und lassen sich jederzeit löschen.",
+    "finalTitle": "Bereit für deine erste Lektion?"
   },
   "header": {
-    "title": "KI-Sprachtutor für Dokumente",
-    "subtitle": "Dokument-Lernboard"
+    "title": "AI Sensei",
+    "subtitle": "Deine Bibliothek"
   },
   "upload": {
     "yourDocuments": "Deine Dokumente",

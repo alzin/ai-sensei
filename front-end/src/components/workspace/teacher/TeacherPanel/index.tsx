@@ -77,7 +77,7 @@ export function TeacherPanel({
       <div className="text-center">
         <h2 className="m-0 text-[1.15rem] font-bold tracking-[0.01em]">{t("teacher.title")}</h2>
         <p
-          className="mb-0 mt-1 inline-flex items-center gap-1.5 text-[0.9rem] text-[oklch(0.82_0.02_215)]"
+          className="mb-0 mt-1 inline-flex items-center gap-1.5 text-[0.9rem] text-[oklch(0.82_0.02_277)]"
           role="status"
           aria-live="polite"
         >

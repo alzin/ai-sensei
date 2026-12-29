@@ -15,23 +15,47 @@
     "label": "言語"
   },
   "login": {
-    "brand": "AI音声チューター",
-    "headlineLead": "あなたの資料を、",
-    "headlineAccent": "声で教えます。",
-    "subtitle": "テキストベースのPDF資料から、どんな概念でも人のように教えてくれるAI講師",
-    "benefitLearn": "学ぶ",
-    "benefitPractice": "練習する",
-    "benefitGrow": "成長する",
+    "brand": "AI Sensei",
     "cta": "Googleで続行",
     "signinError": "サインインが完了しませんでした。もう一度お試しください。",
     "freeStart": "無料で開始 · クレジットカード不要",
     "privacy": "あなたのデータは安全に保護されます。資料を学習に使うことは一切ありません。",
-    "avatarAlt": "レッスンのノートを持った親しみやすいAI講師、開始の準備完了",
-    "footer": "© 2026 AI音声チューター（資料学習） · 声でかしこく学ぼう。"
+    "footer": "© 2026 AI Sensei · 声に出して学ぼう。",
+    "logoAlt": "AI Sensei のロゴ"
+  },
+  "landing": {
+    "navSignIn": "サインイン",
+    "badge": "手持ちのPDFが音声レッスンに",
+    "headlineLead": "どんなPDFも、",
+    "headlineAccent": "声で教えます。",
+    "subtitle": "資料をアップロードするだけ。AI先生が1ページずつ説明し、読んでいる行をハイライトして、話しかければ答えてくれます。",
+    "cta": "Googleで無料ではじめる",
+    "demoCaption": "この行を見てください。このページでいちばん大事なところです。",
+    "demoAsk": "声でなんでも質問",
+    "demoAria": "レッスンのプレビュー：先生が話している行がページ上でハイライトされます",
+    "howTitle": "3ステップで最初のレッスン",
+    "step1Title": "PDFをアップロード",
+    "step1Body": "教科書の章、講義ノート、レポート。スキャンしたページも使えます。",
+    "step2Title": "スタートを押す",
+    "step2Body": "選んだページから先生が始め、1行ずつ一緒に読み進めます。",
+    "step3Title": "話しかける",
+    "step3Body": "途中で止めて、理由や例を聞けます。レッスンはあなたに合わせて進みます。",
+    "whyTitle": "最後まで読み切れる工夫",
+    "f1Title": "話しながら指し示す",
+    "f1Body": "説明中の文がページ上で光るので、どこを読んでいるか迷いません。",
+    "f2Title": "スキャンや写真もOK",
+    "f2Body": "古いプリントやスキャンした本も、入力された文書と同じように読めます。",
+    "f3Title": "声で質問",
+    "f3Body": "入力は不要。授業のように聞けば、声で答えが返ってきます。",
+    "f4Title": "あなたの言語で",
+    "f4Body": "日本語、英語、ドイツ語、アラビア語で使えます。",
+    "trustTitle": "資料はあなたのもの",
+    "trustBody": "ファイルは非公開で、AIの学習には使いません。いつでも削除できます。",
+    "finalTitle": "最初のレッスンをはじめますか？"
   },
   "header": {
-    "title": "AI音声チューター（資料学習）",
-    "subtitle": "資料学習ボード"
+    "title": "AI Sensei",
+    "subtitle": "ライブラリ"
   },
   "upload": {
     "yourDocuments": "あなたの資料",

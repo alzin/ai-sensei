@@ -1,4 +1,3 @@
-import type { CSSProperties } from "react";
 import { useNavigate } from "react-router-dom";
 import { useDocumentStore } from "@/store/documentStore";
 import { useSessionStore } from "@/store/sessionStore";
@@ -29,8 +28,7 @@ export function UploadView() {
 
   return (
     <main
-      className="flex min-h-0 flex-1 min-w-0 overflow-hidden p-[clamp(14px,2vw,26px)] [background:linear-gradient(90deg,oklch(0.91_0.017_84)_1px,transparent_1px)_0_0/36px_36px,var(--color-panel)]"
-      style={{ "--color-panel": "oklch(0.96 0.01 84)" } as CSSProperties}
+      className="flex min-h-0 min-w-0 flex-1 overflow-hidden bg-paper p-[clamp(14px,2vw,26px)] pb-[calc(clamp(14px,2vw,26px)+8px)]"
     >
       <UploadPanel
         uploadState={uploadState}

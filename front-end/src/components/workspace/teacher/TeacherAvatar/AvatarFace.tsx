@@ -11,9 +11,9 @@ export function AvatarFace({ headAnimation, speaking, thinking, state }: AvatarF
   return (
     <svg
       className={cx(
-        "relative z-2 h-full w-full transition-[transform,filter] duration-220 ease-out filter-[drop-shadow(0_14px_26px_oklch(0.18_0.04_244/0.55))]",
+        "relative z-2 h-full w-full transition-[transform,filter] duration-220 ease-out filter-[drop-shadow(0_14px_26px_oklch(0.18_0.04_277/0.55))]",
         state === "idle" &&
-          "filter-[drop-shadow(0_12px_22px_oklch(0.18_0.04_244/0.45))_saturate(0.95)]",
+          "filter-[drop-shadow(0_12px_22px_oklch(0.18_0.04_277/0.45))_saturate(0.95)]",
         thinking && "animate-think-bob"
       )}
       viewBox="0 0 200 220"

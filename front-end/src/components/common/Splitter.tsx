@@ -96,7 +96,7 @@ function SplitterComponent() {
     >
       <span
         className={cx(
-          "h-9 w-[3px] rounded-full bg-[oklch(0.55_0.02_240/0.6)] shadow-[-5px_0_0_oklch(0.55_0.02_240/0.4),5px_0_0_oklch(0.55_0.02_240/0.4)] group-hover:bg-white group-hover:shadow-[-5px_0_0_white,5px_0_0_white] group-focus-visible:bg-white group-focus-visible:shadow-[-5px_0_0_white,5px_0_0_white]",
+          "h-9 w-[3px] rounded-full bg-[oklch(0.55_0.02_277/0.6)] shadow-[-5px_0_0_oklch(0.55_0.02_277/0.4),5px_0_0_oklch(0.55_0.02_277/0.4)] group-hover:bg-white group-hover:shadow-[-5px_0_0_white,5px_0_0_white] group-focus-visible:bg-white group-focus-visible:shadow-[-5px_0_0_white,5px_0_0_white]",
           dragging && "bg-white shadow-[-5px_0_0_white,5px_0_0_white]"
         )}
         aria-hidden

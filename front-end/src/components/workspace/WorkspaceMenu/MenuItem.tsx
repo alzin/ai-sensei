@@ -31,7 +31,7 @@ export function MenuItem({
         "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-start text-[0.85rem] font-semibold transition-colors duration-150 ease-out disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent",
         danger
           ? "text-danger [&:hover:not(:disabled)]:bg-[oklch(0.94_0.04_28)]"
-          : "text-ink [&:hover:not(:disabled)]:bg-[oklch(0.93_0.014_240)]",
+          : "text-ink [&:hover:not(:disabled)]:bg-[oklch(0.93_0.014_277)]",
         active && !danger && "bg-[oklch(0.95_0.04_154)] text-accent-ink"
       )}
       aria-pressed={expanded === undefined ? active : undefined}
