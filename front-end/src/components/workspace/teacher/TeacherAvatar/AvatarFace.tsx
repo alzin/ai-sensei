@@ -5,13 +5,22 @@ interface AvatarFaceProps {
   speaking: boolean;
   thinking: boolean;
   state: string;
+  hands?: boolean;
+  pointing?: boolean;
 }
 
-export function AvatarFace({ headAnimation, speaking, thinking, state }: AvatarFaceProps) {
+export function AvatarFace({
+  headAnimation,
+  speaking,
+  thinking,
+  state,
+  hands = false,
+  pointing = false
+}: AvatarFaceProps) {
   return (
     <svg
       className={cx(
-        "relative z-2 h-full w-full transition-[transform,filter] duration-220 ease-out filter-[drop-shadow(0_14px_26px_oklch(0.18_0.04_277/0.55))]",
+        "relative z-2 h-full w-full overflow-visible transition-[transform,filter] duration-220 ease-out filter-[drop-shadow(0_14px_26px_oklch(0.18_0.04_277/0.55))]",
         state === "idle" &&
           "filter-[drop-shadow(0_12px_22px_oklch(0.18_0.04_277/0.45))_saturate(0.95)]",
         thinking && "animate-think-bob"
@@ -24,6 +33,7 @@ export function AvatarFace({ headAnimation, speaking, thinking, state }: AvatarF
       <rect x="88" y="148" width="24" height="18" rx="6" fill="#e5b489" />
       <Head headAnimation={headAnimation} speaking={speaking} asleep={state === "idle"} />
       <Antenna />
+      {hands ? <Hands speaking={speaking} pointing={pointing} /> : null}
     </svg>
   );
 }
@@ -62,6 +72,49 @@ function Shoulders() {
       <path d="M88 162 L100 178 L112 162 L108 200 L92 200 Z" fill="#f5f1ea" />
       <circle cx="100" cy="186" r="3.5" fill="#3f7cc7" />
     </>
+  );
+}
+
+const SLEEVE = "#2a5290";
+const SKIN = "#f5c79b";
+const SKIN_EDGE = "#d99a6a";
+
+/**
+ * Two hands that talk while the teacher speaks. When a passage is highlighted
+ * the hand on the document side stretches out and points at it. The document
+ * sits to the left of the teacher on the lesson screen.
+ */
+function Hands({ speaking, pointing }: { speaking: boolean; pointing: boolean }) {
+  const talking = speaking && !pointing;
+  const fade = "transition-opacity duration-200";
+  return (
+    <g strokeLinecap="round" strokeLinejoin="round">
+      <g className={cx(fade, "opacity-0", pointing && "opacity-100")}>
+        <g className={cx(pointing && "animate-point-nudge")}>
+          <path d="M50 190 Q 26 190 6 170" fill="none" stroke={SLEEVE} strokeWidth="14" />
+          <circle cx="1" cy="165" r="9" fill={SKIN} stroke={SKIN_EDGE} strokeWidth="1.2" />
+          <path d="M-4 160 L -19 149" fill="none" stroke={SKIN_EDGE} strokeWidth="7" />
+          <path d="M-4 160 L -19 149" fill="none" stroke={SKIN} strokeWidth="5" />
+        </g>
+      </g>
+      <g className={cx(fade, "opacity-0", talking && "opacity-100")}>
+        <g className={cx("transform-fill origin-bottom", talking && "animate-hand-talk")}>
+          <path d="M60 217 Q 59 205 64 197" fill="none" stroke={SLEEVE} strokeWidth="13" />
+          <circle cx="66" cy="190" r="8.5" fill={SKIN} stroke={SKIN_EDGE} strokeWidth="1.2" />
+        </g>
+      </g>
+      <g className={cx(fade, "opacity-0", speaking && "opacity-100")}>
+        <g
+          className={cx(
+            "transform-fill origin-bottom",
+            speaking && "animate-hand-talk [animation-delay:-0.45s]"
+          )}
+        >
+          <path d="M140 217 Q 141 205 136 197" fill="none" stroke={SLEEVE} strokeWidth="13" />
+          <circle cx="134" cy="190" r="8.5" fill={SKIN} stroke={SKIN_EDGE} strokeWidth="1.2" />
+        </g>
+      </g>
+    </g>
   );
 }
 
