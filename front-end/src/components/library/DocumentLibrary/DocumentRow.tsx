@@ -85,7 +85,7 @@ export function DocumentRow({
           </span>
         </button>
 
-        {/* {onRequestDelete ? (
+        {onRequestDelete ? (
           <button
             type="button"
             title={t("library.deleteDocument")}
@@ -93,7 +93,7 @@ export function DocumentRow({
             disabled={isDeleting}
             onClick={() => onRequestDelete(doc.id)}
             className={cx(
-              "my-1.5 me-1.5 grid h-8 w-8 flex-none place-items-center self-center rounded-md text-muted transition-colors hover:bg-[oklch(0.96_0.04_28)] hover:text-danger",
+              "my-1.5 me-1.5 grid h-11 w-11 flex-none place-items-center self-center rounded-md text-muted transition-colors hover:bg-[oklch(0.96_0.04_28)] hover:text-danger",
               ui.focusAccent,
               "disabled:cursor-not-allowed"
             )}
@@ -104,7 +104,7 @@ export function DocumentRow({
               <Trash2 size={16} aria-hidden />
             )}
           </button>
-        ) : null} */}
+        ) : null}
 
       </div>
     </li>
