@@ -8,7 +8,8 @@ import {
   BOARD_TOOL_SKETCH,
   BOARD_TOOL_TABLE,
   BOARD_TOOL_WRITE,
-  boardBlockFromTool
+  boardBlockFromTool,
+  writingDirection
 } from "@/lib/board/blocks";
 import { withSparingEmphasis } from "@/lib/board/emphasis";
 import { compileFormula, writtenFormula } from "@/lib/board/expression";
@@ -223,6 +224,25 @@ describe("graphs", () => {
     const segments = curveSegments(points, niceScale(worth[0], worth[1]));
     assert.ok(segments.length >= 2);
     assert.ok(segments.every((segment) => segment.every((point) => Number.isFinite(point.y))));
+  });
+});
+
+describe("writing direction", () => {
+  it("follows the first letter of what is written", () => {
+    assert.equal(writingDirection(["", "\u0646\u0647\u0631 river"]), "rtl");
+    assert.equal(writingDirection(["River \u0646\u0647\u0631"]), "ltr");
+    assert.equal(writingDirection(["12", ""]), "ltr");
+  });
+});
+
+describe("graph labels", () => {
+  it("shortens a long label at a word, not in the middle of one", () => {
+    const { block } = draft(BOARD_TOOL_GRAPH, {
+      graph: "bar",
+      labels: ["Rain measured upstream", "Dry"],
+      values: [40, 3]
+    });
+    assert.deepEqual(block?.kind === "graph" && block.labels, ["Rain measured", "Dry"]);
   });
 });
 

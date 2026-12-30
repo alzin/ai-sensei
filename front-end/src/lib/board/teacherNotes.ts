@@ -1,7 +1,8 @@
 import type { CodeBlock, QuestionBlock, RunProblem } from "./blocks";
 
 export const BOARD_NOTE_PREFIX = "[Board]";
-export const BOARD_SHOWN = "shown";
+export const BOARD_SHOWN =
+  "Shown on the board. The learner is looking at it now: name its parts as you explain, and never ask them to imagine or picture it.";
 export const BOARD_NOT_SHOWN = "Not shown.";
 
 const PROBLEM_NOTES: Record<RunProblem, string> = {

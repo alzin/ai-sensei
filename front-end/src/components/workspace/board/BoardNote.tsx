@@ -2,7 +2,7 @@ import { Lightbulb, Star, TriangleAlert } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useBoardPieces } from "@/hooks/useBoardPieces";
-import type { NoteBlock } from "@/lib/board/blocks";
+import { writingDirection, type NoteBlock } from "@/lib/board/blocks";
 import { seedFrom, sketchLine, sketchRing } from "@/lib/board/handDrawn";
 import { cx } from "@/lib/uiClasses";
 import {
@@ -39,11 +39,12 @@ export function BoardNote({ block }: { block: NoteBlock }) {
       ),
     [block.lines, block.numbered]
   );
+  const direction = writingDirection([block.heading, ...block.lines]);
   const List = block.numbered ? "ol" : "ul";
   const body = (
     <>
       <BoardHeading text={block.heading} />
-      <List className={lines}>
+      <List className={lines} dir={direction}>
         {block.lines.slice(0, shown).map((text, index) => {
           const delay = index === 0 ? start : 0;
           return (
@@ -67,7 +68,7 @@ export function BoardNote({ block }: { block: NoteBlock }) {
   const { Icon, label } = MARKS[block.mark];
   const tone = markTones[block.mark];
   return (
-    <div className={cx(marked, handEdge, tone.box)}>
+    <div className={cx(marked, handEdge, tone.box)} dir={direction}>
       <p className={cx(markLabel, tone.label)}>
         <Icon size={15} strokeWidth={2.6} aria-hidden />
         {t(label)}

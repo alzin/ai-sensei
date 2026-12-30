@@ -31,7 +31,14 @@ export interface LiveUsageReport {
   audioOutputTokens: number;
 }
 
-export type LiveHealthKind = "summary" | "unheard" | "silent" | "muted" | "restored" | "error";
+export type LiveHealthKind =
+  | "summary"
+  | "unheard"
+  | "silent"
+  | "muted"
+  | "restored"
+  | "error"
+  | "reconnected";
 
 export interface LiveHealthReport {
   kind: LiveHealthKind;

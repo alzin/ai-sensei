@@ -24,3 +24,62 @@ export function settingsChangedPrompt(
     `${MATERIAL_REMINDER} Carry on from page ${resumeAt}.`
   );
 }
+
+const TEACHER_WORDS_KEPT = 90;
+const LEARNER_WORDS_KEPT = 50;
+const DRAWINGS_NAMED = 6;
+
+interface SpokenMessage {
+  role: string;
+  content: string;
+  hidden?: boolean;
+}
+
+export interface LessonSoFar {
+  teacherSaid: string;
+  learnerSaid: string;
+}
+
+export interface Reconnection extends LessonSoFar {
+  pages: ReadonlyArray<number>;
+  onBoard: ReadonlyArray<string>;
+  stoppedMidAnswer: boolean;
+}
+
+export function lastWords(text: string, kept: number): string {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  return words.length <= kept ? words.join(" ") : `… ${words.slice(-kept).join(" ")}`;
+}
+
+export function lessonSoFar(messages: ReadonlyArray<SpokenMessage>): LessonSoFar {
+  const spoken = messages.filter(
+    (message) => message.content.trim() && !(message.role === "user" && message.hidden)
+  );
+  const said = (role: string) => spoken.map((message) => message.role).lastIndexOf(role);
+  const teacherAt = said("assistant");
+  const learnerAt = said("user");
+  const recent = learnerAt >= 0 && learnerAt >= spoken.length - 2;
+  return {
+    teacherSaid: lastWords(spoken[teacherAt]?.content ?? "", TEACHER_WORDS_KEPT),
+    learnerSaid: recent ? lastWords(spoken[learnerAt]?.content ?? "", LEARNER_WORDS_KEPT) : ""
+  };
+}
+
+export function reconnectedPrompt(lesson: Reconnection): string {
+  const drawn = lesson.onBoard.filter(Boolean).slice(-DRAWINGS_NAMED);
+  const parts = [
+    "The call dropped for a moment and is back. Carry on teaching now, without a greeting.",
+    `This lesson covers ${pageList(lesson.pages)}. ${MATERIAL_REMINDER}`
+  ];
+  if (drawn.length > 0) {
+    parts.push(`Already on the board, so do not draw these again: ${drawn.map((title) => `"${title}"`).join(", ")}.`);
+  }
+  if (lesson.learnerSaid) parts.push(`My last words to you were: "${lesson.learnerSaid}"`);
+  if (lesson.teacherSaid) parts.push(`The last thing you said was: "${lesson.teacherSaid}"`);
+  parts.push(
+    lesson.stoppedMidAnswer
+      ? 'You were stopped part-way through. Say one short sentence such as "Sorry, let me say that again", then give that explanation again from its start in different, simpler words.'
+      : 'Say one short sentence such as "Sorry, where were we", then carry on from there.'
+  );
+  return parts.join(" ");
+}

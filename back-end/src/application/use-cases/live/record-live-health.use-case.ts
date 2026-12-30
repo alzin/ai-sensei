@@ -1,6 +1,13 @@
 import type { Logger } from "@/domain/services/logger";
 
-export type LiveHealthKind = "summary" | "unheard" | "silent" | "muted" | "restored" | "error";
+export type LiveHealthKind =
+  | "summary"
+  | "unheard"
+  | "silent"
+  | "muted"
+  | "restored"
+  | "error"
+  | "reconnected";
 
 export interface LiveHealthInput {
   readonly kind: LiveHealthKind;
@@ -21,7 +28,8 @@ const HEADLINES: Record<LiveHealthKind, string> = {
   silent: "microphone sends pure silence",
   muted: "microphone muted by the system",
   restored: "microphone restored",
-  error: "realtime error"
+  error: "realtime error",
+  reconnected: "lesson reconnected"
 };
 
 export function describeLiveHealth(input: LiveHealthInput): string {

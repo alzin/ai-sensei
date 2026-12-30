@@ -417,6 +417,10 @@ test("a live health report says what the teacher received from the microphone", 
     describeLiveHealth({ ...QUIET_LESSON, kind: "error", detail: "session_expired" }),
     /^realtime error \(session_expired\) · /
   );
+  assert.match(
+    describeLiveHealth({ ...QUIET_LESSON, kind: "reconnected", detail: "1 of 3 after content_filter" }),
+    /^lesson reconnected \(1 of 3 after content_filter\) · /
+  );
 });
 
 test("hearing problems are logged as warnings and lesson summaries as information", () => {

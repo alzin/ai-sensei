@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useBoardPieces } from "@/hooks/useBoardPieces";
 import { useElementWidth } from "@/hooks/useElementWidth";
-import type { TableBlock } from "@/lib/board/blocks";
+import { writingDirection, type TableBlock } from "@/lib/board/blocks";
 import { seedFrom, sketchLine } from "@/lib/board/handDrawn";
 import { cx } from "@/lib/uiClasses";
 import {
@@ -29,7 +29,7 @@ export function BoardTable({ block }: { block: TableBlock }) {
   return (
     <>
       <BoardHeading text={block.heading} />
-      <div ref={ref} className={tableWrap}>
+      <div ref={ref} className={tableWrap} dir={writingDirection([...block.columns, ...block.rows.flat()])}>
         <table className={table}>
           <thead>
             <tr>
