@@ -49,12 +49,19 @@ export interface LiveHealthReport {
 export interface LiveConfig {
   enabled: boolean;
   only: boolean;
+  videoTeacher: boolean;
 }
 
 export async function fetchLiveConfig(): Promise<LiveConfig | null> {
   try {
-    const { data } = await api.get<{ enabled?: boolean; only?: boolean }>("/api/live/config");
-    return { enabled: data.enabled === true, only: data.only === true };
+    const { data } = await api.get<{ enabled?: boolean; only?: boolean; avatar?: boolean }>(
+      "/api/live/config"
+    );
+    return {
+      enabled: data.enabled === true,
+      only: data.only === true,
+      videoTeacher: data.avatar === true
+    };
   } catch {
     return null;
   }
@@ -68,6 +75,15 @@ export async function createLiveSession(payload: LiveSessionPayload): Promise<Li
     throw new Error(extractErrorMessage(error, "The live lesson could not start."), {
       cause: error
     });
+  }
+}
+
+export async function createTeacherVideoSession(): Promise<string | null> {
+  try {
+    const { data } = await api.post<{ sessionToken?: string }>("/api/live/avatar");
+    return data.sessionToken || null;
+  } catch {
+    return null;
   }
 }
 

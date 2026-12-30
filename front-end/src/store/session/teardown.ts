@@ -16,6 +16,7 @@ export function haltCall(set: Set, get: Get): void {
     useVoiceStore.getState().cancel();
     void endLessonSession();
   }
+  liveLesson.releaseTeacherVideo();
   useSpeechStore.getState().stopSpeaking();
   useSpeechStore.getState().resetPaused();
   useDocumentStore.getState().applyReference(null);

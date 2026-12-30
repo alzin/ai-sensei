@@ -34,6 +34,7 @@ export interface LiveConnectionHandlers {
   onTeacherThinking: () => void;
   onTeacherWords: (delta: string) => void;
   onTeacherAudio: (state: LiveAudioState) => void;
+  onTeacherVoice: () => void;
   onTeacherTurn: (turn: LiveTurn) => void;
   onMicIssue: (issue: LiveMicIssue) => void;
   onServerError: (code: string) => void;
@@ -53,6 +54,7 @@ export class LiveConnection {
   private micEnabled = true;
   private teacherAudible = false;
   private restoringMic = false;
+  private voice: MediaStreamTrack | null = null;
   private readonly watch = new LiveMicWatch((finding) => this.handlers.onMicIssue(finding));
   private spokenText = "";
   private toolCalls: LiveToolCall[] = [];
@@ -162,6 +164,14 @@ export class LiveConnection {
     return setting ? "on" : "off";
   }
 
+  teacherVoice(): MediaStreamTrack | null {
+    return this.voice;
+  }
+
+  setOutputMuted(muted: boolean): void {
+    this.output.muted = muted;
+  }
+
   close(): void {
     if (this.closed) return;
     this.closed = true;
@@ -186,6 +196,8 @@ export class LiveConnection {
     this.releaseMicrophone();
     this.output.pause();
     this.output.srcObject = null;
+    this.output.muted = false;
+    this.voice = null;
   }
 
   private lost(reason: LiveCloseReason): void {
@@ -268,6 +280,8 @@ export class LiveConnection {
     this.output.removeAttribute("src");
     this.output.srcObject = stream;
     this.output.play().catch(() => { });
+    this.voice = stream.getAudioTracks()[0] ?? null;
+    if (this.voice) this.handlers.onTeacherVoice();
   }
 
   private send(event: Record<string, unknown>): void {

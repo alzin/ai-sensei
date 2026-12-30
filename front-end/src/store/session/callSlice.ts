@@ -51,6 +51,7 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
       try {
         await prepareLessonPages(documentId, pages);
       } catch (error) {
+        if (!updating) liveLesson.releaseTeacherVideo();
         set({
           preparingPages: false,
           prepareError:
@@ -239,6 +240,7 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
         set({ liveCall: prefersLive() });
         const granted = await useVoiceStore.getState().requestPermission();
         if (!granted) return;
+        if (get().liveCall) liveLesson.warmUpTeacherVideo();
       }
 
       await prepareAndProceed();

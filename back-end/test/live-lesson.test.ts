@@ -8,6 +8,7 @@ import {
 } from "@/application/use-cases/live/record-live-health.use-case";
 import { RecordLiveUsageUseCase } from "@/application/use-cases/live/record-live-usage.use-case";
 import { ResolveLiveHighlightUseCase } from "@/application/use-cases/live/resolve-live-highlight.use-case";
+import { StartAvatarSessionUseCase } from "@/application/use-cases/live/start-avatar-session.use-case";
 import { StartLiveLessonUseCase } from "@/application/use-cases/live/start-live-lesson.use-case";
 import { MODEL_PRICING } from "@/config/pricing.config";
 import { buildLiveTutorInstructions, buildTutorInstructions } from "@/config/prompt.config";
@@ -25,6 +26,10 @@ import type { AiUsage } from "@/domain/services/ai-usage";
 import type { LiveSessionRequest, LiveSessionService } from "@/domain/services/live-session-service";
 import type { Logger } from "@/domain/services/logger";
 import { LiveController } from "@/infrastructure/http/controllers/live.controller";
+import {
+  buildAvatarSessionRequest,
+  SimliAvatarSessionService
+} from "@/infrastructure/services/ai/simli-avatar-session.service";
 
 const silent: Logger = {
   info: () => undefined,
@@ -333,8 +338,42 @@ test("hearing problems are logged as warnings and lesson summaries as informatio
 
 test("the live config tells the page when live lessons are the only mode", async () => {
   const unused = null as never;
-  const controller = new LiveController({ enabled: true, only: true }, unused, unused, unused, unused);
+  const controller = new LiveController(
+    { enabled: true, only: true, avatar: false },
+    unused,
+    unused,
+    unused,
+    unused,
+    unused
+  );
   let sent: unknown;
   await controller.config(unused, { json: (body: unknown) => void (sent = body) } as never);
-  assert.deepEqual(sent, { enabled: true, only: true });
+  assert.deepEqual(sent, { enabled: true, only: true, avatar: false });
+});
+
+test("the video teacher is off until both its key and its face are set", () => {
+  const withKeyOnly = new SimliAvatarSessionService({ SIMLI_API_KEY: "key", SIMLI_FACE_ID: "" });
+  const withBoth = new SimliAvatarSessionService({ SIMLI_API_KEY: "key", SIMLI_FACE_ID: "face" });
+  assert.equal(withKeyOnly.enabled, false);
+  assert.equal(withBoth.enabled, true);
+});
+
+test("a video teacher session is capped in length and in idle time", () => {
+  const request = buildAvatarSessionRequest("face-1");
+  assert.equal(request.faceId, "face-1");
+  assert.equal(request.handleSilence, false);
+  assert.equal(request.maxSessionLength, 3600);
+  assert.equal(request.maxIdleTime, 300);
+});
+
+test("a video teacher session is refused while the video teacher is switched off", async () => {
+  const off = { enabled: false, createSession: async () => ({ sessionToken: "never" }) };
+  const useCase = new StartAvatarSessionUseCase(off, silent);
+  await assert.rejects(() => useCase.execute({ userId: "user-1" }), NotFoundError);
+});
+
+test("a video teacher session hands the page its token", async () => {
+  const on = { enabled: true, createSession: async () => ({ sessionToken: "token-1" }) };
+  const useCase = new StartAvatarSessionUseCase(on, silent);
+  assert.deepEqual(await useCase.execute({ userId: "user-1" }), { sessionToken: "token-1" });
 });
