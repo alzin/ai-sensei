@@ -2,10 +2,15 @@ import { BookOpen, Check, Phone, X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { VoiceGuideBubble } from "@/components/guide/VoiceGuideBubble";
+import { ContentsList } from "@/components/workspace/contents/ContentsList";
 import { useEscapeKey } from "@/hooks/useEscapeKey";
 import { MAX_LESSON_PAGES } from "@/lib/constants";
+import { currentEntryIndex, sectionIndexForPages, sectionLastPage, sectionPages } from "@/lib/documentOutline";
 import { normalizePageSelection, pageStatus } from "@/lib/pageSelection";
 import { cx, ui } from "@/lib/uiClasses";
+import { useOutlineStore } from "@/store/outlineStore";
+import { useSessionStore } from "@/store/sessionStore";
+import { dialogContents, tab, tabActive, tabs } from "@/styles/components/workspace/contents";
 import { counter, fade, grid, iconOverride, scrollBody } from "@/styles/components/workspace/teacher/pageSelectionDialog";
 import type { ExtractionState } from "@/types";
 import { parsePageDialogCommand, toGuideLanguage } from "@/voice-guide/commands";
@@ -24,6 +29,9 @@ interface PageSelectionDialogProps {
   onCancel: () => void;
 }
 
+type PickerView = "contents" | "pages";
+const PICKER_VIEWS: PickerView[] = ["contents", "pages"];
+
 export function PageSelectionDialog({
   pageCount,
   selectedPages,
@@ -34,7 +42,11 @@ export function PageSelectionDialog({
 }: PageSelectionDialogProps) {
 
   const { t, i18n } = useTranslation();
-  const [chosen, setChosen] = useState<number[]>(() => normalizePageSelection(selectedPages, pageCount));
+  const draft = useSessionStore((s) => s.pageDialogDraft);
+  const outline = useOutlineStore((s) => s.entries);
+  const [chosen, setChosen] = useState<number[]>(() => normalizePageSelection(draft ?? selectedPages, pageCount));
+  const [pickedView, setPickedView] = useState<PickerView | null>(null);
+  const view = pickedView ?? (outline.length > 0 ? "contents" : "pages");
 
   useEscapeKey(onCancel);
 
@@ -51,6 +63,14 @@ export function PageSelectionDialog({
       return [...selected, page].sort((a, b) => a - b);
     });
   };
+
+  const pickSection = (index: number) => setChosen(sectionPages(outline, index, pageCount));
+
+  const pickedSection = sectionIndexForPages(outline, selected, pageCount);
+  const sectionEnd = pickedSection >= 0 ? sectionLastPage(outline, pickedSection, pageCount) : 0;
+  const sectionCutShort = sectionEnd > (selected[selected.length - 1] ?? 0);
+  const markedEntry = pickedSection >= 0 ? pickedSection : currentEntryIndex(outline, selected[0] ?? 0);
+  const showContents = view === "contents";
 
   const confirm = () => onConfirm(selected.length > 0 ? selected : [1]);
 
@@ -118,7 +138,40 @@ export function PageSelectionDialog({
             ) : null}
           </div>
 
-          <div className="relative -mx-1 flex min-h-[96px] shrink! flex-col">
+          {sectionCutShort ? (
+            <p className="m-0 text-[0.78rem] leading-snug text-muted" role="status">
+              {t("dialogs.pages.sectionLonger", { end: sectionEnd, max: MAX_LESSON_PAGES })}
+            </p>
+          ) : null}
+
+          {outline.length > 0 ? (
+            <div className={tabs} role="tablist" aria-label={t("dialogs.pages.pickBy")}>
+              {PICKER_VIEWS.map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  role="tab"
+                  aria-selected={view === option}
+                  className={cx(tab, view === option && tabActive)}
+                  onClick={() => setPickedView(option)}
+                >
+                  {t(option === "contents" ? "dialogs.pages.byContents" : "dialogs.pages.byNumbers")}
+                </button>
+              ))}
+            </div>
+          ) : null}
+
+          {showContents ? (
+            <div className={dialogContents}>
+              <ContentsList
+                entries={outline}
+                currentIndex={markedEntry}
+                onPick={pickSection}
+              />
+            </div>
+          ) : null}
+
+          <div className={cx("relative -mx-1 flex min-h-[96px] shrink! flex-col", showContents && "hidden")}>
             <div className={grid}>
               {pages.map((page) => {
                 const status = pageStatus(page, extraction);

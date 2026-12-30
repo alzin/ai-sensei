@@ -1,7 +1,11 @@
 import { memo, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { currentEntryIndex } from "@/lib/documentOutline";
 import { cx } from "@/lib/uiClasses";
+import { useOutlineStore } from "@/store/outlineStore";
 import type { DocumentReference } from "@/types";
+import { ContentsButton } from "@/components/workspace/contents/ContentsButton";
+import { ContentsPanel } from "@/components/workspace/contents/ContentsPanel";
 import { PdfViewer } from "@/components/workspace/pdf/PdfViewer";
 import type { PdfLoadProgress } from "@/hooks/pdf-viewer/usePdfDocument";
 
@@ -37,6 +41,8 @@ function DocumentBoardComponent({
   }, [isPdf, onReady]);
 
   const citations = highlight?.citations ?? [];
+  const outline = useOutlineStore((s) => s.entries);
+  const section = outline[currentEntryIndex(outline, visiblePage)]?.title;
 
   return (
     <div
@@ -65,11 +71,16 @@ function DocumentBoardComponent({
         </div>
       )}
 
+      <ContentsButton />
+      <ContentsPanel visiblePage={visiblePage} />
+
       <span
-        className="pointer-events-none absolute bottom-3 start-3 z-20 rounded-md bg-[oklch(0.2_0.02_277/0.62)] px-2.5 py-1 text-[0.8rem] font-semibold text-white backdrop-blur-sm [-webkit-backdrop-filter:blur(4px)] max-[919px]:bottom-[calc(env(safe-area-inset-bottom)+18px)]"
+        dir="auto"
+        className="pointer-events-none absolute bottom-3 start-3 z-20 max-w-[min(72%,560px)] truncate rounded-md bg-[oklch(0.2_0.02_277/0.62)] px-2.5 py-1 text-[0.8rem] font-semibold text-white backdrop-blur-sm [-webkit-backdrop-filter:blur(4px)] max-[919px]:bottom-[calc(env(safe-area-inset-bottom)+18px)]"
         aria-live="polite"
       >
         {t("workspace.page", { page: visiblePage })}
+        {section ? ` · ${section}` : null}
       </span>
     </div>
   );

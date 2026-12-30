@@ -53,6 +53,7 @@
   --animate-speak-pulse: speak-pulse 1.5s ease-in-out infinite;
   --animate-drop-bob: drop-bob 1s ease-in-out infinite;
   --animate-drop-in: drop-in 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-drawer-in: drawer-in 200ms cubic-bezier(0.16, 1, 0.3, 1);
   --animate-progress-indeterminate: progress-indeterminate 1.15s cubic-bezier(0.65, 0, 0.35, 1) infinite;
   --animate-progress-sheen: progress-sheen 1.4s ease-in-out infinite;
 }
@@ -455,6 +456,18 @@
 
   50% {
     transform: translateY(-6px);
+  }
+}
+
+@keyframes drawer-in {
+  from {
+    opacity: 0;
+    transform: translateX(-18px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
   }
 }
 

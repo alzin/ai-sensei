@@ -1,5 +1,6 @@
 import { useEffect, useRef, type RefObject } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
+import type { PageJump } from "@/store/documentStore";
 
 export function useScrollSync(
   pdf: PDFDocumentProxy | null,
@@ -7,9 +8,11 @@ export function useScrollSync(
   focusCitationKey: string | null,
   scrollRef: RefObject<HTMLDivElement | null>,
   slotRefs: RefObject<(HTMLDivElement | null)[]>,
-  onVisiblePageChange?: (page: number) => void
+  onVisiblePageChange?: (page: number) => void,
+  jump: PageJump | null = null
 ): void {
   const dominantRef = useRef(page);
+  const handledJumpRef = useRef(0);
   const onVisibleRef = useRef(onVisiblePageChange);
   onVisibleRef.current = onVisiblePageChange;
 
@@ -57,4 +60,13 @@ export function useScrollSync(
     dominantRef.current = page;
     root.scrollTo({ top: el.offsetTop, behavior: "smooth" });
   }, [pdf, page, focusCitationKey, scrollRef, slotRefs]);
+
+  useEffect(() => {
+    if (!pdf || !jump || jump.token === handledJumpRef.current) return;
+    const root = scrollRef.current;
+    const el = slotRefs.current[jump.page - 1];
+    if (!root || !el) return;
+    handledJumpRef.current = jump.token;
+    root.scrollTo({ top: el.offsetTop, behavior: "auto" });
+  }, [pdf, jump, scrollRef, slotRefs]);
 }

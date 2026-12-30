@@ -10,8 +10,14 @@ const CLOSED_DOCUMENT_STATE = {
   loadedDocument: null,
   highlight: null,
   activePage: 1,
-  activeCitationKey: null
+  activeCitationKey: null,
+  pageJump: null
 } as const;
+
+export interface PageJump {
+  page: number;
+  token: number;
+}
 
 interface DocumentStore {
   loadedDocument: LoadedDocument | null;
@@ -19,6 +25,7 @@ interface DocumentStore {
   uploadProgress: number;
   uploadPhase: "uploading" | "processing";
   activePage: number;
+  pageJump: PageJump | null;
   highlight: DocumentReference | null;
 
   activeCitationKey: string | null;
@@ -31,6 +38,7 @@ interface DocumentStore {
   applyExtractionEvent: (documentId: string, event: PageExtractionStreamEvent) => void;
   clearExtraction: (documentId: string) => void;
   setActivePage: (activePage: number) => void;
+  jumpToPage: (page: number) => void;
   setUploadError: (uploadError: string | null) => void;
   applyReference: (reference: DocumentReference | null) => void;
   focusCitation: (citation: DocumentCitation) => void;
@@ -49,6 +57,7 @@ export const useDocumentStore = create<DocumentStore>((set, get) => ({
   uploadProgress: 0,
   uploadPhase: "uploading",
   activePage: 1,
+  pageJump: null,
   highlight: null,
   activeCitationKey: null,
   library: [],
@@ -73,6 +82,8 @@ export const useDocumentStore = create<DocumentStore>((set, get) => ({
     }),
 
   setActivePage: (activePage) => set({ activePage, activeCitationKey: null }),
+
+  jumpToPage: (page) => set((state) => ({ pageJump: { page, token: (state.pageJump?.token ?? 0) + 1 } })),
 
   setUploadError: (uploadError) => set({ uploadError }),
 
@@ -132,7 +143,7 @@ export const useDocumentStore = create<DocumentStore>((set, get) => ({
       if (get().loadedDocument?.document.id !== current.document.id) return;
       set({ loadedDocument: data });
     } catch {
-      // Leave the existing error on screen — the viewer already reported it.
+      // The viewer already shows the error.
     }
   },
 

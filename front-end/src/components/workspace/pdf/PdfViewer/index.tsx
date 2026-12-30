@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { DocumentCitation } from "@/types";
 import { PdfPage } from "./PdfPage";
 import { usePdfDocument, type PdfLoadProgress } from "@/hooks/pdf-viewer/usePdfDocument";
+import { useDocumentOutline } from "@/hooks/pdf-viewer/useDocumentOutline";
 import { FALLBACK_ASPECT, usePageAspects } from "@/hooks/pdf-viewer/usePageAspects";
 import { usePageWindowing } from "@/hooks/pdf-viewer/usePageWindowing";
 import { useScrollSync } from "@/hooks/pdf-viewer/useScrollSync";
@@ -31,13 +32,15 @@ export function PdfViewer({
   const [fitWidth, setFitWidth] = useState(0);
 
   const refreshFileUrl = useDocumentStore((s) => s.refreshFileUrl);
+  const pageJump = useDocumentStore((s) => s.pageJump);
   const { pdf, error } = usePdfDocument(fileUrl, onLoaded, onProgress, refreshFileUrl);
   const aspects = usePageAspects(pdf);
+  useDocumentOutline(pdf);
 
   const numPages = pdf?.numPages ?? 0;
   const docKey = pdf?.fingerprints?.[0] ?? "doc";
 
-  useScrollSync(pdf, page, focusCitationKey, scrollRef, slotRefs, onVisiblePageChange);
+  useScrollSync(pdf, page, focusCitationKey, scrollRef, slotRefs, onVisiblePageChange, pageJump);
   const renderSet = usePageWindowing(pdf, fitWidth, scrollRef, slotRefs, page, numPages);
 
   useEffect(() => {

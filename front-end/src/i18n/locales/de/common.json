@@ -178,7 +178,11 @@
       "modeLive": "Live-Gespräch",
       "modeLiveHint": "Sprich natürlich und unterbrich jederzeit",
       "liveUnavailable": "Live-Lektionen können gerade nicht starten. Bitte versuche es in ein paar Minuten noch einmal.",
-      "liveUnsupported": "Dieser Browser unterstützt keine Live-Lektionen. Bitte öffne AI Sensei in einem aktuellen Chrome, Edge, Safari oder Firefox."
+      "liveUnsupported": "Dieser Browser unterstützt keine Live-Lektionen. Bitte öffne AI Sensei in einem aktuellen Chrome, Edge, Safari oder Firefox.",
+      "pickBy": "So wählst du deine Seiten",
+      "byContents": "Inhalt",
+      "byNumbers": "Seitenzahlen",
+      "sectionLonger": "Dieser Abschnitt geht bis Seite {{end}}. Wir beginnen mit den ersten {{max}} Seiten."
     },
     "preparing": {
       "startTitle": "Deine Lektion wird vorbereitet",
@@ -310,6 +314,19 @@
     "openingDocument": "Dokument wird geöffnet",
     "loadingPdf": "PDF wird geladen …",
     "page": "Seite {{page}}"
+  },
+  "contents": {
+    "title": "Inhalt",
+    "open": "Inhaltsverzeichnis öffnen",
+    "close": "Inhaltsverzeichnis schließen",
+    "search": "Kapitel oder Thema suchen",
+    "noMatch": "Im Inhalt passt nichts zu „{{query}}“.",
+    "expand": "Abschnitte in {{title}} anzeigen",
+    "collapse": "Abschnitte in {{title}} ausblenden",
+    "learn": "Diesen Abschnitt lernen: {{title}}",
+    "learnShort": "Diesen Abschnitt lernen",
+    "hint": "Tippe auf einen Titel, um dorthin zu springen. Tippe auf den Hut, um den Abschnitt zu lernen.",
+    "hintFromHeadings": "Aus den Überschriften deines Dokuments erstellt. Tippe auf einen Titel, um dorthin zu springen, oder auf den Hut, um den Abschnitt zu lernen."
   },
   "voiceGuide": {
     "toggle": "Mit Sensei sprechen",

@@ -32,6 +32,7 @@ export interface CallSlice {
   hasIntroduced: boolean;
   selectedPages: number[];
   pageDialogOpen: boolean;
+  pageDialogDraft: number[] | null;
   preparingPages: boolean;
   prepareError: string | null;
   teacherAsks: boolean;
@@ -44,6 +45,7 @@ export interface CallSlice {
   endCall: () => void;
   handleCallToggle: () => Promise<void>;
   openPageDialog: () => void;
+  openPageDialogFor: (pages: number[]) => void;
   closePageDialog: () => void;
   warmTeacherVideoForDialog: () => void;
   submitPageSelection: (pages: number[]) => Promise<void>;
