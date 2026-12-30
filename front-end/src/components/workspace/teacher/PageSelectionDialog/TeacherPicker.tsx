@@ -1,13 +1,14 @@
-import { Check, Video } from "lucide-react";
+import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { videoTeacherChosen, videoTeacherOffered } from "@/lib/teacherVideo";
+import { videoTeacherOffered, videoTeacherPicked } from "@/lib/teacherVideo";
 import { cx } from "@/lib/uiClasses";
 import { liveLesson } from "@/store/liveLesson";
 import { useSessionStore } from "@/store/sessionStore";
 import { teacherCard, teacherCardActive, teacherCardIdle } from "@/styles/components/workspace/teacher/pageSelectionDialog";
 import type { TeacherLook } from "@/types";
 import { AvatarFace } from "../TeacherAvatar/AvatarFace";
+import { VideoTeacherFace } from "../TeacherAvatar/VideoTeacherFace";
 
 const LOOKS: { look: TeacherLook; name: "dialogs.pages.teacherClassic" | "dialogs.pages.teacherHuman"; hint: "dialogs.pages.teacherClassicHint" | "dialogs.pages.teacherHumanHint" }[] = [
   { look: "classic", name: "dialogs.pages.teacherClassic", hint: "dialogs.pages.teacherClassicHint" },
@@ -49,7 +50,7 @@ export function TeacherPicker() {
   const teacherLook = useSessionStore((s) => s.teacherLook);
   const setTeacherLook = useSessionStore((s) => s.setTeacherLook);
   const videoOffered = useSessionStore((s) => videoTeacherOffered(s, liveLesson.isSupported()));
-  const onVideo = useSessionStore((s) => videoTeacherChosen(s)) && videoOffered;
+  const onVideo = useSessionStore((s) => videoTeacherPicked(s, liveLesson.isSupported()));
 
   return (
     <div role="radiogroup" aria-labelledby="teacher-pick-title" className="flex flex-col gap-1.5">
@@ -57,6 +58,17 @@ export function TeacherPicker() {
         {t("dialogs.pages.teacherTitle")}
       </span>
       <div className="grid grid-cols-2 gap-2">
+        {videoOffered ? (
+          <TeacherCard
+            wide
+            active={onVideo}
+            name={t("dialogs.pages.teacherVideo")}
+            hint={t("dialogs.pages.teacherVideoHint")}
+            onPick={() => setTeacherLook("human", true)}
+          >
+            <VideoTeacherFace closeUp />
+          </TeacherCard>
+        ) : null}
         {LOOKS.map(({ look, name, hint }) => (
           <TeacherCard
             key={look}
@@ -68,17 +80,6 @@ export function TeacherPicker() {
             <AvatarFace headAnimation="" speaking={false} thinking={false} state="ready" look={look} />
           </TeacherCard>
         ))}
-        {videoOffered ? (
-          <TeacherCard
-            wide
-            active={onVideo}
-            name={t("dialogs.pages.teacherVideo")}
-            hint={t("dialogs.pages.teacherVideoHint")}
-            onPick={() => setTeacherLook("human", true)}
-          >
-            <Video size={22} />
-          </TeacherCard>
-        ) : null}
       </div>
     </div>
   );

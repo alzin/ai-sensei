@@ -2,6 +2,10 @@ import { Mic } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cx, ui } from "@/lib/uiClasses";
 import { TeacherAvatar } from "@/components/workspace/teacher/TeacherAvatar";
+import { VideoTeacherFace } from "@/components/workspace/teacher/TeacherAvatar/VideoTeacherFace";
+import { videoTeacherWelcomes } from "@/lib/teacherVideo";
+import { liveLesson } from "@/store/liveLesson";
+import { useSessionStore } from "@/store/sessionStore";
 
 const LINES = [
   { width: "w-[72%]" },
@@ -15,6 +19,7 @@ const LINES = [
 
 export function LessonDemo() {
   const { t } = useTranslation();
+  const onVideo = useSessionStore((s) => videoTeacherWelcomes(s, liveLesson.isSupported()));
 
   return (
     <figure
@@ -45,7 +50,13 @@ export function LessonDemo() {
           className="flex flex-col items-center justify-center gap-2 border-s-2 border-night bg-[radial-gradient(circle_at_50%_30%,var(--color-night-soft),var(--color-night))] px-3 py-5"
           aria-hidden
         >
-          <TeacherAvatar state="speaking" hands look="human" className="w-[clamp(92px,22vw,132px)]" />
+          {onVideo ? (
+            <span className="block aspect-square w-[clamp(92px,22vw,132px)] overflow-hidden rounded-[30%] border-2 border-[oklch(0.99_0.01_95/0.85)] shadow-[0_10px_20px_oklch(0.18_0.04_277/0.55)]">
+              <VideoTeacherFace />
+            </span>
+          ) : (
+            <TeacherAvatar state="speaking" hands look="human" className="w-[clamp(92px,22vw,132px)]" />
+          )}
         </div>
       </div>
 

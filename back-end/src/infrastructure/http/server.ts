@@ -14,7 +14,7 @@ import type { InternalController } from "@/infrastructure/http/controllers/inter
 
 import { buildChatRoutes } from "@/infrastructure/http/routes/chat.routes";
 import type { LiveController } from "@/infrastructure/http/controllers/live.controller";
-import { buildLiveRoutes } from "@/infrastructure/http/routes/live.routes";
+import { buildLiveRoutes, buildPublicLiveRoutes } from "@/infrastructure/http/routes/live.routes";
 import { buildDocumentRoutes } from "@/infrastructure/http/routes/documents.routes";
 import { buildTranscriptionRoutes } from "@/infrastructure/http/routes/transcription.routes";
 import { buildAuthRoutes } from "@/infrastructure/http/routes/auth.routes";
@@ -60,6 +60,7 @@ export class Server {
     const apiRoutes = Router();
 
     apiRoutes.use(buildAuthRoutes(this.deps.auth, this.deps.requireAuth));
+    apiRoutes.use(buildPublicLiveRoutes(this.deps.live));
     apiRoutes.use(this.deps.requireAuth);
     apiRoutes.use(buildDocumentRoutes(this.deps.documents));
     apiRoutes.use(buildChatRoutes(this.deps.chat));

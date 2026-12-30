@@ -115,6 +115,17 @@ test("the live prompt uses tools in place of text markers and carries the lesson
   assert.doesNotMatch(live, /\[\[ASK\]\]|\[\[END\]\]|CITATIONS:/);
 });
 
+test("the video teacher has her own name in the live prompt", () => {
+  const live = buildLiveTutorInstructions({
+    allowAsking: true,
+    teacher: "video",
+    language: "en",
+    lessonMaterial: ""
+  });
+  assert.match(live, /your name is Emi/);
+  assert.doesNotMatch(live, /Mira/);
+});
+
 test("the live prompt has no start-language line when the learner picked none", () => {
   const live = buildLiveTutorInstructions({
     allowAsking: false,

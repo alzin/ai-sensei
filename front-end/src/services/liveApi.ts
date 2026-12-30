@@ -1,12 +1,12 @@
 import { api, extractErrorMessage } from "@/services/apiBase";
-import type { DocumentReference, SpeechLanguage, TeacherLook } from "@/types";
+import type { DocumentReference, LessonTeacher, SpeechLanguage } from "@/types";
 
 export interface LiveSessionPayload {
   documentId: string;
   selectedPages: number[];
   language: SpeechLanguage;
   teacherAsks: boolean;
-  teacher: TeacherLook;
+  teacher: LessonTeacher;
 }
 
 export interface LiveCredentials {

@@ -1,6 +1,9 @@
 import { Mic } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { AvatarFace } from "@/components/workspace/teacher/TeacherAvatar/AvatarFace";
+import { VideoTeacherFace } from "@/components/workspace/teacher/TeacherAvatar/VideoTeacherFace";
+import { videoTeacherPicked } from "@/lib/teacherVideo";
+import { liveLesson } from "@/store/liveLesson";
 import { cx } from "@/lib/uiClasses";
 import { useGuideStore } from "@/store/guideStore";
 import { useSessionStore } from "@/store/sessionStore";
@@ -18,6 +21,7 @@ export function VoiceGuideBubble({ className }: VoiceGuideBubbleProps) {
   const phase = useGuideStore((s) => s.phase);
   const listenAgain = useGuideStore((s) => s.listenAgain);
   const teacher = useSessionStore((s) => s.teacherLook);
+  const onVideo = useSessionStore((s) => videoTeacherPicked(s, liveLesson.isSupported()));
 
   if (!enabled || !line) return null;
 
@@ -35,13 +39,17 @@ export function VoiceGuideBubble({ className }: VoiceGuideBubbleProps) {
       aria-live="polite"
     >
       <span className="h-14 w-12 shrink-0 overflow-hidden rounded-xl bg-night" aria-hidden>
-        <AvatarFace
-          headAnimation=""
-          speaking={phase === "speaking"}
-          thinking={false}
-          state={phase === "listening" ? "listening" : "ready"}
-          look={teacher}
-        />
+        {onVideo ? (
+          <VideoTeacherFace closeUp />
+        ) : (
+          <AvatarFace
+            headAnimation=""
+            speaking={phase === "speaking"}
+            thinking={false}
+            state={phase === "listening" ? "listening" : "ready"}
+            look={teacher}
+          />
+        )}
       </span>
       <div className="min-w-0 flex-1">
         <p className="m-0 text-[0.9rem] font-semibold leading-snug text-night">{text}</p>

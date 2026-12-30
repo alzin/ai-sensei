@@ -6,12 +6,14 @@ import { DesktopLayout } from "./DesktopLayout";
 import { MobileLayout } from "./MobileLayout";
 import { useWorkspaceState } from "@/hooks/workspace/useWorkspaceState";
 import { useSpacebarPause } from "@/hooks/workspace/useSpacebarPause";
+import { useLiveAvailability } from "@/hooks/teacher/useLiveAvailability";
 
 export function TeachingWorkspace() {
   const vm = useWorkspaceState();
   const { loadedDocument, session } = vm;
 
   useSpacebarPause();
+  useLiveAvailability();
 
   if (!loadedDocument) return null;
 

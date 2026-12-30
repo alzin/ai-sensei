@@ -71,8 +71,8 @@ export const liveSessionValidation: RequestHandler[] = [
     .toBoolean(),
   body("teacher")
     .optional()
-    .isIn(["classic", "human"])
-    .withMessage("teacher must be classic or human."),
+    .isIn(["classic", "human", "video"])
+    .withMessage("teacher must be classic, human or video."),
   handleValidationErrors
 ];
 
