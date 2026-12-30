@@ -11,6 +11,7 @@ import type { ExtractionState } from "@/types";
 import { parsePageDialogCommand, toGuideLanguage } from "@/voice-guide/commands";
 import { useGuideStep } from "@/voice-guide/useGuideStep";
 import { ExtractionProgressRow } from "./ExtractionProgressRow";
+import { LessonModePicker } from "./LessonModePicker";
 import { PageButton } from "./PageButton";
 import { TeacherPicker } from "./TeacherPicker";
 
@@ -140,6 +141,8 @@ export function PageSelectionDialog({
         </div>
 
         <TeacherPicker />
+
+        {callMode ? null : <LessonModePicker />}
 
         <div className={ui.modalActions}>
           <button className={ui.button} type="button" onClick={onCancel}>

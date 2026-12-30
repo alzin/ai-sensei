@@ -147,7 +147,12 @@
       "teacherClassic": "Hiro",
       "teacherClassicHint": "Classic cartoon teacher",
       "teacherHuman": "Mira",
-      "teacherHumanHint": "Human-like teacher"
+      "teacherHumanHint": "Human-like teacher",
+      "modeTitle": "How you talk",
+      "modeClassic": "Take turns",
+      "modeClassicHint": "You speak, then the teacher answers",
+      "modeLive": "Live conversation",
+      "modeLiveHint": "Talk naturally and interrupt anytime"
     },
     "preparing": {
       "startTitle": "Preparing your lesson",

@@ -1,0 +1,73 @@
+import { api, extractErrorMessage } from "@/services/apiBase";
+import type { DocumentReference, SpeechLanguage, TeacherLook } from "@/types";
+
+export interface LiveSessionPayload {
+  documentId: string;
+  selectedPages: number[];
+  language: SpeechLanguage;
+  teacherAsks: boolean;
+  teacher: TeacherLook;
+}
+
+export interface LiveCredentials {
+  clientSecret: string;
+  expiresAt: number;
+  model: string;
+}
+
+export interface LiveHighlightPayload {
+  documentId: string;
+  selectedPages: number[];
+  pageNumber: number;
+  quote: string;
+}
+
+export interface LiveUsageReport {
+  textInputTokens: number;
+  cachedTextInputTokens: number;
+  textOutputTokens: number;
+  audioInputTokens: number;
+  cachedAudioInputTokens: number;
+  audioOutputTokens: number;
+}
+
+export async function fetchLiveAvailability(): Promise<boolean> {
+  try {
+    const { data } = await api.get<{ enabled?: boolean }>("/api/live/config");
+    return data.enabled === true;
+  } catch {
+    return false;
+  }
+}
+
+export async function createLiveSession(payload: LiveSessionPayload): Promise<LiveCredentials> {
+  try {
+    const { data } = await api.post<LiveCredentials>("/api/live/session", payload);
+    return data;
+  } catch (error) {
+    throw new Error(extractErrorMessage(error, "The live lesson could not start."), {
+      cause: error
+    });
+  }
+}
+
+export async function resolveLiveHighlight(
+  payload: LiveHighlightPayload
+): Promise<DocumentReference | null> {
+  try {
+    const { data } = await api.post<{ reference?: DocumentReference | null }>(
+      "/api/live/highlight",
+      payload
+    );
+    return data.reference ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function reportLiveUsage(usage: LiveUsageReport): Promise<void> {
+  return api.post("/api/live/usage", usage).then(
+    () => undefined,
+    () => undefined
+  );
+}

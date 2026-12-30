@@ -146,7 +146,12 @@
       "teacherClassic": "ヒロ",
       "teacherClassicHint": "おなじみのキャラクター",
       "teacherHuman": "ミラ",
-      "teacherHumanHint": "人間に近い先生"
+      "teacherHumanHint": "人間に近い先生",
+      "modeTitle": "会話のしかた",
+      "modeClassic": "交代で話す",
+      "modeClassicHint": "話し終えると先生が答えます",
+      "modeLive": "ライブ会話",
+      "modeLiveHint": "自然に話せて、途中で割り込めます"
     },
     "preparing": {
       "startTitle": "レッスンを準備しています",

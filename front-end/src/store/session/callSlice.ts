@@ -9,12 +9,21 @@ import {
 import { prepareLessonPages } from "@/services/documentsApi";
 import { useChatStore } from "../chatStore";
 import { useDocumentStore } from "../documentStore";
+import { liveLesson } from "../liveLesson";
 import { useSpeechStore } from "../speechStore";
 import { useVoiceStore } from "../voiceStore";
 import { haltCall } from "./teardown";
 import type { CallSlice, SessionStore } from "./types";
 
 export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (set, get) => {
+
+  const prefersLive = (): boolean =>
+    get().lessonMode === "live" && get().liveAvailable && liveLesson.isSupported();
+
+  const prewarmListening = (): void => {
+    void get().loadLiveAvailability();
+    if (!prefersLive()) void useVoiceStore.getState().prewarm();
+  };
 
   const prepareAndProceed = async (): Promise<void> => {
     const documentId = useDocumentStore.getState().loadedDocument?.document.id;
@@ -40,10 +49,16 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
 
     if (updating) {
       useSpeechStore.getState().resumeThinkingCue();
+      if (get().liveCall) liveLesson.restart("pages");
       return;
     }
 
     set({ callMode: true, hasIntroduced: true, silentRounds: 0, awaitingPresence: false });
+    if (get().liveCall) {
+      useVoiceStore.getState().cancel();
+      void liveLesson.start();
+      return;
+    }
     void useVoiceStore.getState().start();
     void useChatStore.getState().sendMessage(GREETING_PROMPT, { hidden: true });
   };
@@ -58,6 +73,7 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
 
   return {
     callMode: false,
+    liveCall: false,
     hasIntroduced: false,
     selectedPages: [1],
     pageDialogOpen: false,
@@ -73,6 +89,10 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
       if (!get().callMode) return;
 
       set({ silentRounds: 0, awaitingPresence: false });
+      if (get().liveCall) {
+        liveLesson.restart("settings");
+        return;
+      }
       if (useChatStore.getState().isStreaming) return;
 
       if (next) {
@@ -91,6 +111,11 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
         set({ silentRounds: 0, awaitingPresence: false });
       }
 
+      if (get().liveCall) {
+        liveLesson.sendText(trimmed);
+        return;
+      }
+
       if (get().pendingQuestion) set({ pendingQuestion: null });
       if (get().callMode) {
         useChatStore.getState().abort();
@@ -101,7 +126,7 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
     },
 
     maybeContinueCall: () => {
-      if (!get().callMode) return;
+      if (!get().callMode || get().liveCall) return;
 
       if (get().awaitingPresence) {
         listenForPresence();
@@ -133,6 +158,7 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
     },
 
     handleMicToggle: () => {
+      if (get().liveCall) return;
       const voice = useVoiceStore.getState();
       if (voice.isListening) {
         voice.stop();
@@ -165,7 +191,7 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
       }
 
       set({ pageDialogOpen: true });
-      void useVoiceStore.getState().prewarm();
+      prewarmListening();
     },
 
     openPageDialog: () => {
@@ -174,7 +200,7 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
         useSpeechStore.getState().stopSpeaking();
       }
       set({ pageDialogOpen: true });
-      void useVoiceStore.getState().prewarm();
+      prewarmListening();
     },
 
     closePageDialog: () => set({ pageDialogOpen: false }),
@@ -185,7 +211,9 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
       set({ selectedPages: cleaned, pageDialogOpen: false, prepareError: null });
 
       if (!updating) {
+        set({ liveCall: prefersLive() });
         useSpeechStore.getState().unlockAudio();
+        if (get().liveCall) liveLesson.unlock();
         const granted = await useVoiceStore.getState().requestPermission();
         if (!granted) return;
       }

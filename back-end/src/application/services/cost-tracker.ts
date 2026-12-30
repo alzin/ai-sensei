@@ -24,6 +24,9 @@ export class CostTracker {
         .info(
           `user ${userId} +$${cost.toFixed(6)} · ${usage.model} · ` +
           `in=${usage.inputTokens} out=${usage.outputTokens}` +
+          (usage.audio
+            ? ` · audio in=${usage.audio.inputTokens} out=${usage.audio.outputTokens}`
+            : "") +
           (questionDelta ? " · +1 question" : "")
         );
     } catch (error) {

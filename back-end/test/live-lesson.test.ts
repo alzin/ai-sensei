@@ -1,0 +1,274 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { RecordLiveUsageUseCase } from "@/application/use-cases/live/record-live-usage.use-case";
+import { ResolveLiveHighlightUseCase } from "@/application/use-cases/live/resolve-live-highlight.use-case";
+import { StartLiveLessonUseCase } from "@/application/use-cases/live/start-live-lesson.use-case";
+import { MODEL_PRICING } from "@/config/pricing.config";
+import { buildLiveTutorInstructions, buildTutorInstructions } from "@/config/prompt.config";
+import type { DocumentPage, DocumentRecord } from "@/domain/entities/document";
+import { NotFoundError } from "@/domain/errors/app-error";
+import { CitationResolver } from "@/domain/logic/citation/citation-resolver";
+import { DocumentReferenceFactory } from "@/domain/logic/citation/document-reference-factory";
+import { QuoteLocator } from "@/domain/logic/citation/quote-locator";
+import { ReferenceSelector } from "@/domain/logic/citation/reference-selector";
+import { TextNormalizer } from "@/domain/logic/citation/text-normalizer";
+import { TokenSimilarity } from "@/domain/logic/citation/token-similarity";
+import { CostCalculator } from "@/domain/logic/cost/cost-calculator";
+import type { DocumentRepository } from "@/domain/repositories/document-repository";
+import type { AiUsage } from "@/domain/services/ai-usage";
+import type { LiveSessionRequest, LiveSessionService } from "@/domain/services/live-session-service";
+import type { Logger } from "@/domain/services/logger";
+
+const silent: Logger = {
+  info: () => undefined,
+  warn: () => undefined,
+  error: () => undefined,
+  detail: () => undefined,
+  preview: (text) => text,
+  scope: () => silent
+};
+
+const document = {
+  id: "doc-1",
+  userId: "user-1",
+  pageCount: 10,
+  storagePath: "user-1/doc-1.pdf"
+} as DocumentRecord;
+
+const repository = {
+  findById: async (id: string) => (id === document.id ? document : null)
+} as unknown as DocumentRepository;
+
+const waterPage: DocumentPage = {
+  pageNumber: 3,
+  text: "Heat from the sun causes evaporation, turning liquid water into vapour."
+};
+
+function pageLoader(pages: DocumentPage[]) {
+  const requested: number[][] = [];
+  return {
+    requested,
+    execute: async (input: { pageNumbers: number[] }) => {
+      requested.push(input.pageNumbers);
+      return pages.filter((page) => input.pageNumbers.includes(page.pageNumber));
+    }
+  };
+}
+
+function sessionService(enabled: boolean) {
+  const requests: LiveSessionRequest[] = [];
+  const service: LiveSessionService = {
+    enabled,
+    model: enabled ? "gpt-realtime-2.1-mini" : "",
+    createSession: async (request) => {
+      requests.push(request);
+      return { clientSecret: "ek_test", expiresAt: 123, model: "gpt-realtime-2.1-mini" };
+    }
+  };
+  return { service, requests };
+}
+
+test("audio tokens are priced at the audio rate and text tokens at the text rate", () => {
+  const calculator = new CostCalculator(MODEL_PRICING);
+  const usd = calculator.usd({
+    model: "gpt-realtime-2.1-mini",
+    inputTokens: 1_000_000,
+    cachedInputTokens: 500_000,
+    outputTokens: 1_000_000,
+    audio: { inputTokens: 1_000_000, cachedInputTokens: 1_000_000, outputTokens: 1_000_000 }
+  });
+  const text = 0.5 * 0.6 + 0.5 * 0.06 + 2.4;
+  const audio = 0.3 + 20;
+  assert.ok(Math.abs(usd - (text + audio)) < 1e-9);
+});
+
+test("a model without audio rates keeps its text-only price", () => {
+  const calculator = new CostCalculator(MODEL_PRICING);
+  const usd = calculator.usd({ model: "gpt-5.4-mini", inputTokens: 1_000_000, outputTokens: 0 });
+  assert.equal(usd, 0.25);
+});
+
+test("the live prompt uses tools in place of text markers and carries the lesson", () => {
+  const live = buildLiveTutorInstructions({
+    allowAsking: true,
+    teacher: "human",
+    language: "ja",
+    lessonMaterial: "===== PAGE 3 =====\nwater"
+  });
+  assert.match(live, /show_on_page/);
+  assert.match(live, /end_lesson/);
+  assert.match(live, /Start the lesson in Japanese/);
+  assert.match(live, /your name is Mira/);
+  assert.match(live, /===== PAGE 3 =====\nwater/);
+  assert.doesNotMatch(live, /\[\[ASK\]\]|\[\[END\]\]|CITATIONS:/);
+});
+
+test("the live prompt has no start-language line when the learner picked none", () => {
+  const live = buildLiveTutorInstructions({
+    allowAsking: false,
+    teacher: "classic",
+    language: "",
+    lessonMaterial: ""
+  });
+  assert.doesNotMatch(live, /Start the lesson in/);
+  assert.match(live, /CONTINUE/);
+});
+
+test("the spoken-reply prompt still asks for its text markers", () => {
+  const chain = buildTutorInstructions({ allowAsking: true, teacher: "classic" });
+  assert.match(chain, /\[\[ASK\]\]/);
+  assert.match(chain, /\[\[END\]\]/);
+  assert.match(chain, /CITATIONS:/);
+  assert.doesNotMatch(chain, /show_on_page/);
+});
+
+test("starting a live lesson is refused while the live mode is switched off", async () => {
+  const { service, requests } = sessionService(false);
+  const useCase = new StartLiveLessonUseCase(
+    repository,
+    pageLoader([waterPage]),
+    service,
+    { default: "cedar", female: "coral" },
+    silent
+  );
+  await assert.rejects(
+    useCase.execute({ userId: "user-1", documentId: "doc-1", selectedPages: [3], language: "" }),
+    NotFoundError
+  );
+  assert.equal(requests.length, 0);
+});
+
+test("a live lesson loads the chosen pages and picks the teacher's voice", async () => {
+  const { service, requests } = sessionService(true);
+  const loader = pageLoader([waterPage]);
+  const useCase = new StartLiveLessonUseCase(
+    repository,
+    loader,
+    service,
+    { default: "cedar", female: "coral" },
+    silent
+  );
+
+  const credentials = await useCase.execute({
+    userId: "user-1",
+    documentId: "doc-1",
+    selectedPages: [3, 3, 99, 0],
+    language: "en",
+    teacher: "human"
+  });
+
+  assert.equal(credentials.clientSecret, "ek_test");
+  assert.deepEqual(loader.requested, [[3]]);
+  assert.equal(requests[0]!.voice, "coral");
+  assert.equal(requests[0]!.language, "en");
+  assert.match(requests[0]!.instructions, /===== PAGE 3 =====/);
+  assert.match(requests[0]!.instructions, /Heat from the sun/);
+});
+
+test("a live lesson for an unknown document is refused", async () => {
+  const { service } = sessionService(true);
+  const useCase = new StartLiveLessonUseCase(
+    repository,
+    pageLoader([waterPage]),
+    service,
+    { default: "cedar", female: "coral" },
+    silent
+  );
+  await assert.rejects(
+    useCase.execute({ userId: "user-1", documentId: "missing", selectedPages: [1], language: "" }),
+    NotFoundError
+  );
+});
+
+function highlightUseCase() {
+  const normalizer = new TextNormalizer();
+  const locator = new QuoteLocator(normalizer, new TokenSimilarity());
+  const selector = new ReferenceSelector(
+    new CitationResolver(locator, normalizer),
+    new DocumentReferenceFactory()
+  );
+  return new ResolveLiveHighlightUseCase(repository, pageLoader([waterPage]), selector, silent);
+}
+
+test("a quote the teacher points at resolves to its place on the page", async () => {
+  const reference = await highlightUseCase().execute({
+    userId: "user-1",
+    documentId: "doc-1",
+    selectedPages: [3],
+    pageNumber: 3,
+    quote: "turning liquid water into vapour"
+  });
+  assert.equal(reference?.pageNumber, 3);
+  assert.equal(reference?.citations[0]?.quote, "turning liquid water into vapour");
+});
+
+test("a quote that is not on the page gives no highlight", async () => {
+  const reference = await highlightUseCase().execute({
+    userId: "user-1",
+    documentId: "doc-1",
+    selectedPages: [3],
+    pageNumber: 3,
+    quote: "photosynthesis happens in chloroplasts"
+  });
+  assert.equal(reference, null);
+});
+
+test("live usage is recorded with text and audio apart, counting spoken turns", async () => {
+  const tracked: { usage: AiUsage; countAsQuestion?: boolean }[] = [];
+  const tracker = {
+    track: async (_user: string, usage: AiUsage, options?: { countAsQuestion?: boolean }) => {
+      tracked.push({ usage, countAsQuestion: options?.countAsQuestion });
+    }
+  };
+  const useCase = new RecordLiveUsageUseCase(sessionService(true).service, tracker);
+
+  await useCase.execute({
+    userId: "user-1",
+    textInputTokens: 632,
+    cachedTextInputTokens: 576,
+    textOutputTokens: 161,
+    audioInputTokens: 40,
+    cachedAudioInputTokens: 0,
+    audioOutputTokens: 465
+  });
+  await useCase.execute({
+    userId: "user-1",
+    textInputTokens: 583,
+    cachedTextInputTokens: 0,
+    textOutputTokens: 116,
+    audioInputTokens: 0,
+    cachedAudioInputTokens: 0,
+    audioOutputTokens: 0
+  });
+
+  assert.deepEqual(tracked[0]!.usage, {
+    model: "gpt-realtime-2.1-mini",
+    inputTokens: 632,
+    cachedInputTokens: 576,
+    outputTokens: 161,
+    audio: { inputTokens: 40, cachedInputTokens: 0, outputTokens: 465 }
+  });
+  assert.equal(tracked[0]!.countAsQuestion, true);
+  assert.equal(tracked[1]!.countAsQuestion, false);
+});
+
+test("live usage is ignored while the live mode is switched off", async () => {
+  const tracked: AiUsage[] = [];
+  const tracker = {
+    track: async (_user: string, usage: AiUsage) => {
+      tracked.push(usage);
+    }
+  };
+  const useCase = new RecordLiveUsageUseCase(sessionService(false).service, tracker);
+  await useCase.execute({
+    userId: "user-1",
+    textInputTokens: 1,
+    cachedTextInputTokens: 0,
+    textOutputTokens: 1,
+    audioInputTokens: 0,
+    cachedAudioInputTokens: 0,
+    audioOutputTokens: 1
+  });
+  assert.equal(tracked.length, 0);
+});

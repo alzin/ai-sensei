@@ -11,7 +11,7 @@ import type { CostTracker } from "@/application/services/cost-tracker";
 import { AsyncEventQueue } from "@/application/services/async-event-queue";
 import { ReplySpeechStreamer } from "@/application/services/reply-speech-streamer";
 import type { LoadLessonPagesUseCase } from "@/application/use-cases/documents/load-lesson-pages.use-case";
-import { MAX_LESSON_PAGES } from "@/config/constant.config";
+import { normalizeLessonPages } from "@/domain/logic/lesson-page-selection";
 
 export interface StreamChatInput {
   readonly userId: string;
@@ -59,10 +59,7 @@ export class StreamChatUseCase {
 
     const history = this.historySanitizer.sanitize(input.messages);
 
-    const selectedPages = Array.from(new Set(input.selectedPages))
-      .filter((pageNumber) => pageNumber >= 1 && pageNumber <= document.pageCount)
-      .sort((a, b) => a - b)
-      .slice(0, MAX_LESSON_PAGES);
+    const selectedPages = normalizeLessonPages(input.selectedPages, document.pageCount);
 
     const pages = await this.loadLessonPages.execute({
       userId: input.userId,

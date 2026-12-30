@@ -1,0 +1,35 @@
+export const LIVE_CLIENT_SECRET_TTL_SECONDS = 60;
+
+export const LIVE_TOOL_SHOW_ON_PAGE = "show_on_page";
+export const LIVE_TOOL_END_LESSON = "end_lesson";
+
+export const LIVE_LESSON_TOOLS: ReadonlyArray<Record<string, unknown>> = Object.freeze([
+  {
+    type: "function",
+    name: LIVE_TOOL_SHOW_ON_PAGE,
+    description:
+      "Highlight on the learner's screen the passage you are about to explain. " +
+      "Call it first, before you speak about that passage.",
+    parameters: {
+      type: "object",
+      properties: {
+        page: {
+          type: "integer",
+          description: "The page number from the ===== PAGE N ===== header above the passage."
+        },
+        quote: {
+          type: "string",
+          description: "A short quote copied word-for-word from that page."
+        }
+      },
+      required: ["page", "quote"]
+    }
+  },
+  {
+    type: "function",
+    name: LIVE_TOOL_END_LESSON,
+    description:
+      "End the lesson. Call it only after the learner clearly asked to stop and you said goodbye.",
+    parameters: { type: "object", properties: {} }
+  }
+]);
