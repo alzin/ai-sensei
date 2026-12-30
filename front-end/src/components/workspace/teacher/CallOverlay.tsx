@@ -1,3 +1,4 @@
+import { LESSON_TEXT_OFFERED } from "@/lib/lessonText";
 import type { ChatMessage, ExtractionState, SpeechCaption } from "@/types";
 import { SessionControlBar } from "@/components/workspace/controls/SessionControlBar";
 import { FloatingTutor } from "./FloatingTutor";
@@ -114,11 +115,13 @@ export function CallOverlay({
         <SessionControlBar />
       </div>
 
-      <TranscriptDrawer
-        open={showTranscript}
-        messages={messages}
-        onClose={onToggleTranscript}
-      />
+      {LESSON_TEXT_OFFERED ? (
+        <TranscriptDrawer
+          open={showTranscript}
+          messages={messages}
+          onClose={onToggleTranscript}
+        />
+      ) : null}
 
       <MicPermissionDialog open={micDialog.open} onClose={() => micDialog.setOpen(false)} />
 

@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 
 import { LANGUAGES } from "@/i18n/config";
+import { LESSON_TEXT_OFFERED } from "@/lib/lessonText";
 import type {
   WorkspaceMenuActionId,
   WorkspaceMenuConfigEntry,
@@ -45,13 +46,7 @@ const item = (
 });
 const divider = (id: string): WorkspaceMenuConfigEntry => ({ kind: "divider", id });
 
-export const workspaceMenuConfig: readonly WorkspaceMenuConfigEntry[] = [
-  item("edit-pages", "editPages", icon(BookOpen), label("common.teachingPages")),
-  item("fullscreen", "fullscreen",
-    (state) => (state.isFullscreen ? Minimize2 : Maximize2),
-    (state) => state.isFullscreen ? "common.exitFullscreen" : "common.fullscreen",
-    { activeKey: "isFullscreen" },
-  ),
+const lessonTextItems: readonly WorkspaceMenuConfigEntry[] = [
   item("transcript", "toggleTranscript", icon(ScrollText), label("common.transcript"), {
     activeKey: "showTranscript",
     stateChipKey: "showTranscript",
@@ -61,6 +56,16 @@ export const workspaceMenuConfig: readonly WorkspaceMenuConfigEntry[] = [
     controlLabelKey: label("controls.liveCaptions"),
     stateChipKey: "showCaption",
   }),
+];
+
+export const workspaceMenuConfig: readonly WorkspaceMenuConfigEntry[] = [
+  item("edit-pages", "editPages", icon(BookOpen), label("common.teachingPages")),
+  item("fullscreen", "fullscreen",
+    (state) => (state.isFullscreen ? Minimize2 : Maximize2),
+    (state) => state.isFullscreen ? "common.exitFullscreen" : "common.fullscreen",
+    { activeKey: "isFullscreen" },
+  ),
+  ...(LESSON_TEXT_OFFERED ? lessonTextItems : []),
   item("teacher-asks", "toggleTeacherAsks", icon(MessageCircleQuestion),
     label("controls.teacherAsks"),
     {

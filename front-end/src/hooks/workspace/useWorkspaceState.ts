@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { LESSON_TEXT_OFFERED } from "@/lib/lessonText";
 import { paths } from "@/routes/paths";
 import { useChatStore } from "@/store/chatStore";
 import { useDocumentStore } from "@/store/documentStore";
@@ -19,8 +20,8 @@ export function useWorkspaceState() {
   const error = useSessionStore((s) => s.error);
   const selectedPages = useSessionStore((s) => s.selectedPages);
   const pageDialogOpen = useSessionStore((s) => s.pageDialogOpen);
-  const showTranscript = useSessionStore((s) => s.showTranscript);
-  const showCaption = useSessionStore((s) => s.showCaption);
+  const showTranscript = useSessionStore((s) => LESSON_TEXT_OFFERED && s.showTranscript);
+  const showCaption = useSessionStore((s) => LESSON_TEXT_OFFERED && s.showCaption);
   const teacherAsks = useSessionStore((s) => s.teacherAsks);
   const pendingQuestion = useSessionStore((s) => s.pendingQuestion);
 

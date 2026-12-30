@@ -1,6 +1,6 @@
 import type { Reference } from "@/domain/entities/chat";
 import { NotFoundError } from "@/domain/errors/app-error";
-import type { ReferenceSelector } from "@/domain/logic/citation/reference-selector";
+import type { PassageFinder } from "@/domain/logic/citation/passage-finder";
 import { normalizeLessonPages } from "@/domain/logic/lesson-page-selection";
 import type { DocumentRepository } from "@/domain/repositories/document-repository";
 import type { Logger } from "@/domain/services/logger";
@@ -18,7 +18,7 @@ export class ResolveLiveHighlightUseCase {
   constructor(
     private readonly repository: DocumentRepository,
     private readonly loadLessonPages: Pick<LoadLessonPagesUseCase, "execute">,
-    private readonly referenceSelector: Pick<ReferenceSelector, "select">,
+    private readonly passages: Pick<PassageFinder, "find">,
     private readonly logger: Logger
   ) { }
 
@@ -36,9 +36,10 @@ export class ResolveLiveHighlightUseCase {
       pageNumbers: selectedPages
     });
 
-    const reference = this.referenceSelector.select({
+    const reference = this.passages.find({
       pages,
-      citedCandidates: [{ pageNumber: input.pageNumber, quote: input.quote }]
+      pageNumber: input.pageNumber,
+      quote: input.quote
     });
     this.logger
       .scope("live")

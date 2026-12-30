@@ -31,6 +31,7 @@ import { GetCurrentUserUseCase } from "@/application/use-cases/auth/get-current-
 import { CitationResolver } from "@/domain/logic/citation/citation-resolver";
 import { TextNormalizer } from "@/domain/logic/citation/text-normalizer";
 import { TokenSimilarity } from "@/domain/logic/citation/token-similarity";
+import { PassageFinder } from "@/domain/logic/citation/passage-finder";
 import { QuoteLocator } from "@/domain/logic/citation/quote-locator";
 import { DocumentReferenceFactory } from "@/domain/logic/citation/document-reference-factory";
 import { ReferenceSelector } from "@/domain/logic/citation/reference-selector";
@@ -109,6 +110,7 @@ export async function buildContainer(): Promise<Container> {
   const citationResolver = new CitationResolver(quoteLocator, textNormalizer);
   const referenceFactory = new DocumentReferenceFactory();
   const referenceSelector = new ReferenceSelector(citationResolver, referenceFactory);
+  const passageFinder = new PassageFinder(referenceSelector, textNormalizer);
   const learnerQuestionExtractor = new LearnerQuestionExtractor();
   const uploadValidator = new UploadValidator();
   const fileNaming = new FileNaming();
@@ -288,7 +290,7 @@ export async function buildContainer(): Promise<Container> {
   const resolveLiveHighlight = new ResolveLiveHighlightUseCase(
     documentRepository,
     loadLessonPages,
-    referenceSelector,
+    passageFinder,
     logger
   );
   const recordLiveUsage = new RecordLiveUsageUseCase(liveSessionService, costTracker);
