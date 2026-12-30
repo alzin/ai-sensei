@@ -22,13 +22,11 @@ export class DocumentsController {
     private readonly extractDocumentPages: ExtractDocumentPagesUseCase
   ) { }
 
-  /** POST /api/documents/session/end — releases the user's cached lesson pages. */
   endSession = async (req: Request, res: Response): Promise<void> => {
     await this.endLessonSession.execute(req.auth!.userId);
     res.status(204).end();
   };
 
-  /** GET /api/documents/:id/pages/extract-stream — SSE stream that drives*/
   extractStream = async (req: Request, res: Response): Promise<void> => {
     const controller = new AbortController();
     req.on("close", () => controller.abort());
@@ -67,16 +65,11 @@ export class DocumentsController {
     res.json({ documents: await this.listDocuments.execute(req.auth!.userId) });
   };
 
-  /** DELETE /api/documents/:id — removes the document and its file. */
   remove = async (req: Request, res: Response): Promise<void> => {
     await this.deleteDocument.execute(req.params.id, req.auth!.userId);
     res.status(204).end();
   };
 
-  /**
-   * POST /api/documents/upload-url — validates a would-be upload and returns a
-   * presigned URL the browser PUTs the file to directly (no bytes touch us).
-   */
   uploadUrl = async (req: Request, res: Response): Promise<void> => {
     const result = await this.createUploadUrl.execute({
       userId: req.auth!.userId,
@@ -98,7 +91,6 @@ export class DocumentsController {
     res.json(result);
   };
 
-  /** GET /api/documents/:id — returns the processed document. */
   get = async (req: Request, res: Response): Promise<void> => {
     res.json(await this.getDocument.execute(req.params.id, req.auth!.userId));
   };

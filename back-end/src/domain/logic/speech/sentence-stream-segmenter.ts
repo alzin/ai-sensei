@@ -3,18 +3,9 @@ const ASCII_TERMINATORS = ".!?؟";
 
 const MIN_SENTENCE_LENGTH = 2;
 
-/**
- * Cuts a streamed reply into speakable sentences as deltas arrive, so each
- * sentence can be synthesized the moment it completes. Stateful per turn.
- *
- * A boundary is a newline or hard CJK terminator, or an ASCII terminator
- * followed by whitespace. Bold spans are never split and trailing [[N]]
- * citation markers are absorbed into the sentence that cites them.
- */
 export class SentenceStreamSegmenter {
   private buffer = "";
 
-  /** Feeds one delta; returns the sentences it completed (often none). */
   push(delta: string): string[] {
     this.buffer += delta;
     const { sentences, consumed } = extractSentences(this.buffer);
@@ -24,7 +15,6 @@ export class SentenceStreamSegmenter {
     return sentences;
   }
 
-  /** Returns the unterminated tail once the reply is complete. */
   flush(): string | null {
     const tail = this.buffer.trim();
     this.buffer = "";

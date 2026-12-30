@@ -67,7 +67,7 @@ test("compressions run one at a time and clean up their temp directory", async (
     workDirs.push(dirname(path));
     await new Promise((resolve) => setTimeout(resolve, 30));
     running -= 1;
-    return false; // the object vanished: nothing to compress
+    return false;
   };
 
   const results = await Promise.all([

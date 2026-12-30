@@ -17,16 +17,10 @@ const LESSON_REPLIES = [
 const QUESTION_REPLIES = ["quickReplies.hint", "quickReplies.again", "quickReplies.dontKnow"] as const;
 
 interface QuickRepliesProps {
-  /** "question" offers replies that fit a question the teacher just asked. */
   variant?: "lesson" | "question";
   className?: string;
 }
 
-/**
- * Tap-to-reply options for learners who cannot speak right now, shown while
- * the teacher waits for an answer. A tapped or typed reply takes the same path
- * as a spoken one.
- */
 export function QuickReplies({ variant = "lesson", className }: QuickRepliesProps) {
   const { t } = useTranslation();
   const callMode = useSessionStore((s) => s.callMode);
@@ -42,9 +36,7 @@ export function QuickReplies({ variant = "lesson", className }: QuickRepliesProp
   const [text, setText] = useState("");
 
   if (!callMode) return null;
-  // While a question card is open, it shows its own replies.
   if (variant === "lesson" && pendingQuestion) return null;
-  // Replies appear only while the teacher is waiting for the learner.
   if (variant === "lesson" && (teacherBusy || !hasStarted)) return null;
 
   const options = variant === "question" ? QUESTION_REPLIES : LESSON_REPLIES;

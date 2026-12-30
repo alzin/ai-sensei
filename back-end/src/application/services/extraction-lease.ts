@@ -33,7 +33,6 @@ export class ExtractionLease {
     return [...current.body.activePages];
   }
 
-  /** True while a worker holds an unexpired lease, even before it reports pages. */
   async isHeld(userId: string, documentId: string): Promise<boolean> {
     const current = await this.read(userId, documentId);
     return Boolean(current?.body && current.body.expiresAt >= Date.now());

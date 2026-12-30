@@ -3,7 +3,6 @@ import { useTranslation } from "react-i18next";
 import { cx, ui } from "@/lib/uiClasses";
 import { useGuideStore } from "@/store/guideStore";
 
-/** Turns the voice guide on or off. The tap also lets the browser play the teacher's voice. */
 export function VoiceGuideToggle() {
   const { t } = useTranslation();
   const enabled = useGuideStore((s) => s.enabled);

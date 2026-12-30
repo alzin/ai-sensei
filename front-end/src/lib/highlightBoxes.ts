@@ -5,7 +5,6 @@ import { widthShares } from "@/lib/textWidth";
 
 export interface HighlightBox {
   key: string;
-  /** "fraction": shares of the page's width and height. "px": CSS pixels. */
   unit: "fraction" | "px";
   x: number;
   y: number;
@@ -13,9 +12,7 @@ export interface HighlightBox {
   height: number;
 }
 
-/** Strong RTL characters: Arabic and Hebrew, base and presentation blocks. */
 const RTL_CHARS = /[\u0590-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/g;
-/** Strong LTR letters: Latin, Greek, Cyrillic, and CJK (all read left→right). */
 const LTR_CHARS = /[A-Za-z\u00C0-\u024F\u0370-\u03FF\u0400-\u04FF\u3040-\u30FF\u3400-\u9FFF]/g;
 
 function isRightToLeft(text: string): boolean {
@@ -50,14 +47,6 @@ function clipRunToSpan(
   };
 }
 
-/**
- * The boxes to draw for one citation on one page.
- *
- * The server's own boxes are used when it sent them: they come from the same
- * reading of the page as the quote, so they are right on scanned pages, text
- * inside pictures, columns and right-to-left text alike. Without them the
- * quote is looked up in the PDF's embedded text.
- */
 export function collectHighlightBoxes(
   placed: ReadonlyArray<PlacedTextItem>,
   pageText: string,

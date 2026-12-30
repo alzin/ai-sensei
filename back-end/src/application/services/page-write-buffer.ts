@@ -54,7 +54,6 @@ export class PageWriteBuffer {
     await this.maybeFlush();
   }
 
-  /** Gives up on pages for good — they stop counting as pending work. */
   async recordExhausted(pages: readonly number[]): Promise<void> {
     for (const page of pages) {
       this.bufferedExhausted.push(page);

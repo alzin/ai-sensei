@@ -17,7 +17,6 @@ const resolver = new CitationResolver(
   normalizer
 );
 
-/** Two lines: "Rivers carry water" on top, "down to the sea." under it. */
 const PAGE: DocumentPage = {
   pageNumber: 3,
   text: "Rivers carry water\ndown to the sea.",
@@ -34,7 +33,6 @@ test("a quote across two lines gets one box per line, cut where it starts and en
   const boxes = citation?.boxes ?? [];
   assert.equal(boxes.length, 2);
   const [first, second] = boxes as [(typeof boxes)[0], (typeof boxes)[0]];
-  // Ends at the right edge of the first line, starts at the left edge of the second.
   assert.ok(first.x > 0.4 && Math.abs(first.x + first.width - 0.7) < 0.001);
   assert.equal(second.x, 0.1);
   assert.ok(second.width > 0.15 && second.width < 0.4);
@@ -53,7 +51,6 @@ test("right-to-left text is cut from the right", () => {
   const text = "كلمة اولى ثم كلمة ثانية";
   const boxes = boxesForSpan(text, [0, text.length, 2000, 1000, 6000, 200], 0, 4);
   assert.equal(boxes.length, 1);
-  // The first word of the line is at its right end.
   assert.ok(Math.abs(boxes[0]!.x + boxes[0]!.width - 0.8) < 0.001);
   assert.ok(boxes[0]!.width < 0.2);
 });
@@ -85,7 +82,6 @@ test("repeated words are taken at their next occurrence down the page", () => {
     found.map((citation) => citation.start),
     [text.indexOf("cell"), text.indexOf("membrane"), text.lastIndexOf("cell")]
   );
-  // With nothing after the previous citation, the page's first occurrence is used.
   const wrapped = resolver.resolve(
     [
       { pageNumber: 1, quote: "nucleus" },
@@ -97,7 +93,6 @@ test("repeated words are taken at their next occurrence down the page", () => {
 });
 
 test("a repeated sentence is taken at its nearest copy, even when that copy is broken across lines", () => {
-  // The same two sentences appear twice: first wrapped over lines, later on one line.
   const text = [
     "Engineers plan reservoirs. Water moves in a cycle. Heat from the sun",
     "turns water into vapour. Rain falls again.",
@@ -183,13 +178,11 @@ test("the pages store keeps positions with their text and replaces them together
     { pageNumber: 1, text: "one", boxes: [0, 3, 1, 1, 1, 1] },
     { pageNumber: 2, text: "two" }
   ]);
-  // A second reading of a stored page does not replace it, nor its positions.
   await store.mergePages("u", "d", [{ pageNumber: 1, text: "uno", boxes: [0, 3, 9, 9, 9, 9] }]);
   let file = (await store.read("u", "d"))!.file;
   assert.equal(file.pages["1"], "one");
   assert.deepEqual(file.boxes, { "1": [0, 3, 1, 1, 1, 1] });
 
-  // A deliberate re-read replaces both; without positions the old ones go.
   await store.mergePages("u", "d", [{ pageNumber: 1, text: "eins", replace: true }]);
   file = (await store.read("u", "d"))!.file;
   assert.equal(file.pages["1"], "eins");

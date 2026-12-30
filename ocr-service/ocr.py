@@ -1,15 +1,3 @@
-"""Text detection + recognition via the official PaddleOCR package.
-
-Same API the course uses:
-    from paddleocr import PaddleOCR
-    ocr = PaddleOCR(lang='en')
-    page = ocr.predict(image)[0]
-    page['rec_texts'], page['rec_scores'], page['rec_polys']
-
-Two engines are held: default (Latin/CJK) and arabic. The pipeline decides
-which via script detection and passes `model`.
-"""
-
 from __future__ import annotations
 
 import logging
@@ -86,7 +74,6 @@ class OcrEngine:
         scores = page.get("rec_scores")
         if scores is None:
             scores = [None] * len(texts)
-        # rec_polys align with rec_texts; fall back to detection polys.
         polys = page.get("rec_polys")
         if polys is None:
             polys = page.get("dt_polys") or []

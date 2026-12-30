@@ -9,7 +9,6 @@ interface StartCallButtonProps {
   large?: boolean;
 }
 
-/** Idle-state control: the button that opens page selection and starts a call. */
 export function StartCallButton({ large = false }: StartCallButtonProps) {
   const { t } = useTranslation();
 

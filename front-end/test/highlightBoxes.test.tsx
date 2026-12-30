@@ -22,7 +22,6 @@ function run(str: string, x: number, y: number, width = str.length * 5): TextIte
 }
 
 function cite(quote: string, extra: Partial<DocumentCitation> = {}): DocumentCitation {
-  // Offsets from the server's text; they point nowhere useful in this one.
   return { pageNumber: 1, start: 0, end: 5, quote, ...extra };
 }
 
@@ -40,7 +39,6 @@ const TWO_COLUMNS = buildTextMap(
 
 test("a quote spanning two lines of one column is found across the interleaved text", () => {
   const { pageText, placed } = TWO_COLUMNS;
-  // The page text reads straight across both columns.
   assert.ok(pageText.startsWith("Rivers carry water Mountains rise where"));
 
   const boxes = collectHighlightBoxes(
@@ -71,7 +69,6 @@ test("a multi-line quote found only in small part draws nothing", () => {
 });
 
 test("text stored one letter per piece still matches", () => {
-  // Right-to-left line, each letter its own piece, as some Arabic PDFs store it.
   const letters = [..."الفصل", " ", ..."الاول"].filter((ch) => ch !== " ");
   const xs = [400, 390, 380, 370, 360, 330, 320, 310, 300, 290];
   const items = letters.map((ch, i) => run(ch, xs[i]!, 700, 9));
@@ -97,7 +94,6 @@ test("part of a line is cut by letter width, not letter count", () => {
   const { pageText, placed } = buildTextMap([run("illill mmmmmm", 100, 700, 130)], PAGE);
   const [box] = collectHighlightBoxes(placed, pageText, cite("mmmmmm"));
   assert.ok(box);
-  // Six narrow letters and a space take far less than half the line.
   assert.ok(box.x > 100 + 130 * 0.25 && box.x < 100 + 130 * 0.4, `x=${box.x}`);
   assert.ok(Math.abs(box.x + box.width - 230) < 0.01);
 });

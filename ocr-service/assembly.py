@@ -1,10 +1,3 @@
-"""Line grouping — a faithful port of ReadingOrderBuilder.groupIntoLines.
-
-The backend re-groups items via layout regions on the primary path, so this
-grouping only shapes the fallback ordering (when layout is unusable). Porting it
-exactly keeps that fallback behavior identical to today.
-"""
-
 from __future__ import annotations
 
 from ocr import OcrItem

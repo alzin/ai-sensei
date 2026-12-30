@@ -43,7 +43,6 @@ export class PdfiumPageRenderer implements PdfPageCounter {
     work: (document: Awaited<ReturnType<PdfiumLibraryType["loadDocument"]>>) => Promise<T>
   ): Promise<T> {
     const library = await this.library();
-    // A view, not a copy: the document can be tens of megabytes.
     const document = await library.loadDocument(
       new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength)
     );

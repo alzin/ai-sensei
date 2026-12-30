@@ -1,5 +1,3 @@
-"""Run from ocr-service/:  python -m unittest discover tests"""
-
 import os
 import sys
 import unittest
@@ -26,8 +24,6 @@ def boxes(text: str, count: int, confidence: float = 0.95) -> list[Item]:
 
 
 class Recorder:
-    """A fake engine: `readings[model][image]` is what that model sees."""
-
     def __init__(self, readings: dict[str, dict[str, list[Item]]]) -> None:
         self.readings = readings
         self.calls: list[tuple[str, str]] = []

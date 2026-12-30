@@ -91,7 +91,6 @@ const KANJI_DIGITS: Record<string, number> = {
   一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9
 };
 
-/** Latin languages are matched on whole words; Japanese and Arabic on substrings. */
 function usesWordBoundaries(language: GuideLanguage): boolean {
   return language === "en" || language === "de";
 }
@@ -103,7 +102,6 @@ function normalizeDigits(text: string): string {
     .replace(/[０-９]/g, (digit) => String(digit.charCodeAt(0) - 0xff10));
 }
 
-/** 三 → 3, 十二 → 12, 二十三 → 23. */
 function kanjiToNumber(run: string): number {
   let total = 0;
   let pending = 0;
@@ -134,7 +132,6 @@ function clean(text: string): string {
   return normalizeDigits(text).toLowerCase().trim();
 }
 
-/** Replaces spelled-out numbers with digits so one pattern reads them all. */
 function spellOutToDigits(text: string, language: GuideLanguage): string {
   let result = text.replace(/[一二三四五六七八九十]+/g, (run) => ` ${kanjiToNumber(run)} `);
   const table = NUMBER_WORDS[language];
@@ -143,7 +140,6 @@ function spellOutToDigits(text: string, language: GuideLanguage): string {
       table[word] !== undefined ? String(table[word]) : word
     );
   } else {
-    // Longest words first, so a longer form is not cut by a shorter one inside it.
     for (const word of Object.keys(table).sort((a, b) => b.length - a.length)) {
       result = result.split(word).join(` ${table[word]} `);
     }
@@ -151,16 +147,11 @@ function spellOutToDigits(text: string, language: GuideLanguage): string {
   return result;
 }
 
-/**
- * The pages a spoken sentence asks for: "pages 1 to 3", "page five",
- * "2 and 4", "the first three pages", "all". At most five, in order.
- */
 export function parsePages(spoken: string, language: GuideLanguage, pageCount: number): number[] {
   const text = spellOutToDigits(clean(spoken), language);
   const pages = new Set<number>();
 
   const separators = RANGE_WORDS.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
-  // Japanese puts the word for "page" between the number and "to": 1ページから3ページ.
   const range = new RegExp(
     `(\\d+)\\s*(?:ページ|頁)?\\s*(?:[-–—~〜]|${separators})\\s*(\\d+)`,
     "gu"
@@ -175,7 +166,6 @@ export function parsePages(spoken: string, language: GuideLanguage, pageCount: n
   const singles = (rest.match(/\d+/g) ?? []).map(Number);
 
   if (mentions(text, language, FIRST_WORDS[language])) {
-    // "The first three pages" means 1 to 3; "the first page" means 1.
     const count = pages.size === 0 && singles.length === 1 ? singles[0]! : 1;
     for (let page = 1; page <= count; page += 1) pages.add(page);
     if (count === 1) for (const page of singles) pages.add(page);
@@ -211,7 +201,6 @@ function matchTitle(text: string, documents: readonly Titled[]): string | null {
   return best?.id ?? null;
 }
 
-/** What a learner asked for in the library. The first transcript that matches wins. */
 export function parseLibraryCommand(
   transcripts: readonly string[],
   language: GuideLanguage,
@@ -227,7 +216,6 @@ export function parseLibraryCommand(
   return null;
 }
 
-/** What a learner asked for in the page picker. */
 export function parsePageDialogCommand(
   transcripts: readonly string[],
   language: GuideLanguage,

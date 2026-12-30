@@ -10,15 +10,6 @@ export class QuoteLocator {
     private readonly similarity: TokenSimilarity
   ) { }
 
-  /**
-   * `after` is a position in the page the match should preferably follow.
-   *
-   * A quote can occur several times on a page, and not always in the same
-   * form: once on one line, once broken across two. Every exact form is
-   * looked for from `after` onwards first, so the nearest copy below the
-   * previous citation wins whichever form it has. Only when nothing follows
-   * `after` is the page searched from its top.
-   */
   locate(pageText: string, quote: string, after = 0): Span | null {
     const target = this.normalizer.collapseWhitespace(quote);
     if (after > 0) {
@@ -35,18 +26,12 @@ export class QuoteLocator {
     );
   }
 
-  /** The first index of `offsets` that maps to `position` or beyond. */
   private static normalizedFrom(offsets: number[], position: number): number {
     if (position <= 0) return 0;
     const index = offsets.findIndex((offset) => offset >= position);
     return index === -1 ? offsets.length : index;
   }
 
-  /**
-   * Whitespace-insensitive match at or after `from`, exact case first. A
-   * quote that matches the page character for character is found here too,
-   * with the same span.
-   */
   private matchCollapsed(pageText: string, target: string, from: number): Span | null {
     if (!target) {
       return null;
@@ -63,7 +48,6 @@ export class QuoteLocator {
     return this.normalizer.mapToSpan(offsets, index, target.length, pageText.length);
   }
 
-  /** Letters-and-digits match at or after `from`, tolerant of punctuation. */
   private matchLooseExact(pageText: string, quote: string, from: number): Span | null {
     const { normalized: looseQuote } = this.normalizer.looseWithOffsets(quote);
     if (!looseQuote) {
@@ -77,7 +61,6 @@ export class QuoteLocator {
     return this.normalizer.mapToSpan(offsets, index, looseQuote.length, pageText.length);
   }
 
-  /** The best-matching window of the page, for a quote that is not verbatim. */
   private matchFuzzy(pageText: string, quote: string): Span | null {
     const { normalized: looseQuote } = this.normalizer.looseWithOffsets(quote);
     if (!looseQuote) {

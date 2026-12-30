@@ -15,7 +15,6 @@ const haloSpeaking =
 const haloIdle =
   "bg-[radial-gradient(circle,oklch(0.78_0.12_200/0.35)_0%,transparent_65%)]";
 
-/** Maps the avatar's high-level state to the halo/head classes that drive its animations. */
 export function avatarStyleFor(state: AvatarState) {
   const listening = state === "listening";
   const speaking = state === "speaking";

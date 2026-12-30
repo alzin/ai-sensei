@@ -21,7 +21,6 @@ import { GoogleMark } from "./login/GoogleMark";
 import { LessonDemo } from "./login/LessonDemo";
 import { useAuthErrorUrlCleanup } from "./login/useAuthErrorUrlCleanup";
 
-/** Frame for the landing illustrations: an inked card, like the rest of the page. */
 const artFrame =
   "h-auto w-full rounded-3xl border-2 border-night bg-paper object-cover shadow-[0_6px_0_var(--color-night)]";
 

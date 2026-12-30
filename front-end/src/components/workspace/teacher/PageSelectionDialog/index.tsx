@@ -37,8 +37,6 @@ export function PageSelectionDialog({
 
   useEscapeKey(onCancel);
 
-  // Every page can be picked: one that has not been read yet is read when
-  // the lesson starts.
   const selected = chosen;
 
   const atLimit = selected.length >= MAX_LESSON_PAGES;
@@ -55,7 +53,6 @@ export function PageSelectionDialog({
 
   const confirm = () => onConfirm(selected.length > 0 ? selected : [1]);
 
-  // The voice guide: "pages one to three" picks the pages and starts.
   const guideLanguage = toGuideLanguage(i18n.resolvedLanguage ?? i18n.language);
   useGuideStep({
     active: !callMode,

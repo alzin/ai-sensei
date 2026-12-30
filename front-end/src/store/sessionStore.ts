@@ -16,7 +16,6 @@ export const useSessionStore = create<SessionStore>()(
     }),
     {
       name: "session-ui-prefs",
-      // Only remember the user's toggle choices across reloads.
       partialize: (s) => ({
         showTranscript: s.showTranscript,
         showCaption: s.showCaption,

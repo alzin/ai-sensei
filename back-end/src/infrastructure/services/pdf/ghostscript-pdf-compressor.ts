@@ -18,7 +18,6 @@ const execFileAsync = promisify(execFile);
 export interface GhostscriptOptions {
   readonly enabled: boolean;
   readonly minBytes: number;
-  /** Files larger than this are stored as uploaded, without being downloaded. */
   readonly maxBytes: number;
   readonly preset: string;
   readonly minGain: number;
@@ -29,11 +28,6 @@ const noop = async (): Promise<void> => undefined;
 
 export class GhostscriptPdfCompressor implements PdfCompressor {
   private binaryMissing = false;
-  /**
-   * One compression at a time per process. The temp directory is RAM-backed on
-   * Cloud Run and Ghostscript's own memory is on top of it, so parallel runs
-   * would add up against the container limit.
-   */
   private queue: Promise<unknown> = Promise.resolve();
 
   constructor(
@@ -91,8 +85,6 @@ export class GhostscriptPdfCompressor implements PdfCompressor {
       const startedAt = Date.now();
       await execFileAsync("gs", this.buildArgs(inputPath, outputPath), {
         timeout: this.options.timeoutMs,
-        // Ghostscript chatters on stdout; keep the buffer generous so a noisy
-        // run is never mistaken for a failure.
         maxBuffer: 8 * 1024 * 1024
       });
       const elapsedMs = Date.now() - startedAt;
@@ -156,7 +148,6 @@ export class GhostscriptPdfCompressor implements PdfCompressor {
     ];
   }
 
-  /** Distinguishes "no Ghostscript installed" from a per-file failure. */
   private noteFailure(error: unknown, log: ReturnType<Logger["scope"]>): void {
     const code = (error as NodeJS.ErrnoException)?.code;
     if (code === "ENOENT") {

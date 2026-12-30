@@ -58,7 +58,6 @@ export function reduceExtraction(
       const currentPages = activePagesOf(state).filter((page) => page !== event.data.page);
       return {
         ...state,
-        // A page that already succeeded is never demoted to failed.
         failedPages: state.extractedPages.includes(event.data.page)
           ? state.failedPages
           : sortedUnique([...state.failedPages, event.data.page]),
@@ -75,7 +74,6 @@ export function reduceExtraction(
   }
 }
 
-/** Pages currently being extracted, falling back to the single-page field. */
 function activePagesOf(state: ExtractionState): number[] {
   const currentPages = state.currentPages ?? [];
   return currentPages.length > 0

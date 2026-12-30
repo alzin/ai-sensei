@@ -14,14 +14,6 @@ export interface CompressStoredPdfResult {
   readonly status: CompressStoredPdfStatus;
 }
 
-/**
- * Replaces a stored PDF with a smaller copy, as a background job.
- *
- * It runs once a document's pages have been read, never during the upload:
- * Ghostscript can take minutes on a long PDF, and the OCR service reads the
- * stored file in byte ranges, so swapping it while pages are still being
- * read could hand it a mix of two files.
- */
 export class CompressStoredPdfUseCase {
   constructor(
     private readonly repository: DocumentRepository,

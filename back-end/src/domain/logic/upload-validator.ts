@@ -11,7 +11,6 @@ export type ValidationResult =
   | { ok: false; error: string };
 
 export class UploadValidator {
-  /** Validates an upload's name and type. */
   validate(file: UploadDescriptor): ValidationResult {
     if (!file.name.trim()) {
       return { ok: false, error: "Choose a PDF file." };

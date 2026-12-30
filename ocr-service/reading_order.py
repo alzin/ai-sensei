@@ -1,10 +1,3 @@
-"""Port of the backend ReadingOrderBuilder (domain/logic/pdf/reading-order-builder.ts).
-
-Reorders OCR items using layout regions so side-by-side columns are read
-column-by-column instead of interleaved row-major. Ported method-for-method to
-keep the final text identical to the Node pipeline.
-"""
-
 from __future__ import annotations
 
 import math
@@ -24,7 +17,6 @@ _SPAN_TOLERANCE = 48
 _MIN_COLUMN_LINES = 3
 _MAX_IMAGE_NOISE_CONFIDENCE = 0.75
 _MIN_COLUMN_TEXT_RATIO = 4
-# Narrowest horizontal space that separates two side-by-side blocks.
 _BLOCK_GUTTER = 8.0
 
 _END_DOTS = re.compile(r"(?:\. ?){2,}$|…$")
@@ -52,9 +44,6 @@ class ReadingOrderBuilder:
         if len(orphans) / len(items) > _MAX_ORPHAN_RATIO:
             return None
 
-        # One block per region, plus one per line that fell outside every
-        # region. The layout model lists regions by confidence, not position,
-        # so blocks are put into reading order here.
         blocks: list[list[_OrderedLine]] = []
         trailing: list[_OrderedLine] = []
         for index, region in enumerate(regions):
@@ -72,18 +61,15 @@ class ReadingOrderBuilder:
         return [line.items for line in ordered]
 
     def _order_blocks(self, blocks: list[list[_OrderedLine]]) -> list[list[_OrderedLine]]:
-        """Top to bottom; blocks sitting side by side are read left to right."""
         boxed = [(self._block_box(block), block) for block in blocks]
         return [block for _, block in self._order_boxed(boxed, 0)]
 
     def _order_boxed(self, boxed: list, depth: int) -> list:
         if len(boxed) < 2 or depth > 6:
             return sorted(boxed, key=lambda entry: (entry[0][1], entry[0][0]))
-        # Rows first: a gap running the full width separates stacked bands.
         bands = self._cut(boxed, axis=1, min_gap=0.0)
         if len(bands) > 1:
             return [entry for band in bands for entry in self._order_boxed(band, depth + 1)]
-        # One band: a gutter running its full height separates columns.
         columns = self._cut(boxed, axis=0, min_gap=_BLOCK_GUTTER)
         if len(columns) > 1:
             return [entry for column in columns for entry in self._order_boxed(column, depth + 1)]
@@ -91,7 +77,6 @@ class ReadingOrderBuilder:
 
     @staticmethod
     def _cut(boxed: list, axis: int, min_gap: float) -> list[list]:
-        """Groups boxes separated along `axis` (0 = x, 1 = y) by more than `min_gap`."""
         ordered = sorted(boxed, key=lambda entry: entry[0][axis])
         groups: list[list] = [[ordered[0]]]
         reach = ordered[0][0][axis + 2]
@@ -391,7 +376,7 @@ class ReadingOrderBuilder:
         ]
 
     def _find_column_text_split(self, text: str, ratio: float) -> int | None:
-        target = math.floor(len(text) * ratio + 0.5)  # match JS Math.round
+        target = math.floor(len(text) * ratio + 0.5)
         spaces = [
             m.start()
             for m in re.finditer(r"\s+", text)
@@ -415,7 +400,6 @@ class ReadingOrderBuilder:
 
     @staticmethod
     def _starts_with_word(text: str) -> bool:
-        # TS: /^[\p{L}\p{N}"']+/u — first char is a letter, number, quote, or apostrophe.
         if not text:
             return False
         c = text[0]

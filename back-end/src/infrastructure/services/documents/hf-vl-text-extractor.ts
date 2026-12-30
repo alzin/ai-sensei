@@ -80,8 +80,6 @@ export class HfVlTextExtractor implements DocumentTextExtractor {
   }
 
   private clean(value: string): string {
-    // Strip stray markdown fences the model sometimes wraps output in, then
-    // run the same canonicalization the rest of the pipeline expects.
     const unfenced = value
       .replace(/^\s*```(?:\w+)?\s*/u, "")
       .replace(/\s*```\s*$/u, "");

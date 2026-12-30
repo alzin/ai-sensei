@@ -127,9 +127,6 @@ export const useChatStore = create<ChatStore>((set, get) => {
           if (controller.signal.aborted) return;
 
           if (attempt > 0) {
-            // Reconnecting after a dropped stream: wipe the partial answer and
-            // silence any half-played audio so the retry starts from a clean
-            // slate — the learner never sees or hears the turn twice.
             useSpeechStore.getState().stopSpeaking();
             patchAssistant(assistantId, { content: "", reference: null });
             useSpeechStore.getState().resumeThinkingCue();
@@ -156,8 +153,6 @@ export const useChatStore = create<ChatStore>((set, get) => {
             if (controller.signal.aborted) return;
             lastError = error;
 
-            // A server-reported error is a genuine failure — stop. Everything
-            // else (dropped connection, QUIC reset) gets a bounded retry.
             const fatal = error instanceof ChatStreamFatalError;
             if (fatal || attempt === MAX_CHAT_ATTEMPTS - 1) break;
 

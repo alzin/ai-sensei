@@ -59,7 +59,6 @@ class ThinkingSound {
   }
 
   private ensureContext(): AudioContext | null {
-    // A closed context can never resume — drop it so a fresh one is built.
     if (this.ctx && this.ctx.state === "closed") {
       this.ctx = null;
       this.noiseBuffer = null;
@@ -140,7 +139,6 @@ class ThinkingSound {
   }
 
   private beginPlayback(token: number): void {
-    // Bail if stop()/a newer start() superseded this attempt while resuming.
     if (!this.active || token !== this.startToken || !this.ctx) return;
     const ctx = this.ctx;
 
@@ -184,7 +182,6 @@ class ThinkingSound {
   }
 
   stop(): void {
-    // Invalidate any in-flight resume() so a pending beginPlayback() bails.
     this.startToken += 1;
     if (!this.active || !this.ctx || !this.master) {
       this.active = false;

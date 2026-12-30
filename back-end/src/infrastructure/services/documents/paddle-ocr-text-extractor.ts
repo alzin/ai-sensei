@@ -156,7 +156,6 @@ export class PaddleOcrTextExtractor implements DocumentTextExtractor {
       .trim();
   }
 
-  /** Region-ordered lines when layout analysis succeeded; the OCR library's line order otherwise. */
   private orderLines(
     lines: PaddleOcrResult["lines"],
     regions: LayoutRegion[]
@@ -184,7 +183,6 @@ export class PaddleOcrTextExtractor implements DocumentTextExtractor {
     if (existing) return existing;
 
     const promise = this.loadService(choice).catch((error) => {
-      // Allow a retry on the next request instead of caching the failure.
       this.services.delete(choice);
       throw error;
     });

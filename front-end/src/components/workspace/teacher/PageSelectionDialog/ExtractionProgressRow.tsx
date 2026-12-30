@@ -3,7 +3,6 @@ import { useTranslation } from "react-i18next";
 import { cx, ui } from "@/lib/uiClasses";
 import { readyRow } from "@/styles/components/workspace/teacher/pageSelectionDialog";
 
-/** Shown while the first pages of a new document are being read. */
 export function ExtractionProgressRow() {
   const { t } = useTranslation();
 

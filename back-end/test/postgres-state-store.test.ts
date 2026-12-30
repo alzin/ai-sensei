@@ -22,7 +22,6 @@ const silent: Logger = {
   scope: () => silent
 };
 
-/** A real Postgres (compiled to WASM, in memory) answering in the shapes TypeORM's `query()` uses. */
 function database(): SqlRunner & { statements: string[] } {
   const pool = new PGlite();
   const statements: string[] = [];

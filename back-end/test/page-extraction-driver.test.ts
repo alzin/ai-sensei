@@ -75,7 +75,6 @@ const silent: Logger = {
   scope: () => silent
 };
 
-/** Records every OCR call; `fails` decides which pages blow up. */
 class CountingExtractor implements DocumentTextExtractor {
   readonly calls: number[][] = [];
 
@@ -132,8 +131,6 @@ test("a dead OCR service costs a handful of calls, not dozens per page", async (
 
   await drive(300);
 
-  // Breaker trips at 8 consecutive failures; up to 4 more workers were already
-  // in flight. The old code made up to 60 calls per page (18,000 here).
   assert.ok(
     extractor.calls.length <= 12,
     `expected at most 12 OCR calls, got ${extractor.calls.length}`
@@ -172,7 +169,6 @@ test("one bad page is tried once per attempt and does not sink the rest", async 
   assert.deepEqual(Object.keys(file?.pages ?? {}).sort(), ["1", "3"]);
 });
 
-/** Records the model each request carried; `verdict` is what the OCR service detects per page. */
 function detectingExtractor(verdict: (page: number) => string | null) {
   const sent: Array<{ page: number; model: string | undefined }> = [];
   const extractor: DocumentTextExtractor = {
@@ -207,7 +203,6 @@ test("an ordinary document is requested once per page, with no separate probe", 
 });
 
 test("an Arabic document settles on two pages and re-reads its sparse cover", async () => {
-  // Page 1 is a cover with too little text to judge.
   const { extractor, modelsFor } = detectingExtractor((page) => (page === 1 ? null : "arabic"));
   const { store, drive } = setup(extractor, { concurrency: 2 });
 
@@ -222,7 +217,6 @@ test("an Arabic document settles on two pages and re-reads its sparse cover", as
 });
 
 test("one odd page does not set the model for the whole document", async () => {
-  // Page 2 alone looks like a script the default model cannot read.
   const { extractor, sent, modelsFor } = detectingExtractor((page) =>
     page === 2 ? "arabic" : "default"
   );

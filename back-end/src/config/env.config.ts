@@ -31,7 +31,6 @@ export type EnvConfig = {
   PDF_COMPRESSION_MIN_GAIN: number;
   PDF_COMPRESSION_TIMEOUT_MS: number;
 
-  // ─── Hugging Face vision-language OCR (Qwen3-VL) ──────────────────────────
   HF_TOKEN: string;
   HF_VL_MODEL: string;
   HF_VL_BASE_URL: string;
@@ -57,7 +56,6 @@ export type EnvConfig = {
   GCP_TASKS_LOCATION: string;
   GCP_TASKS_QUEUE: string;
 
-  // ─── Auth (Google OAuth + JWT cookie sessions) ───────────────────────────
   GOOGLE_CLIENT_ID: string;
   GOOGLE_CLIENT_SECRET: string;
   GOOGLE_CALLBACK_URL: string;
@@ -68,7 +66,6 @@ export type EnvConfig = {
   FRONTEND_URL: string;
   COOKIE_SAME_SITE: "lax" | "none" | "strict";
 
-  // ─── Brevo (marketing contact list for feature announcements) ────────────
   BREVO_API_KEY: string;
   BREVO_LIST_ID: number;
 };
@@ -168,7 +165,6 @@ export const ENV_CONFIG: Readonly<EnvConfig> = Object.freeze({
   GCP_TASKS_LOCATION: getEnv("GCP_TASKS_LOCATION") || "",
   GCP_TASKS_QUEUE: getEnv("GCP_TASKS_QUEUE") || "",
 
-  // ─── Auth (Google OAuth + JWT cookie sessions) ───────────────────────────
   GOOGLE_CLIENT_ID: requireEnv("GOOGLE_CLIENT_ID"),
   GOOGLE_CLIENT_SECRET: requireEnv("GOOGLE_CLIENT_SECRET"),
   GOOGLE_CALLBACK_URL: requireEnv("GOOGLE_CALLBACK_URL"),

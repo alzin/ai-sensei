@@ -1,24 +1,3 @@
-"""Reads a page's own text instead of recognising it from pixels.
-
-Most PDFs that were typed rather than scanned already contain their text, with
-the position of every character. Taking it is exact and takes milliseconds,
-where recognition takes seconds. It is only safe when the text really is what
-the page shows, so a page's text layer is used only if it passes two tests:
-
-1. Structure (`read_text_layer`): the page is upright, holds a real amount of
-   text, is not mostly pictures (a scan with hidden text, or figures whose
-   labels are pixels), has no broken characters and is not right-to-left
-   (those layers are often stored in display order).
-2. Agreement (`agrees_with_image`): a strip of the rendered page is recognised
-   the ordinary way and compared with the layer's text for the same strip.
-   Fonts with a wrong character table produce clean-looking nonsense that only
-   this comparison catches.
-
-A page that fails either test is recognised as before. The items returned use
-the same type and pixel coordinates as recognised text, so layout detection
-and reading order treat both alike.
-"""
-
 from __future__ import annotations
 
 import unicodedata
@@ -31,18 +10,11 @@ import numpy as np
 from assembly import group_into_lines
 from ocr import OcrItem
 
-# A soft hyphen PDFium reports where a word was split across lines.
 _LINE_BREAK_HYPHEN = "\x02"
-# Horizontal space, in line heights, that separates two runs on one baseline
-# (table cells, side-by-side columns) rather than two words.
 _RUN_GAP = 1.5
 _MAX_BROKEN_RATIO = 0.02
 _MAX_RIGHT_TO_LEFT_RATIO = 0.05
 _LARGEST_IMAGE_LIMIT = 0.6
-# The sample compared against recognition: a window of a few lines, pasted on
-# a canvas of one fixed size. The inference engine prepares itself once per
-# input shape, so a sample cut to each page's own size would pay that again
-# and again; this way every sample reuses one shape.
 SAMPLE_WIDTH = 640
 SAMPLE_HEIGHT = 128
 _SAMPLE_PADDING = 6
@@ -51,8 +23,6 @@ _MIN_COMPARED_CHARS = 20
 
 @dataclass(frozen=True)
 class Char:
-    """One character of the text layer; the box is in image pixels, top-left origin."""
-
     text: str
     left: float
     top: float
@@ -66,8 +36,6 @@ class Char:
 
 @dataclass(frozen=True)
 class TextLayer:
-    """`items` is None when the layer cannot be used; `reason` says why."""
-
     items: list[OcrItem] | None
     reason: str
     chars: tuple[Char, ...] = ()
@@ -77,7 +45,7 @@ def _is_broken(ch: str) -> bool:
     code = ord(ch)
     return (
         ch == "\ufffd"
-        or 0xE000 <= code <= 0xF8FF  # private use: a font without a character table
+        or 0xE000 <= code <= 0xF8FF
         or unicodedata.category(ch) in ("Cc", "Cn", "Co")
     )
 
@@ -87,7 +55,6 @@ def _is_right_to_left(ch: str) -> bool:
 
 
 def judge_characters(text: str, min_chars: int) -> str:
-    """"ok", or the reason this text cannot be trusted."""
     body = [ch for ch in text if not ch.isspace() and ch != _LINE_BREAK_HYPHEN]
     if len(body) < min_chars:
         return "too-little-text"
@@ -99,7 +66,6 @@ def judge_characters(text: str, min_chars: int) -> str:
 
 
 def judge_images(covers: Sequence[float], max_total: float) -> str:
-    """`covers` holds each picture's share of the page area."""
     if not covers:
         return "ok"
     if max(covers) >= _LARGEST_IMAGE_LIMIT or sum(covers) > max_total:
@@ -108,11 +74,6 @@ def judge_images(covers: Sequence[float], max_total: float) -> str:
 
 
 def chars_to_items(chars: Sequence[Char]) -> list[OcrItem]:
-    """Groups characters, in the layer's own order, into runs of text.
-
-    A run ends at a line break, or where the next character starts far to the
-    right or jumps back to the left — another table cell or column.
-    """
     items: list[OcrItem] = []
     text: list[str] = []
     box: list[float] | None = None
@@ -142,7 +103,6 @@ def chars_to_items(chars: Sequence[Char]) -> list[OcrItem]:
             text.append("-")
             continue
         if not ch.has_box:
-            # Spaces PDFium inserts between words carry no box.
             if text and not ch.text.strip():
                 text.append(" ")
             continue
@@ -187,8 +147,6 @@ def _page_chars(page, scale: float) -> list[Char]:
                 skip_next = True
             elif _is_low_surrogate(code):
                 continue
-            # Loose boxes span the font's full height, so a comma or a dash is
-            # as tall as its neighbours and sits on the same line as them.
             c_left, c_bottom, c_right, c_top = textpage.get_charbox(index, loose=True)
             chars.append(
                 Char(
@@ -213,7 +171,6 @@ def _is_low_surrogate(code: int) -> bool:
 
 
 def _page_box(page) -> tuple[float, float, float, float]:
-    """The rectangle PDFium renders: (left, bottom, right, top) in PDF points."""
     if hasattr(page, "get_bbox"):
         return tuple(page.get_bbox())
     for name in ("get_cropbox", "get_mediabox"):
@@ -240,7 +197,6 @@ def _image_covers(page) -> list[float]:
 
 
 def read_text_layer(page, scale: float, min_chars: int, max_image_cover: float) -> TextLayer:
-    """Structural test. `page` is a pypdfium2 page; `scale` is pixels per point."""
     try:
         if page.get_rotation() != 0:
             return TextLayer(None, "rotated")
@@ -266,7 +222,6 @@ def _comparable(items: Sequence[OcrItem]) -> str:
 
 
 def _sample_window(chars: Sequence[Char], anchors: Sequence[OcrItem]) -> list[Char] | None:
-    """The characters of the fullest window, each lying wholly inside it."""
     inked = [ch for ch in chars if ch.has_box and ch.text.strip()]
     width = SAMPLE_WIDTH - 2 * _SAMPLE_PADDING
     height = SAMPLE_HEIGHT - 2 * _SAMPLE_PADDING
@@ -289,19 +244,15 @@ def agrees_with_image(
     recognize: Callable[[np.ndarray, str], list[OcrItem]],
     min_agreement: float,
 ) -> tuple[bool, float]:
-    """Agreement test: (accepted, similarity between layer and recognised text)."""
     window = _sample_window(layer.chars, layer.items or [])
     if window is None:
         return False, 0.0
-    # Keep the layer's own order and spacing for the characters in the window.
     chosen = {id(ch) for ch in window}
     kept = [ch for ch in layer.chars if id(ch) in chosen or not ch.has_box or ch.text in ("\r", "\n")]
     expected = _comparable(chars_to_items(kept))
     if len(expected) < _MIN_COMPARED_CHARS:
         return False, 0.0
 
-    # Copy exactly the box around those characters, so glyphs cut by the
-    # window's edge are left out of the picture as well as out of the text.
     page_height, page_width = int(image.shape[0]), int(image.shape[1])
     left = max(0, int(min(ch.left for ch in window)) - _SAMPLE_PADDING)
     top = max(0, int(min(ch.top for ch in window)) - _SAMPLE_PADDING)

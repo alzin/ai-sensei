@@ -15,7 +15,6 @@ import type { Logger } from "@/domain/services/logger";
 export interface RunExtractionJobInput {
   readonly userId: string;
   readonly documentId: string;
-  /** The pages to read. The first pages of the document when absent. */
   readonly pages?: number[];
 }
 
@@ -56,8 +55,6 @@ export class RunExtractionJobUseCase {
       return { status: "missing", remaining: 0 };
     }
 
-    // Only these pages are read. The rest of the document waits until a
-    // learner picks a page, so an upload never pays to read pages nobody opens.
     const targets = (input.pages?.length ? input.pages : prereadPages(document.pageCount)).filter(
       (page) => page >= 1 && page <= document.pageCount
     );
@@ -154,11 +151,6 @@ export class RunExtractionJobUseCase {
     return { status: "continued", remaining: pendingAfter };
   }
 
-  /**
-   * The stored PDF is shrunk only now, as its own task: the first pages are
-   * read, and the task gets a full request of its own. A page a learner picks
-   * later is read from whichever copy is stored then.
-   */
   private async queueCompression(userId: string, documentId: string): Promise<void> {
     try {
       await this.queue.enqueue(

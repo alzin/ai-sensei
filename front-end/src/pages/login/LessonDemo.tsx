@@ -13,7 +13,6 @@ const LINES = [
   { width: "w-[66%]" }
 ] as const;
 
-/** A looping, purely decorative picture of a lesson: page on one side, teacher on the other. */
 export function LessonDemo() {
   const { t } = useTranslation();
 

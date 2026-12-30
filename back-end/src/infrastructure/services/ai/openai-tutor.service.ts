@@ -93,9 +93,6 @@ export class OpenAiTutorService implements TutorService {
         yield { type: "delta", text: leftover };
       }
 
-      // Citations stay in trailer-label order so the streamed [[N]] markers
-      // index them directly; the client reconciles once against the text it
-      // actually displays.
       const reference = this.referenceSelector.select({
         pages: request.pages,
         citedCandidates

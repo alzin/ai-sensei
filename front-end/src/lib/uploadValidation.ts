@@ -10,16 +10,11 @@ function isPdf(file: File): boolean {
   );
 }
 
-/** Mirrors the server-side fileFilter so bad files fail fast, before upload. */
 export function validateUploadFile(file: File): UploadValidation {
   if (!isPdf(file)) return { ok: false, reason: "type" };
   return { ok: true };
 }
 
-/**
- * Pick the first usable PDF from a dropped/selected file list. Returns the
- * reason of the first file when none qualify, so the UI can explain why.
- */
 export function pickUploadFile(
   files: FileList | File[]
 ): { file: File } | { file: null; reason: UploadRejectReason | null } {

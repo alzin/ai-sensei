@@ -24,7 +24,6 @@ export function AvatarFace({
   look = "classic"
 }: AvatarFaceProps) {
   const human = look === "human";
-  // While pointing, the head turns toward the document on the teacher's left.
   const turnStyle = pointing ? { transform: "translate(-4px, 1px) rotate(-8deg)" } : undefined;
   return (
     <svg
@@ -128,7 +127,6 @@ interface HandColors {
   edge: string;
 }
 
-/** An open hand, palm toward the viewer, drawn with its wrist at the origin. */
 function OpenHand({ skin, edge, mirror = false }: HandColors & { mirror?: boolean }) {
   return (
     <g transform={mirror ? "scale(-1 1)" : undefined} fill={skin} stroke={edge} strokeWidth="0.9">
@@ -143,7 +141,6 @@ function OpenHand({ skin, edge, mirror = false }: HandColors & { mirror?: boolea
   );
 }
 
-/** A hand with the index finger stretched out, pointing along the negative x axis. */
 function PointingHand({ skin, edge }: HandColors) {
   return (
     <g fill={skin} stroke={edge} strokeWidth="0.9" strokeLinejoin="round">
@@ -155,11 +152,6 @@ function PointingHand({ skin, edge }: HandColors) {
   );
 }
 
-/**
- * Two hands that talk while the teacher speaks. When a passage is highlighted
- * the hand on the document side stretches out and points at it. The document
- * sits to the left of the teacher on the lesson screen.
- */
 function Hands({
   speaking,
   pointing,

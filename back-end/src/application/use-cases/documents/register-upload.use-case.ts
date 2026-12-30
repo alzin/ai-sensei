@@ -59,10 +59,6 @@ export class RegisterUploadUseCase {
     }
 
     const contentType = input.mimeType || this.validator.defaultContentType(validation.kind);
-    // The file is stored as uploaded. A smaller copy replaces it later, in
-    // the background, once the pages have been read: compressing here kept
-    // the user waiting for minutes on a long PDF. OCR instances load their
-    // models while the record is saved.
     const releaseOcr = this.startPrewarm(pageCount);
     const storedSize = meta.size;
 
@@ -91,7 +87,6 @@ export class RegisterUploadUseCase {
     log.info(`registered documentId=${input.documentId} · ${pageCount} page(s) · ${storedSize} bytes`);
 
     try {
-      // Only the first pages are read now. The rest are read when picked.
       await this.extractionQueue.enqueue({
         userId: input.userId,
         documentId: input.documentId,

@@ -18,7 +18,6 @@ if (!apiKey) {
 }
 
 const MODEL = process.env.OPENAI_SPEECH_MODEL || "gpt-4o-mini-tts";
-// The same voices the lesson uses for each teacher.
 const VOICES = {
   classic: process.env.OPENAI_SPEECH_VOICE || "alloy",
   human: process.env.OPENAI_SPEECH_VOICE_FEMALE || "coral"

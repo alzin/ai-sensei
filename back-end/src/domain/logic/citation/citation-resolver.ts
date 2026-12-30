@@ -26,11 +26,6 @@ export class CitationResolver {
 
     const resolved: Citation[] = [];
     const seen = new Set<string>();
-    // Just past where the previous citation on each page began. A reply
-    // walks down a page, so words that occur several times are taken at
-    // their next occurrence from there, not always at their first. Counting
-    // from the start, not the end, keeps a quote that overlaps the previous
-    // one in reach.
     const searchFrom = new Map<number, number>();
 
     for (const candidate of candidates) {

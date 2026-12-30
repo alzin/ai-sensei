@@ -54,8 +54,6 @@ export function useWorkspaceState() {
     return () => stopExtractionWatch(documentId);
   }, [documentId, extractionDone]);
 
-  // With the voice guide on, opening a document leads straight to the page
-  // picker, where the teacher asks which pages to learn.
   useEffect(() => {
     if (!documentId || !useGuideStore.getState().enabled) return;
     const session = useSessionStore.getState();

@@ -1,6 +1,3 @@
-# Local development dependency for the backend: PostgreSQL.
-# Object storage uses real AWS S3 (configure S3_* in .env).
-# Start with: docker compose up -d
 services:
   postgres:
     image: postgres:16-alpine
