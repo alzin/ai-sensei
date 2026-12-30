@@ -4,6 +4,9 @@ export const iconOverride =
 export const counter =
   "flex items-center justify-between text-[0.78rem] font-semibold text-[oklch(0.42_0.02_277)]";
 
+export const scrollBody =
+  "-mx-2 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-2 pb-1.5 scrollbar-thin [&>*]:shrink-0";
+
 export const grid =
   "grid max-h-[42vh] grid-cols-[repeat(auto-fill,minmax(42px,1fr))] gap-1.5 overflow-y-auto overscroll-contain rounded-xl border border-line bg-paper p-2.5 pr-2 [scrollbar-color:oklch(0.7_0.03_86)_transparent] scrollbar-thin [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[oklch(0.7_0.03_86/0.6)] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar]:w-1.5";
 

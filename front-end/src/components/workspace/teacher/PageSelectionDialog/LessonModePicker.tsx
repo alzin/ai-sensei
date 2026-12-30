@@ -41,10 +41,10 @@ export function LessonModePicker() {
               onClick={() => setLessonMode(mode)}
               className={cx(teacherCard, "min-h-[48px]!", active ? teacherCardActive : teacherCardIdle)}
             >
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-night text-paper" aria-hidden>
+              <span className="hidden h-9 w-9 shrink-0 place-items-center rounded-xl bg-night text-paper min-[420px]:grid" aria-hidden>
                 <Icon size={17} />
               </span>
-              <span className="flex min-w-0 flex-col text-start">
+              <span className="flex min-w-0 flex-col ps-1 text-start [overflow-wrap:anywhere] min-[420px]:ps-0">
                 <span className="text-[0.84rem] font-extrabold leading-tight">{t(name)}</span>
                 <span className="text-[0.7rem] font-medium leading-tight opacity-75">{t(hint)}</span>
               </span>
