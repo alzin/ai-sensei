@@ -54,7 +54,7 @@ BOX_SCALE = 10_000
 
 def _utf16_length(value: str) -> int:
     """Length as JavaScript counts it, which is how the backend indexes the text."""
-    return len(value.encode("utf-16-le")) // 2
+    return len(value.encode("utf-16-le", "surrogatepass")) // 2
 
 
 def _scaled(value: float, size: float) -> int:

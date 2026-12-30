@@ -218,7 +218,8 @@ export async function buildContainer(): Promise<Container> {
     textExtractor,
     pageCache,
     logger,
-    ENV_CONFIG.OCR_SOURCE_URL_TTL_SECONDS
+    ENV_CONFIG.OCR_SOURCE_URL_TTL_SECONDS,
+    extractionLease
   );
   const prepareLessonPages = new PrepareLessonPagesUseCase(
     documentRepository,

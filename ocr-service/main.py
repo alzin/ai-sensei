@@ -40,7 +40,7 @@ from config import Settings
 from layout import LayoutEngine
 from model_choice import recognize_pages
 from ocr import OcrEngine
-from remote_pdf import RemotePdf, open_remote_pdf
+from remote_pdf import RemotePdf, forget_remote_pdf, open_remote_pdf
 from render import PageRenderer
 from script_detector import RecognitionSample, default_model_failed
 from text_assembly import to_page
@@ -161,9 +161,23 @@ def _choose_model(pdf: RemotePdf) -> str:
     return choice
 
 
-def _extract_pages(body: dict) -> dict:
-    renderer, ocr, layout = _get_renderer(), _get_ocr(), _get_layout()
+def _with_current_pdf(body: dict, work):
     pdf = _load_pdf(body)
+    try:
+        result = work(pdf)
+    except Exception:
+        if not pdf.stale:
+            raise
+        result = None
+    if not pdf.stale:
+        return result
+    log.info("stored pdf was replaced · dropping the cached copy and reading again")
+    forget_remote_pdf(pdf)
+    return work(_load_pdf(body))
+
+
+def _extract_pages(body: dict, pdf: RemotePdf) -> dict:
+    renderer, ocr, layout = _get_renderer(), _get_ocr(), _get_layout()
     pages = body.get("pages") or []
 
     started = time.time()
@@ -246,13 +260,13 @@ def _extract_pages(body: dict) -> dict:
 
 
 def _count_pages(body: dict) -> dict:
-    return {"count": _get_renderer().count(_load_pdf(body))}
+    return {"count": _with_current_pdf(body, _get_renderer().count)}
 
 
 def _detect_model_route(body: dict) -> dict:
     """Resolves the OCR model for a document once, so callers can pass it to
     every /extract-pages request instead of each instance re-probing."""
-    return {"model": _choose_model(_load_pdf(body))}
+    return {"model": _with_current_pdf(body, _choose_model)}
 
 
 def _warmup() -> None:
@@ -345,7 +359,7 @@ def ocr(request):
         if path.endswith("/count-pages"):
             return _count_pages(body)
         if path.endswith("/extract-pages"):
-            return _extract_pages(body)
+            return _with_current_pdf(body, lambda pdf: _extract_pages(body, pdf))
         if path.endswith("/detect-model"):
             return _detect_model_route(body)
         if path.endswith("/warmup"):
