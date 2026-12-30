@@ -6,7 +6,7 @@ import { useEscapeKey } from "@/hooks/useEscapeKey";
 import { MAX_LESSON_PAGES } from "@/lib/constants";
 import { normalizePageSelection, pageStatus } from "@/lib/pageSelection";
 import { cx, ui } from "@/lib/uiClasses";
-import { counter, fade, grid, iconOverride } from "@/styles/components/workspace/teacher/pageSelectionDialog";
+import { counter, fade, grid, iconOverride, scrollBody } from "@/styles/components/workspace/teacher/pageSelectionDialog";
 import type { ExtractionState } from "@/types";
 import { parsePageDialogCommand, toGuideLanguage } from "@/voice-guide/commands";
 import { useGuideStep } from "@/voice-guide/useGuideStep";
@@ -79,14 +79,14 @@ export function PageSelectionDialog({
   return (
     <div className={ui.modalBackdrop} onClick={onCancel}>
       <div
-        className={cx(ui.modalCard, "max-h-[88vh] gap-3! overflow-hidden")}
+        className={cx(ui.modalCard, "flex! max-h-[88dvh] flex-col gap-3! overflow-hidden")}
         role="dialog"
         aria-modal="true"
         aria-labelledby="pages-title"
         aria-describedby="pages-body"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className={cx(ui.modalHead, "gap-2.5")}>
+        <div className={cx(ui.modalHead, "shrink-0 gap-2.5")}>
           <div className={cx(ui.modalIcon, iconOverride)} aria-hidden>
             <BookOpen size={17} />
           </div>
@@ -100,51 +100,53 @@ export function PageSelectionDialog({
           </div>
         </div>
 
-        <VoiceGuideBubble />
+        <div className={scrollBody}>
+          <VoiceGuideBubble />
 
-        {showProgress ? (
-          <ExtractionProgressRow />
-        ) : null}
-
-        <div className={counter} aria-live="polite">
-          <span>
-            {t("dialogs.pages.selected", { count: selected.length, max: MAX_LESSON_PAGES })}
-          </span>
-          {selected.length > 0 ? (
-            <span className="font-medium text-muted">
-              {t("dialogs.pages.teaching", { pages: selected.join(", ") })}
-            </span>
+          {showProgress ? (
+            <ExtractionProgressRow />
           ) : null}
-        </div>
 
-        <div className="relative -mx-1">
-          <div className={grid}>
-            {pages.map((page) => {
-              const status = pageStatus(page, extraction);
-              const active = selected.includes(page);
-              return (
-                <PageButton
-                  key={page}
-                  page={page}
-                  status={status}
-                  active={active}
-                  disabled={!active && atLimit}
-                  label={t("dialogs.pages.pageLabel", { page })}
-                  title={titleFor(page, status, active)}
-                  onToggle={toggle}
-                />
-              );
-            })}
+          <div className={counter} aria-live="polite">
+            <span>
+              {t("dialogs.pages.selected", { count: selected.length, max: MAX_LESSON_PAGES })}
+            </span>
+            {selected.length > 0 ? (
+              <span className="font-medium text-muted">
+                {t("dialogs.pages.teaching", { pages: selected.join(", ") })}
+              </span>
+            ) : null}
           </div>
 
-          <div className={fade} aria-hidden />
+          <div className="relative -mx-1 flex min-h-[96px] shrink! flex-col">
+            <div className={grid}>
+              {pages.map((page) => {
+                const status = pageStatus(page, extraction);
+                const active = selected.includes(page);
+                return (
+                  <PageButton
+                    key={page}
+                    page={page}
+                    status={status}
+                    active={active}
+                    disabled={!active && atLimit}
+                    label={t("dialogs.pages.pageLabel", { page })}
+                    title={titleFor(page, status, active)}
+                    onToggle={toggle}
+                  />
+                );
+              })}
+            </div>
+
+            <div className={fade} aria-hidden />
+          </div>
+
+          <TeacherPicker />
+
+          {callMode ? null : <LessonModePicker />}
         </div>
 
-        <TeacherPicker />
-
-        {callMode ? null : <LessonModePicker />}
-
-        <div className={ui.modalActions}>
+        <div className={cx(ui.modalActions, "mt-0! shrink-0")}>
           <button className={ui.button} type="button" onClick={onCancel}>
             <X size={16} aria-hidden />
             {t("common.cancel")}
