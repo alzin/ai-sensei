@@ -3,15 +3,13 @@ export const GREETING_PROMPT = "START THE LESSON";
 export const CONTINUE_PROMPT = "CONTINUE";
 export const PRESENCE_PROMPT = "CHECK_PRESENCE";
 export const LIVE_RESUME_PROMPT = "I paused you. Pick up from the sentence where you were cut off.";
-export const LIVE_PAGES_CHANGED_PROMPT =
-  "I changed the lesson pages. Skip the greeting and start teaching the new pages.";
-export const LIVE_SETTINGS_CHANGED_PROMPT =
-  "I changed the lesson settings. Skip the greeting and carry on teaching from where we were.";
 export const LIVE_FAREWELL_GRACE_MS = 12000;
 export const LIVE_RECONNECT_GRACE_MS = 8000;
 export const LIVE_HEARING_HINT_MS = 12000;
 export const LIVE_HEALTH_REPORT_LIMIT = 8;
 export const LIVE_TEACHER_VIDEO_START_MS = 12000;
+export const LIVE_TEACHER_VIDEO_WARM_MS = 120000;
+export const LIVE_TEACHER_VIDEO_FACE_AFTER_MS = 1500;
 export const LIVE_TEACHER_VIDEO_LAG_MS = 800;
 export const LIVE_TEACHER_VIDEO_WATCH_MS = 1500;
 export const LIVE_TEACHER_VIDEO_FROZEN_CHECKS = 3;

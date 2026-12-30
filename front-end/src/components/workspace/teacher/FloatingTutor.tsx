@@ -33,7 +33,7 @@ export function FloatingTutor({ state, thinking = false }: FloatingTutorProps) {
   }));
 
   const ready = pos !== null;
-  const teacherOnScreen = useSessionStore((s) => s.teacherVideo === "on");
+  const teacherVideo = useSessionStore((s) => s.teacherVideo);
   const pointing = usePointingCue() && state === "speaking";
 
   return (
@@ -53,8 +53,8 @@ export function FloatingTutor({ state, thinking = false }: FloatingTutorProps) {
 
       <div className={cx(ring, dragging && "scale-[1.04]", ringByState[state])}>
         <div className={face}>
-          {teacherOnScreen ? (
-            <TeacherVideoScreen className="h-full w-full" />
+          {teacherVideo !== "off" ? (
+            <TeacherVideoScreen joining={teacherVideo === "starting"} className="h-full w-full" />
           ) : (
             <TeacherAvatar state={state} className="w-[116%]" />
           )}
