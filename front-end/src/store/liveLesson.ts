@@ -12,6 +12,7 @@ import {
   PRESENCE_CHECK_AFTER_ROUNDS,
   PRESENCE_PROMPT
 } from "@/lib/constants";
+import { LESSON_TEXT_OFFERED } from "@/lib/lessonText";
 import { pagesChangedPrompt, settingsChangedPrompt } from "@/lib/liveRestartPrompt";
 import { lessonTeacher, videoTeacherChosen } from "@/lib/teacherVideo";
 import { LiveCaptionPacer } from "@/services/live/LiveCaptionPacer";
@@ -78,6 +79,7 @@ class LiveLesson {
   private connection: LiveConnection | null = null;
   private generation = 0;
   private assistantId: string | null = null;
+  private spokenWords = "";
   private audioPlaying = false;
   private endAfterAudio = false;
   private farewellPending = false;
@@ -215,7 +217,7 @@ class LiveLesson {
       content: trimmed,
       hidden: options.hidden
     });
-    if (!options.hidden) this.captions.showLearner(trimmed);
+    if (LESSON_TEXT_OFFERED && !options.hidden) this.captions.showLearner(trimmed);
     this.beginThinking();
     connection.sendLearnerText(trimmed);
   }
@@ -260,7 +262,7 @@ class LiveLesson {
     this.connection?.close();
     this.connection = null;
     teacherVideo.skip();
-    this.assistantId = null;
+    this.closeAssistantMessage();
     this.audioPlaying = false;
     this.endAfterAudio = false;
     this.farewellPending = false;
@@ -422,7 +424,7 @@ class LiveLesson {
     const transcript = text.trim();
     if (!itemId || !transcript) return;
     this.patchMessage(itemId, { content: transcript, hidden: false });
-    this.captions.showLearner(transcript);
+    if (LESSON_TEXT_OFFERED) this.captions.showLearner(transcript);
   }
 
   private teacherThinking(): void {
@@ -438,14 +440,14 @@ class LiveLesson {
 
   private teacherWords(delta: string): void {
     if (!delta || this.discardingTurn) return;
-    this.captions.push(delta);
+    if (LESSON_TEXT_OFFERED) this.captions.push(delta);
     const id = this.assistantId;
     if (!id) return;
-    const current = useChatStore.getState().messages.find((message) => message.id === id);
-    const spoken = current?.content ?? "";
+    const spoken = this.spokenWords;
     const joint = this.startingResponse && spoken && !/\s$/.test(spoken) ? " " : "";
     this.startingResponse = false;
-    this.patchMessage(id, { content: spoken + joint + delta });
+    this.spokenWords = spoken + joint + delta;
+    if (LESSON_TEXT_OFFERED) this.patchMessage(id, { content: this.spokenWords });
   }
 
   private teacherAudioSent(state: LiveAudioState): void {
@@ -518,7 +520,7 @@ class LiveLesson {
       return;
     }
     if (completed && shown.length > 0) {
-      connection.requestResponse();
+      connection.requestSpeech();
       return;
     }
 
@@ -608,13 +610,16 @@ class LiveLesson {
 
   private closeAssistantMessage(): void {
     const id = this.assistantId;
+    const spoken = this.spokenWords;
     this.assistantId = null;
+    this.spokenWords = "";
     if (!id) return;
-    const messages = useChatStore.getState().messages;
-    const message = messages.find((candidate) => candidate.id === id);
-    if (message && !message.content.trim()) {
-      useChatStore.setState({ messages: messages.filter((candidate) => candidate.id !== id) });
+    if (spoken.trim()) {
+      this.patchMessage(id, { content: spoken });
+      return;
     }
+    const messages = useChatStore.getState().messages;
+    useChatStore.setState({ messages: messages.filter((candidate) => candidate.id !== id) });
   }
 
   private clearContinueTimer(): void {

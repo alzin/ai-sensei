@@ -16,6 +16,7 @@ import type { DocumentPage, DocumentRecord } from "@/domain/entities/document";
 import { NotFoundError } from "@/domain/errors/app-error";
 import { CitationResolver } from "@/domain/logic/citation/citation-resolver";
 import { DocumentReferenceFactory } from "@/domain/logic/citation/document-reference-factory";
+import { PassageFinder } from "@/domain/logic/citation/passage-finder";
 import { QuoteLocator } from "@/domain/logic/citation/quote-locator";
 import { ReferenceSelector } from "@/domain/logic/citation/reference-selector";
 import { TextNormalizer } from "@/domain/logic/citation/text-normalizer";
@@ -210,7 +211,12 @@ function highlightUseCase() {
     new CitationResolver(locator, normalizer),
     new DocumentReferenceFactory()
   );
-  return new ResolveLiveHighlightUseCase(repository, pageLoader([waterPage]), selector, silent);
+  return new ResolveLiveHighlightUseCase(
+    repository,
+    pageLoader([waterPage]),
+    new PassageFinder(selector, normalizer),
+    silent
+  );
 }
 
 test("a quote the teacher points at resolves to its place on the page", async () => {

@@ -23,7 +23,9 @@ export const LIVE_LESSON_TOOLS: ReadonlyArray<Record<string, unknown>> = Object.
         },
         quote: {
           type: "string",
-          description: "A short quote copied word-for-word from that page."
+          description:
+            "One sentence or heading copied word-for-word from that page, at most about twenty words. " +
+            "Never join separate sentences, list items or table cells."
         }
       },
       required: ["page", "quote"]

@@ -1,4 +1,5 @@
 import type { Span } from "@/domain/logic/citation/citation-types";
+import { closestSubstring } from "@/domain/logic/citation/closest-substring";
 import { longestSharedRun } from "@/domain/logic/citation/shared-run";
 import type { TextNormalizer } from "@/domain/logic/citation/text-normalizer";
 import type { TokenSimilarity } from "@/domain/logic/citation/token-similarity";
@@ -10,6 +11,11 @@ export class QuoteLocator {
   private static readonly PARTIAL_MIN_SHARE = 0.7;
   private static readonly PARTIAL_MIN_LENGTH = 16;
   private static readonly PARTIAL_MIN_LENGTH_CJK = 6;
+  private static readonly CLOSEST_MAX_DISTANCE_SHARE = 0.2;
+  private static readonly CLOSEST_MIN_LENGTH = 16;
+  private static readonly CLOSEST_MIN_LENGTH_CJK = 8;
+  private static readonly CLOSEST_MAX_LENGTH = 600;
+  private static readonly WORD_SNAP_REACH = 12;
 
   constructor(
     private readonly normalizer: TextNormalizer,
@@ -27,6 +33,7 @@ export class QuoteLocator {
     return (
       this.matchWhole(pageText, quote, target, 0) ??
       this.matchPartial(pageText, quote) ??
+      this.matchClosest(pageText, quote) ??
       this.matchFuzzy(pageText, quote)
     );
   }
@@ -101,7 +108,54 @@ export class QuoteLocator {
     if (run.length < minLength) {
       return null;
     }
-    return this.normalizer.mapToSpan(offsets, run.start, run.length, pageText.length);
+    return this.wholeWords(
+      pageText,
+      quote,
+      this.normalizer.mapToSpan(offsets, run.start, run.length, pageText.length)
+    );
+  }
+
+  private matchClosest(pageText: string, quote: string): Span | null {
+    const compactQuote = this.normalizer
+      .compactWithOffsets(quote)
+      .normalized.slice(0, QuoteLocator.CLOSEST_MAX_LENGTH);
+    const minLength = this.normalizer.hasCjk(quote)
+      ? QuoteLocator.CLOSEST_MIN_LENGTH_CJK
+      : QuoteLocator.CLOSEST_MIN_LENGTH;
+    if (compactQuote.length < minLength) {
+      return null;
+    }
+    const { normalized: compactPage, offsets } = this.normalizer.compactWithOffsets(pageText);
+    const closest = closestSubstring(compactQuote, compactPage);
+    if (!closest || closest.distance > compactQuote.length * QuoteLocator.CLOSEST_MAX_DISTANCE_SHARE) {
+      return null;
+    }
+    return this.wholeWords(
+      pageText,
+      quote,
+      this.normalizer.mapToSpan(offsets, closest.start, closest.length, pageText.length)
+    );
+  }
+
+  private wholeWords(pageText: string, quote: string, span: Span | null): Span | null {
+    if (!span || this.normalizer.hasCjk(quote)) return span;
+    let start = QuoteLocator.nearestWordEdge(pageText, span.start);
+    let end = QuoteLocator.nearestWordEdge(pageText, span.end);
+    while (start < end && /\s/.test(pageText[start]!)) start += 1;
+    while (end > start && /\s/.test(pageText[end - 1]!)) end -= 1;
+    return start < end ? { start, end } : span;
+  }
+
+  private static nearestWordEdge(pageText: string, position: number): number {
+    const insideWord = (index: number) =>
+      index > 0 && index < pageText.length && /\S/.test(pageText[index - 1]!) && /\S/.test(pageText[index]!);
+    if (!insideWord(position)) return position;
+    let before = position;
+    while (insideWord(before)) before -= 1;
+    let after = position;
+    while (insideWord(after)) after += 1;
+    const nearest = position - before <= after - position ? before : after;
+    return Math.abs(nearest - position) <= QuoteLocator.WORD_SNAP_REACH ? nearest : position;
   }
 
   private matchFuzzy(pageText: string, quote: string): Span | null {

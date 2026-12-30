@@ -138,6 +138,10 @@ export class LiveConnection {
     this.send({ type: "response.create" });
   }
 
+  requestSpeech(): void {
+    this.send({ type: "response.create", response: { tool_choice: "none" } });
+  }
+
   requestSpokenReply(instructions: string): void {
     this.send({ type: "response.create", response: { instructions, tool_choice: "none" } });
   }
