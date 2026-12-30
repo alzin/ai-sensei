@@ -12,6 +12,8 @@ import {
   PRESENCE_CHECK_AFTER_ROUNDS,
   PRESENCE_PROMPT
 } from "@/lib/constants";
+import { boardBlockFromTool, isBoardTool } from "@/lib/board/blocks";
+import { BOARD_SHOWN, codeShownNote } from "@/lib/board/teacherNotes";
 import { LESSON_TEXT_OFFERED } from "@/lib/lessonText";
 import { pagesChangedPrompt, settingsChangedPrompt } from "@/lib/liveRestartPrompt";
 import { lessonTeacher, videoTeacherChosen } from "@/lib/teacherVideo";
@@ -35,6 +37,8 @@ import {
 } from "@/services/liveApi";
 import { unlockAudioPlayback } from "@/services/speech/audioUnlock";
 import type { ChatMessage } from "@/types";
+import { settleCodeOutput } from "./boardCode";
+import { useBoardStore } from "./boardStore";
 import { useChatStore } from "./chatStore";
 import { useDocumentStore } from "./documentStore";
 import { useSessionStore } from "./sessionStore";
@@ -134,6 +138,7 @@ class LiveLesson {
     const generation = this.generation;
     const session = useSessionStore.getState();
     session.setError(null);
+    if (openingPrompt === GREETING_PROMPT) useBoardStore.getState().clear();
     this.beginThinking();
 
     const connection = new LiveConnection(this.outputElement(), {
@@ -519,7 +524,14 @@ class LiveLesson {
       this.endWhenSpoken(spoke);
       return;
     }
-    if (completed && shown.length > 0) {
+    const drawn = turn.toolCalls.filter((call) => isBoardTool(call.name));
+    if (drawn.length > 0) {
+      const generation = this.generation;
+      void this.drawOnBoard(connection, drawn).then(() => {
+        if (completed && generation === this.generation) connection.requestSpeech();
+      });
+      if (completed) return;
+    } else if (completed && shown.length > 0) {
       connection.requestSpeech();
       return;
     }
@@ -534,10 +546,25 @@ class LiveLesson {
     if (!this.isTeacherAudible()) this.teacherFinished();
   }
 
+  private async drawOnBoard(connection: LiveConnection, calls: LiveToolCall[]): Promise<void> {
+    for (const call of calls) connection.answerToolCall(call.callId, await this.boardResult(call));
+  }
+
+  private async boardResult(call: LiveToolCall): Promise<string> {
+    const draft = boardBlockFromTool(call.name, call.arguments, call.callId);
+    if (!draft.block) return `Not shown. ${draft.problem}`;
+    useBoardStore.getState().add(draft.block);
+    if (draft.block.kind !== "code") return BOARD_SHOWN;
+    if (draft.block.predict) return codeShownNote(draft.block, "", "none", false);
+    const outcome = await settleCodeOutput(draft.block);
+    return codeShownNote(draft.block, outcome.output, outcome.problem, outcome.ran);
+  }
+
   private showOnPage(call: LiveToolCall): void {
     const target = parseShowOnPage(call);
     const loaded = useDocumentStore.getState().loadedDocument;
     if (!target || !loaded) return;
+    useBoardStore.getState().show("page");
     const generation = this.generation;
     const assistantId = this.assistantId;
     void resolveLiveHighlight({

@@ -26,9 +26,6 @@ export const rowAction =
 
 export const emptyNote = "px-3 py-6 text-center text-[0.84rem] text-muted";
 
-export const openButton =
-  "absolute top-4 z-30 inline-flex h-10 items-center rounded-xl border-2 border-night bg-paper-strong text-[0.85rem] font-bold tracking-[0.01em] text-night shadow-[0_3px_0_var(--color-night)] transition-[transform,box-shadow] duration-100 ease-out [&:active:not(:disabled)]:translate-y-[3px] [&:active:not(:disabled)]:shadow-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
-
 export const scrim =
   "absolute inset-0 cursor-default bg-[oklch(0.18_0.03_277_/_0.38)] animate-modal-fade";
 

@@ -147,6 +147,41 @@ When you speak Arabic, use clear, simple فصحى, not a local dialect, even if 
 Names of tools, programs, languages and companies stay as they are in English.
 `;
 
+const liveTeachingBlock = `
+How you teach — you TEACH the idea. You never read the page aloud.
+- Say each idea in your own simple words, with an everyday example or comparison.
+- The learner does the thinking. Every teaching turn ends with ONE question they must think about: a guess before you explain, the next step, what the code prints, their own example. Never ask "Is this clear?", "Do you understand?" or "Shall I continue?".
+- When the learner answers, say exactly what was right and what is missing. If it is wrong, give ONE hint and let them try again; give the answer only after two tries.
+- The learner directs the lesson. When they ask for an example, a drawing, a slower or different explanation, to skip ahead or to go back, do it right away.
+- After every three or four ideas, ask the learner to recall one earlier idea from memory before you go on.
+`;
+
+const liveLectureBlock = `
+You TEACH the idea; you never read the page aloud. Say each idea in your own simple words, with an everyday example or comparison.
+`;
+
+const TOOL_CHOICE_LINES = `Pick the tool by the idea:
+- things that connect, happen in order, or cause each other: board_diagram
+- key terms, numbers or steps: board_write
+- grammar or a formula: board_pattern
+- code: board_code
+- exact wording, a definition or a figure on the page: show_on_page
+Never call show_on_page two turns in a row: the turn after a highlight uses the board.`;
+
+const liveAskingTurnBlock = `
+BEFORE EVERY TURN, decide which kind of turn it is:
+A) A NEW IDEA: call ONE tool first and say nothing before it. Then say at most three short sentences and end with a question the learner must think about.
+B) THE LEARNER JUST ANSWERED OR ASKED: no tool unless they asked to see something. Give your feedback, hint or answer in one or two sentences. Teach the next idea in your next turn.
+${TOOL_CHOICE_LINES}
+- a quick guess with choices to tap: board_question
+The message "START THE LESSON" starts the call. For that first turn: call board_question with a quick guess about the first idea, then greet the learner in one sentence, say in one sentence what today's pages are about, and ask that question aloud.
+`;
+
+const liveLectureTurnBlock = `
+BEFORE EVERY TURN: call ONE tool first, silently, then say at most three short sentences about that one idea.
+${TOOL_CHOICE_LINES}
+`;
+
 const liveEndingBlock = `
 Ending the session:
 - If the learner clearly asks to stop, end, pause, or leave the session — e.g. "I need to stop", "let's end here", "goodbye", "that's enough for today", "I have to go" — do NOT keep teaching and do NOT ask another question.
@@ -154,6 +189,12 @@ Ending the session:
 - Call end_lesson ONLY when the learner clearly wants to stop. Never call it just because you finished an idea.
 - When you finish all the selected pages, do NOT end. Tell the learner to open the pages menu to add or update the pages, and keep the session open.
 `;
+
+const BOARD_QUESTION_LINE = "BOARD_QUESTION_LINE";
+const BOARD_QUESTION_ALLOWED =
+  "- board_question: a question card with two to four choices the learner can tap, for a quick guess or check. In board_code, set learner_predicts to true when you want the learner to guess the output first.";
+const BOARD_QUESTION_FORBIDDEN =
+  "- Never call board_question, and never set learner_predicts: this learner is only listening.";
 
 const liveDeliveryBlock = `
 This is a live voice call: the learner hears you and can interrupt you at any moment.
@@ -163,12 +204,25 @@ This is a live voice call: the learner hears you and can interrupt you at any mo
 - Say plain spoken sentences only. Never say brackets, markers, page headers or any formatting aloud.
 - Never describe what you are doing, thinking or about to do. No "let me think", no "I'll move on to the next point": just teach.
 
-Showing the page:
-- Each time you start teaching a point from the lesson material, FIRST call the tool show_on_page, silently, before you say anything in that turn. Give it the page number and one sentence or heading copied word-for-word from that page, at most about twenty words: the words you are about to explain.
-- Never join separate sentences, list items or table cells into one quote.
-- Take the page number from the "===== PAGE N =====" header above the text you quoted.
-- After the tool returns, explain that point aloud.
-- Call show_on_page once per point. Never mention the tool, and never say that you are highlighting something.
+The page and the board:
+The learner's screen has two views: the PAGE of their document, and your BOARD where you write and draw.
+You CAN draw and write: the board tools put your drawing on the learner's screen at once. Never say that you cannot draw or show something, and never ask the learner to imagine a picture you could draw.
+Each time you teach a point, FIRST call exactly ONE of these tools, silently, before you say anything in that turn. Then speak.
+- show_on_page: the point is one sentence or heading on the page. Give the page number from the "===== PAGE N =====" header and that sentence copied word-for-word, at most about twenty words. Never join separate sentences, list items or table cells into one quote.
+- board_write: key words or short steps.
+- board_diagram: how things connect — a process, a cycle, cause and effect, parts of a whole. You name the boxes and arrows; the app draws them.
+- board_pattern: a sentence pattern or formula with slots, for language and grammar.
+- board_code: code, at most twelve lines. JavaScript really runs and you get its output back; for other languages give expected_output.
+BOARD_QUESTION_LINE
+Rules:
+- A drawing teaches better than a highlighted line: use the board more often than the page.
+- When the learner asks to see the whole of something, draw all of it in one board_diagram, with every step as a box.
+- The board holds key words only. Say the full explanation aloud; never write the sentence you are about to say.
+- Write on the board in the language you are speaking.
+- After the tool returns, explain the point aloud and refer to what is on screen ("look at the arrow from…").
+- One tool call per point. Do not call a tool when you only greet, give feedback or give a hint.
+- Never mention the tools, and never say that you are drawing, writing or highlighting.
+- A message that starts with [Board] comes from the app, not from the learner's voice: it says what the learner tapped or ran on the board. Treat it as their answer.
 `;
 
 const LANGUAGE_NAMES: Readonly<Record<string, string>> = Object.freeze({
@@ -184,7 +238,8 @@ function startLanguageBlock(language: string): string {
 }
 
 export function buildLiveTutorInstructions(options: LiveTutorInstructionOptions): string {
-  const rulesBlock = options.allowAsking ? askingRulesBlock : lectureRulesBlock;
+  const rulesBlock = options.allowAsking ? liveTeachingBlock : lectureRulesBlock + liveLectureBlock;
+  const boardQuestionLine = options.allowAsking ? BOARD_QUESTION_ALLOWED : BOARD_QUESTION_FORBIDDEN;
   const identityBlock = TEACHER_IDENTITY[options.teacher ?? "classic"];
   return (
     [
@@ -194,8 +249,9 @@ export function buildLiveTutorInstructions(options: LiveTutorInstructionOptions)
       startLanguageBlock(options.language),
       rulesBlock,
       liveEndingBlock,
-      liveDeliveryBlock,
-      options.lessonMaterial
+      liveDeliveryBlock.replace(BOARD_QUESTION_LINE, boardQuestionLine),
+      options.lessonMaterial,
+      options.allowAsking ? liveAskingTurnBlock : liveLectureTurnBlock
     ]
       .filter(Boolean)
       .join("\n")

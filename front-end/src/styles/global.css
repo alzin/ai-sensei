@@ -18,6 +18,7 @@
   --color-sun: oklch(0.89 0.16 95);
   --color-sun-deep: oklch(0.72 0.15 80);
   --font-display: Nunito, var(--font-sans);
+  --font-hand: Kalam, "Comic Sans MS", var(--font-sans);
   --shadow-app: 0 18px 45px oklch(0.22 0.02 277 / 0.12);
   --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
     "Noto Sans Arabic", "Geeza Pro", "Segoe UI", Tahoma,
@@ -54,6 +55,10 @@
   --animate-drop-bob: drop-bob 1s ease-in-out infinite;
   --animate-drop-in: drop-in 200ms cubic-bezier(0.16, 1, 0.3, 1);
   --animate-drawer-in: drawer-in 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-board-draw: board-draw 520ms ease-out both;
+  --animate-board-write: board-write 560ms cubic-bezier(0.3, 0, 0.2, 1) both;
+  --animate-board-write-rtl: board-write-rtl 560ms cubic-bezier(0.3, 0, 0.2, 1) both;
+  --animate-board-pop: board-pop 320ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
   --animate-progress-indeterminate: progress-indeterminate 1.15s cubic-bezier(0.65, 0, 0.35, 1) infinite;
   --animate-progress-sheen: progress-sheen 1.4s ease-in-out infinite;
 }
@@ -459,6 +464,48 @@
   }
 }
 
+@keyframes board-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes board-write {
+  from {
+    clip-path: inset(-12% 100% -12% -3%);
+  }
+
+  to {
+    clip-path: inset(-12% -3% -12% -3%);
+  }
+}
+
+@keyframes board-write-rtl {
+  from {
+    clip-path: inset(-12% -3% -12% 100%);
+  }
+
+  to {
+    clip-path: inset(-12% -3% -12% -3%);
+  }
+}
+
+@keyframes board-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 @keyframes drawer-in {
   from {
     opacity: 0;
@@ -516,6 +563,7 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
+    animation-delay: 0s !important;
   }
 
   .animate-spin-fast {

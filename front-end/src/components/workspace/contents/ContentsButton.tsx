@@ -4,7 +4,7 @@ import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { DESKTOP_QUERY } from "@/hooks/workspace/useWorkspaceState";
 import { cx } from "@/lib/uiClasses";
 import { useOutlineStore } from "@/store/outlineStore";
-import { openButton } from "@/styles/components/workspace/contents";
+import { toolButton } from "@/styles/components/workspace/board";
 
 export const CONTENTS_BUTTON_ID = "contents-button";
 
@@ -20,7 +20,7 @@ export function ContentsButton() {
     <button
       id={CONTENTS_BUTTON_ID}
       type="button"
-      className={cx(openButton, isDesktop ? "start-[76px] gap-2 px-3.5" : "start-[64px] w-10 justify-center")}
+      className={cx(toolButton, isDesktop ? "gap-2 px-3.5" : "w-10 justify-center")}
       aria-label={t("contents.open")}
       title={t("contents.open")}
       onClick={openPanel}

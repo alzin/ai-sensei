@@ -4,6 +4,7 @@ import { useEscapeKey } from "@/hooks/useEscapeKey";
 import { currentEntryIndex, sectionPages } from "@/lib/documentOutline";
 import { cx, ui } from "@/lib/uiClasses";
 import { useDocumentStore } from "@/store/documentStore";
+import { useBoardStore } from "@/store/boardStore";
 import { useOutlineStore } from "@/store/outlineStore";
 import { useSessionStore } from "@/store/sessionStore";
 import { drawer, drawerFoot, drawerHead, rowAction, scrim } from "@/styles/components/workspace/contents";
@@ -35,6 +36,7 @@ export function ContentsPanel({ visiblePage }: ContentsPanelProps) {
   if (!shown) return null;
 
   const goTo = (index: number) => {
+    useBoardStore.getState().show("page");
     jumpToPage(entries[index]!.page);
     close();
   };

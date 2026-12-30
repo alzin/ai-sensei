@@ -10,6 +10,7 @@ import { RecordLiveUsageUseCase } from "@/application/use-cases/live/record-live
 import { ResolveLiveHighlightUseCase } from "@/application/use-cases/live/resolve-live-highlight.use-case";
 import { StartAvatarSessionUseCase } from "@/application/use-cases/live/start-avatar-session.use-case";
 import { StartLiveLessonUseCase } from "@/application/use-cases/live/start-live-lesson.use-case";
+import { LIVE_LESSON_TOOLS } from "@/config/live-lesson.config";
 import { MODEL_PRICING } from "@/config/pricing.config";
 import { buildLiveTutorInstructions, buildTutorInstructions } from "@/config/prompt.config";
 import type { DocumentPage, DocumentRecord } from "@/domain/entities/document";
@@ -114,6 +115,50 @@ test("the live prompt uses tools in place of text markers and carries the lesson
   assert.match(live, /your name is Mira/);
   assert.match(live, /===== PAGE 3 =====\nwater/);
   assert.doesNotMatch(live, /\[\[ASK\]\]|\[\[END\]\]|CITATIONS:/);
+});
+
+test("the live prompt teaches with the board and a predict, show, try loop", () => {
+  const live = buildLiveTutorInstructions({
+    allowAsking: true,
+    teacher: "classic",
+    language: "en",
+    lessonMaterial: "===== PAGE 3 =====\nwater"
+  });
+  for (const tool of ["board_write", "board_diagram", "board_pattern", "board_code", "board_question"]) {
+    assert.match(live, new RegExp(tool));
+  }
+  assert.match(live, /A NEW IDEA/);
+  assert.ok(live.indexOf("BEFORE EVERY TURN") > live.indexOf("===== PAGE 3 ====="));
+  assert.match(live, /never read the page aloud/i);
+  assert.match(live, /\[Board\]/);
+  assert.doesNotMatch(live, /BOARD_QUESTION_LINE/);
+  assert.doesNotMatch(live, /end with a soft check/);
+});
+
+test("a learner who only listens gets no question cards", () => {
+  const live = buildLiveTutorInstructions({
+    allowAsking: false,
+    teacher: "classic",
+    language: "en",
+    lessonMaterial: "===== PAGE 3 =====\nwater"
+  });
+  assert.match(live, /Never call board_question/);
+  assert.match(live, /board_diagram/);
+  assert.doesNotMatch(live, /START THE LESSON|must think about/);
+  assert.doesNotMatch(live, /BOARD_QUESTION_LINE/);
+});
+
+test("every live tool the page can draw is offered to the teacher", () => {
+  const names = LIVE_LESSON_TOOLS.map((tool) => tool.name);
+  assert.deepEqual(names, [
+    "show_on_page",
+    "board_write",
+    "board_diagram",
+    "board_pattern",
+    "board_code",
+    "board_question",
+    "end_lesson"
+  ]);
 });
 
 test("the video teacher has her own name in the live prompt", () => {

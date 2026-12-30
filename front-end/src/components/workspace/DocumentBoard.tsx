@@ -2,8 +2,12 @@ import { memo, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { currentEntryIndex } from "@/lib/documentOutline";
 import { cx } from "@/lib/uiClasses";
+import { useBoardStore } from "@/store/boardStore";
 import { useOutlineStore } from "@/store/outlineStore";
+import { tools } from "@/styles/components/workspace/board";
 import type { DocumentReference } from "@/types";
+import { BoardViewSwitch } from "@/components/workspace/board/BoardViewSwitch";
+import { LessonBoard } from "@/components/workspace/board/LessonBoard";
 import { ContentsButton } from "@/components/workspace/contents/ContentsButton";
 import { ContentsPanel } from "@/components/workspace/contents/ContentsPanel";
 import { PdfViewer } from "@/components/workspace/pdf/PdfViewer";
@@ -43,6 +47,9 @@ function DocumentBoardComponent({
   const citations = highlight?.citations ?? [];
   const outline = useOutlineStore((s) => s.entries);
   const section = outline[currentEntryIndex(outline, visiblePage)]?.title;
+  const onBoard = useBoardStore((s) => s.view === "board" && s.blocks.length > 0);
+
+  useEffect(() => () => useBoardStore.getState().clear(), []);
 
   return (
     <div
@@ -71,11 +78,17 @@ function DocumentBoardComponent({
         </div>
       )}
 
-      <ContentsButton />
+      {onBoard ? <LessonBoard /> : null}
+
+      <div className={tools}>
+        <ContentsButton />
+        <BoardViewSwitch />
+      </div>
       <ContentsPanel visiblePage={visiblePage} />
 
       <span
         dir="auto"
+        hidden={onBoard}
         className="pointer-events-none absolute bottom-3 start-3 z-20 max-w-[min(72%,560px)] truncate rounded-md bg-[oklch(0.2_0.02_277/0.62)] px-2.5 py-1 text-[0.8rem] font-semibold text-white backdrop-blur-sm [-webkit-backdrop-filter:blur(4px)] max-[919px]:bottom-[calc(env(safe-area-inset-bottom)+18px)]"
         aria-live="polite"
       >

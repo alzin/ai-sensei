@@ -328,6 +328,24 @@
     "hint": "Tippe auf einen Titel, um dorthin zu springen. Tippe auf den Hut, um den Abschnitt zu lernen.",
     "hintFromHeadings": "Aus den Überschriften deines Dokuments erstellt. Tippe auf einen Titel, um dorthin zu springen, oder auf den Hut, um den Abschnitt zu lernen."
   },
+  "board": {
+    "title": "Tafel",
+    "page": "Seite",
+    "showBoard": "Tafel der Lehrerin anzeigen",
+    "showPage": "Seite anzeigen",
+    "code": "Code",
+    "output": "Ausgabe",
+    "expectedOutput": "Erwartete Ausgabe",
+    "noOutput": "Es wurde nichts ausgegeben.",
+    "stopped": "Gestoppt: Die Ausführung dauerte zu lange.",
+    "cannotRun": "Dieser Code kann in diesem Browser nicht ausgeführt werden.",
+    "run": "Ausführen",
+    "showOutput": "Ausgabe anzeigen",
+    "predictFirst": "Rate zuerst das Ergebnis, dann prüfe es.",
+    "sayAnswer": "Sag deine Antwort laut.",
+    "right": "Richtig",
+    "notYet": "Noch nicht ganz"
+  },
   "voiceGuide": {
     "toggle": "Mit Sensei sprechen",
     "turnOn": "Sprachführung einschalten",
