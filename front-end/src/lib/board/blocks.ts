@@ -426,7 +426,7 @@ function graphFrom(id: string, input: Fields): BoardDraft {
   const labels = Array.isArray(input.labels) ? input.labels : [];
   const numbers = Array.isArray(input.values) ? input.values : [];
   const points = numbers
-    .map((value, index) => ({ label: clean(labels[index], LABEL_CHARS), value: finite(value, Number.NaN) }))
+    .map((value, index) => ({ label: wholeWords(clean(labels[index], 60), LABEL_CHARS), value: finite(value, Number.NaN) }))
     .filter((point) => point.label && Number.isFinite(point.value))
     .slice(0, POINTS_KEPT);
   if (points.length < 2) {
@@ -534,4 +534,11 @@ export function isSettled(block: QuestionBlock): boolean {
 
 export function isRightToLeft(text: string): boolean {
   return /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(text);
+}
+
+export type WritingDirection = "rtl" | "ltr";
+
+export function writingDirection(texts: string[]): WritingDirection {
+  const firstLetter = texts.join(" ").match(/\p{L}/u)?.[0] ?? "";
+  return isRightToLeft(firstLetter) ? "rtl" : "ltr";
 }

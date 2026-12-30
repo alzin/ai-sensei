@@ -7,8 +7,8 @@ const MAX_QUOTE_LENGTH = 600;
 const MAX_REPORTED_TOKENS = 2_000_000;
 const MAX_REPORTED_SECONDS = 4000;
 const MAX_REPORTED_TURNS = 10_000;
-const MAX_HEALTH_DETAIL_LENGTH = 80;
-const HEALTH_KINDS = ["summary", "unheard", "silent", "muted", "restored", "error"];
+const MAX_HEALTH_DETAIL_LENGTH = 240;
+const HEALTH_KINDS = ["summary", "unheard", "silent", "muted", "restored", "error", "reconnected"];
 const GAIN_CONTROL_STATES = ["on", "off", "unknown"];
 
 const documentId: ValidationChain = body("documentId")

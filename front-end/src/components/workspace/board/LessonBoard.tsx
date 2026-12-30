@@ -57,6 +57,7 @@ export function LessonBoard({ shown }: { shown: boolean }) {
             key={block.id}
             ref={index === blocks.length - 1 ? newest : undefined}
             data-board-block={block.kind}
+            dir="ltr"
           >
             <BlockView block={block} />
           </section>

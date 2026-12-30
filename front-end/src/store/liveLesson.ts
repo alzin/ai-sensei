@@ -5,6 +5,8 @@ import {
   LIVE_FAREWELL_GRACE_MS,
   LIVE_HEALTH_REPORT_LIMIT,
   LIVE_HEARING_HINT_MS,
+  LIVE_RECONNECT_LIMIT,
+  LIVE_RECONNECT_SETTLE_MS,
   LIVE_RESUME_PROMPT,
   LIVE_TEACHER_VIDEO_LAG_MS,
   LIVE_TEACHER_VIDEO_START_MS,
@@ -17,7 +19,13 @@ import { unreadableSteps } from "@/lib/board/math";
 import { pieceTexts } from "@/lib/board/pieces";
 import { BOARD_NOT_SHOWN, BOARD_SHOWN, codeShownNote, mathShownNote } from "@/lib/board/teacherNotes";
 import { LESSON_TEXT_OFFERED } from "@/lib/lessonText";
-import { pagesChangedPrompt, settingsChangedPrompt } from "@/lib/liveRestartPrompt";
+import {
+  lastWords,
+  lessonSoFar,
+  pagesChangedPrompt,
+  reconnectedPrompt,
+  settingsChangedPrompt
+} from "@/lib/liveRestartPrompt";
 import { lessonTeacher, videoTeacherChosen } from "@/lib/teacherVideo";
 import { BoardPacer } from "@/services/live/BoardPacer";
 import { LiveCaptionPacer } from "@/services/live/LiveCaptionPacer";
@@ -53,6 +61,10 @@ const TOOL_END_LESSON = "end_lesson";
 const TOOL_ACKNOWLEDGED = "shown";
 const FAREWELL_INSTRUCTIONS =
   'The learner is leaving. Say exactly one short, warm goodbye sentence, like "Great work today, talk soon!", in the language you have been speaking. Say nothing else.';
+
+const STOPPED_BY_FILTER = "content_filter";
+const ERROR_DETAIL_CHARS = 240;
+const ERROR_WORDS_KEPT = 18;
 
 const CLOSED_MESSAGES: Record<LiveCloseReason, string> = {
   connection: "The live lesson was disconnected. Start it again to continue.",
@@ -92,6 +104,10 @@ class LiveLesson {
   private farewellPending = false;
   private responseActive = false;
   private redrawAsked = false;
+  private reconnects = 0;
+  private connectedAt = 0;
+  private lastServerError = "";
+  private lastTool = "";
   private startingResponse = false;
   private discardingTurn = false;
   private resumeOnUnpause = false;
@@ -145,7 +161,10 @@ class LiveLesson {
     const generation = this.generation;
     const session = useSessionStore.getState();
     session.setError(null);
-    if (openingPrompt === GREETING_PROMPT) useBoardStore.getState().clear();
+    if (openingPrompt === GREETING_PROMPT) {
+      useBoardStore.getState().clear();
+      this.reconnects = 0;
+    }
     this.beginThinking();
 
     const connection = new LiveConnection(this.outputElement(), {
@@ -158,8 +177,8 @@ class LiveLesson {
       onTeacherVoice: () => this.showTeacherOnVideo(connection),
       onTeacherTurn: (turn) => this.teacherTurn(turn),
       onMicIssue: (issue) => this.micIssue(issue),
-      onServerError: (code) => this.report("error", code),
-      onClosed: (reason) => this.fail(CLOSED_MESSAGES[reason])
+      onServerError: (code) => this.serverError(code),
+      onClosed: (reason) => this.connectionClosed(reason)
     });
 
     const videoReady = this.startTeacherVideo(videoTeacherChosen(session));
@@ -188,6 +207,7 @@ class LiveLesson {
 
     await videoReady;
     if (generation !== this.generation) return;
+    this.connectedAt = performance.now();
     this.showTeacherOnVideo(connection);
     connection.setMicEnabled(!useVoiceStore.getState().micMuted);
     useVoiceStore.setState({ isListening: true, isUserSpeaking: false, isTranscribing: false });
@@ -195,6 +215,7 @@ class LiveLesson {
   }
 
   restart(reason: "pages" | "settings"): void {
+    this.reconnects = 0;
     useSpeechStore.getState().resetPaused();
     useVoiceStore.getState().setMicMuted(false);
     const pages = useSessionStore.getState().selectedPages;
@@ -280,6 +301,8 @@ class LiveLesson {
     this.farewellPending = false;
     this.responseActive = false;
     this.redrawAsked = false;
+    this.lastServerError = "";
+    this.lastTool = "";
     this.discardingTurn = false;
     this.resumeOnUnpause = false;
     this.captions.reset();
@@ -290,6 +313,43 @@ class LiveLesson {
     const session = useSessionStore.getState();
     session.endCall();
     session.setError(message);
+  }
+
+  private serverError(code: string): void {
+    this.lastServerError = code;
+    const drawing = this.lastTool ? ` after ${this.lastTool}` : "";
+    const said = this.spokenWords || lessonSoFar(useChatStore.getState().messages).teacherSaid;
+    const saying = lastWords(said, ERROR_WORDS_KEPT);
+    const detail = `${code}${drawing}${saying ? ` saying "${saying}"` : ""}`;
+    this.report("error", detail.slice(0, ERROR_DETAIL_CHARS));
+  }
+
+  private connectionClosed(reason: LiveCloseReason): void {
+    if (reason !== "connection" || !this.canReconnect()) {
+      this.fail(CLOSED_MESSAGES[reason]);
+      return;
+    }
+    const cause = this.lastServerError || "connection closed";
+    this.silenceTeacher();
+    this.closeAssistantMessage();
+    const prompt = reconnectedPrompt({
+      ...lessonSoFar(useChatStore.getState().messages),
+      pages: useSessionStore.getState().selectedPages,
+      onBoard: useBoardStore.getState().blocks.map((block) => ("heading" in block ? block.heading : "")),
+      stoppedMidAnswer: cause === STOPPED_BY_FILTER
+    });
+    this.reconnects += 1;
+    const attempt = this.reconnects;
+    void this.start(prompt).then(() =>
+      this.report("reconnected", `${attempt} of ${LIVE_RECONNECT_LIMIT} after ${cause}`)
+    );
+  }
+
+  private canReconnect(): boolean {
+    if (this.reconnects >= LIVE_RECONNECT_LIMIT) return false;
+    if (this.endAfterAudio || this.farewellPending) return false;
+    if (useSpeechStore.getState().agentPaused) return false;
+    return performance.now() - this.connectedAt >= LIVE_RECONNECT_SETTLE_MS;
   }
 
   private isTeacherAudible(): boolean {
@@ -538,6 +598,7 @@ class LiveLesson {
       this.endWhenSpoken(spoke);
       return;
     }
+    this.lastTool = turn.toolCalls.at(-1)?.name ?? this.lastTool;
     const drawn = turn.toolCalls.filter((call) => isBoardTool(call.name));
     if (drawn.length > 0) {
       const generation = this.generation;
