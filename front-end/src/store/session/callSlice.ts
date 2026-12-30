@@ -24,7 +24,8 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
   const prefersLive = (): boolean =>
     (get().liveOnly || get().lessonMode === "live") && liveReady();
 
-  const liveOnlyBlocker = (): string | null => {
+  const startBlocker = (): string | null => {
+    if (!get().liveConfigKnown) return i18n.t("dialogs.pages.liveUnavailable");
     if (!get().liveOnly || liveReady()) return null;
     return liveLesson.isSupported()
       ? i18n.t("dialogs.pages.liveUnavailable")
@@ -227,8 +228,10 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
       if (!updating) {
         useSpeechStore.getState().unlockAudio();
         liveLesson.unlock();
+        const documentId = useDocumentStore.getState().loadedDocument?.document.id;
         await liveConfigLoad;
-        const blocker = liveOnlyBlocker();
+        if (useDocumentStore.getState().loadedDocument?.document.id !== documentId) return;
+        const blocker = startBlocker();
         if (blocker) {
           set({ error: blocker });
           return;

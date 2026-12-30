@@ -11,6 +11,7 @@ export const createUiSlice: StateCreator<SessionStore, [], [], UiSlice> = (set, 
   lessonMode: "classic",
   liveAvailable: false,
   liveOnly: false,
+  liveConfigKnown: false,
   pendingQuestion: null,
 
   setError: (error) => set({ error }),
@@ -31,7 +32,7 @@ export const createUiSlice: StateCreator<SessionStore, [], [], UiSlice> = (set, 
       set({ liveAvailable: false });
       return;
     }
-    set({ liveAvailable: config.enabled, liveOnly: config.only });
+    set({ liveAvailable: config.enabled, liveOnly: config.only, liveConfigKnown: true });
   },
   setSpeechLanguage: (speechLanguage) => set({ speechLanguage })
 });

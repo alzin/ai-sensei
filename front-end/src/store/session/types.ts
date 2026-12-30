@@ -9,6 +9,7 @@ export interface UiSlice {
   lessonMode: LessonMode;
   liveAvailable: boolean;
   liveOnly: boolean;
+  liveConfigKnown: boolean;
   pendingQuestion: string | null;
   setError: (error: string | null) => void;
   setPendingQuestion: (question: string | null) => void;
