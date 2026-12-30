@@ -69,9 +69,12 @@ class PageRenderer:
                 gray = arr[..., 0] if arr.ndim == 3 else arr
                 rgb = np.repeat(gray[:, :, np.newaxis], 3, axis=2).astype(np.uint8)
                 if with_text_layer and self._text_layer:
-                    layer = read_text_layer(
-                        page, scale, self._text_layer_min_chars, self._text_layer_max_image_cover
-                    )
+                    try:
+                        layer = read_text_layer(
+                            page, scale, self._text_layer_min_chars, self._text_layer_max_image_cover
+                        )
+                    except Exception:  # noqa: BLE001
+                        layer = TextLayer(None, "text layer could not be read")
                 else:
                     layer = TextLayer(None, "off")
                 out.append(RenderedPage(page_number, rgb, layer))

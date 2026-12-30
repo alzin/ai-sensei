@@ -170,9 +170,22 @@ def _page_chars(page, scale: float) -> list[Char]:
     textpage = page.get_textpage()
     try:
         chars: list[Char] = []
-        for index in range(textpage.count_chars()):
+        count = textpage.count_chars()
+        skip_next = False
+        for index in range(count):
+            if skip_next:
+                skip_next = False
+                continue
             code = pdfium_c.FPDFText_GetUnicode(textpage.raw, index)
             if code in (0, 0xFFFE, 0xFFFF):
+                continue
+            if _is_high_surrogate(code):
+                low = pdfium_c.FPDFText_GetUnicode(textpage.raw, index + 1) if index + 1 < count else 0
+                if not _is_low_surrogate(low):
+                    continue
+                code = 0x10000 + ((code - 0xD800) << 10) + (low - 0xDC00)
+                skip_next = True
+            elif _is_low_surrogate(code):
                 continue
             # Loose boxes span the font's full height, so a comma or a dash is
             # as tall as its neighbours and sits on the same line as them.
@@ -189,6 +202,14 @@ def _page_chars(page, scale: float) -> list[Char]:
         return chars
     finally:
         textpage.close()
+
+
+def _is_high_surrogate(code: int) -> bool:
+    return 0xD800 <= code <= 0xDBFF
+
+
+def _is_low_surrogate(code: int) -> bool:
+    return 0xDC00 <= code <= 0xDFFF
 
 
 def _page_box(page) -> tuple[float, float, float, float]:

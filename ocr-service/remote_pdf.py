@@ -25,6 +25,7 @@ import logging
 import os
 import threading
 import time
+import urllib.error
 import urllib.request
 from urllib.parse import urlparse
 
@@ -58,6 +59,8 @@ class RemotePdf:
         self._size: int | None = None
         self._blocks: dict[int, bytes] = {}
         self._whole: bytes | None = None
+        self._etag: str | None = None
+        self.stale = False
         # Read-ahead state: where the last fetch ended, and how wide it was.
         self._next_index = -1
         self._window = 1
@@ -114,6 +117,8 @@ class RemotePdf:
 
     def _fetch(self, index: int) -> None:
         """Fetches block `index` plus read-ahead in one request. Caller holds the lock."""
+        if self.stale:
+            raise ValueError(_STALE_MESSAGE)
         # Continuing right where the last fetch stopped means a sequential
         # read: widen the window. Anything else is a hop: one block.
         self._window = (
@@ -140,7 +145,14 @@ class RemotePdf:
                         raise ValueError("range response without a total size")
                     if total > _MAX_PDF_BYTES:
                         raise ValueError(f"pdf exceeds {_MAX_PDF_BYTES} byte limit")
+                    etag = response.headers.get("ETag")
+                    if (self._size is not None and total != self._size) or (
+                        self._etag and etag and etag != self._etag
+                    ):
+                        self.stale = True
+                        raise ValueError(_STALE_MESSAGE)
                     self._size = total
+                    self._etag = etag or self._etag
                     data = _read_capped(response, count * _BLOCK_BYTES)
                     self.bytes_fetched += len(data)
                     for i in range(count):
@@ -163,6 +175,12 @@ class RemotePdf:
                 self._blocks.clear()
                 log.info("server ignored Range · downloaded whole pdf (%d bytes)", len(data))
         except (OSError, ValueError) as error:
+            if (
+                isinstance(error, urllib.error.HTTPError)
+                and error.code == 416
+                and self._size is not None
+            ):
+                self.stale = True
             raise ValueError(f"failed to fetch pdf: {error}") from error
 
 
@@ -202,6 +220,8 @@ class RemotePdfStream(io.RawIOBase):
         return len(data)
 
 
+_STALE_MESSAGE = "pdf changed while it was being read"
+
 _cache: dict[str, RemotePdf] = {}
 _cache_lock = threading.Lock()
 
@@ -232,6 +252,12 @@ def open_remote_pdf(url: str) -> RemotePdf:
         entry = RemotePdf(key, url)
         _cache[key] = entry
         return entry
+
+
+def forget_remote_pdf(entry: RemotePdf) -> None:
+    with _cache_lock:
+        if _cache.get(entry.key) is entry:
+            _cache.pop(entry.key, None)
 
 
 def _total_from_content_range(header: str | None) -> int | None:

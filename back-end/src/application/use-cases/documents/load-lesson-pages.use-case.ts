@@ -1,3 +1,4 @@
+import type { ExtractionLease } from "@/application/services/extraction-lease";
 import type { DocumentPage } from "@/domain/entities/document";
 import { NotFoundError, UpstreamError } from "@/domain/errors/app-error";
 import type { DocumentTextExtractor } from "@/domain/services/document-text-extractor";
@@ -12,13 +13,19 @@ export interface LoadLessonPagesInput {
   readonly pageNumbers: number[];
 }
 
+const BACKGROUND_READ_WAIT_MS = 45_000;
+const BACKGROUND_READ_POLL_MS = 500;
+
 export class LoadLessonPagesUseCase {
   constructor(
     private readonly storage: FileStorage,
     private readonly extractor: DocumentTextExtractor,
     private readonly cache: PageCache,
     private readonly logger: Logger,
-    private readonly sourceUrlTtlSeconds: number
+    private readonly sourceUrlTtlSeconds: number,
+    private readonly lease: Pick<ExtractionLease, "activePages">,
+    private readonly backgroundReadWaitMs: number = BACKGROUND_READ_WAIT_MS,
+    private readonly backgroundReadPollMs: number = BACKGROUND_READ_POLL_MS
   ) { }
 
   async execute(input: LoadLessonPagesInput): Promise<DocumentPage[]> {
@@ -33,15 +40,16 @@ export class LoadLessonPagesUseCase {
     }
 
     const pages = new Map<number, CachedPage>();
-    const missing: number[] = [];
+    const uncached: number[] = [];
     for (const pageNumber of requested) {
       const cached = await this.cache.get(userId, documentId, pageNumber);
       if (cached === undefined) {
-        missing.push(pageNumber);
+        uncached.push(pageNumber);
       } else {
         pages.set(pageNumber, cached);
       }
     }
+    const missing = await this.awaitBackgroundReads(userId, documentId, uncached, pages);
 
     if (missing.length > 0) {
       log.info(
@@ -88,6 +96,59 @@ export class LoadLessonPagesUseCase {
     return requested
       .filter((pageNumber) => pages.has(pageNumber))
       .map((pageNumber) => ({ documentId, pageNumber, ...pages.get(pageNumber)! }));
+  }
+
+  private async awaitBackgroundReads(
+    userId: string,
+    documentId: string,
+    uncached: number[],
+    pages: Map<number, CachedPage>
+  ): Promise<number[]> {
+    const deadline = Date.now() + this.backgroundReadWaitMs;
+    let waiting = uncached;
+    let announced = false;
+    while (waiting.length > 0) {
+      const active = new Set(await this.activeBackgroundPages(userId, documentId));
+      if (announced) {
+        waiting = await this.takeCached(userId, documentId, waiting, pages);
+      }
+      const underway = waiting.filter((pageNumber) => active.has(pageNumber));
+      if (underway.length === 0 || Date.now() >= deadline) break;
+      if (!announced) {
+        announced = true;
+        this.logger
+          .scope("pages")
+          .info(`document ${documentId} · waiting for background read of [${underway.join(", ")}]`);
+      }
+      await new Promise((resolve) => setTimeout(resolve, this.backgroundReadPollMs));
+    }
+    return waiting;
+  }
+
+  private async takeCached(
+    userId: string,
+    documentId: string,
+    pageNumbers: number[],
+    pages: Map<number, CachedPage>
+  ): Promise<number[]> {
+    const stillMissing: number[] = [];
+    for (const pageNumber of pageNumbers) {
+      const cached = await this.cache.get(userId, documentId, pageNumber);
+      if (cached === undefined) {
+        stillMissing.push(pageNumber);
+      } else {
+        pages.set(pageNumber, cached);
+      }
+    }
+    return stillMissing;
+  }
+
+  private async activeBackgroundPages(userId: string, documentId: string): Promise<number[]> {
+    try {
+      return await this.lease.activePages(userId, documentId);
+    } catch {
+      return [];
+    }
   }
 
   /**
