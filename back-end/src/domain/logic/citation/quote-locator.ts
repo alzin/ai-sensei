@@ -1,4 +1,4 @@
-import type { Span } from "@/domain/logic/citation/citation-types";
+import type { QuoteMatching, Span } from "@/domain/logic/citation/citation-types";
 import { closestSubstring } from "@/domain/logic/citation/closest-substring";
 import { longestSharedRun } from "@/domain/logic/citation/shared-run";
 import type { TextNormalizer } from "@/domain/logic/citation/text-normalizer";
@@ -14,15 +14,16 @@ export class QuoteLocator {
   private static readonly CLOSEST_MAX_DISTANCE_SHARE = 0.2;
   private static readonly CLOSEST_MIN_LENGTH = 16;
   private static readonly CLOSEST_MIN_LENGTH_CJK = 8;
-  private static readonly CLOSEST_MAX_LENGTH = 600;
+  private static readonly CLOSEST_MAX_LENGTH = 300;
   private static readonly WORD_SNAP_REACH = 12;
+  private static readonly WORD_CHARACTER = /[\p{L}\p{N}]/u;
 
   constructor(
     private readonly normalizer: TextNormalizer,
     private readonly similarity: TokenSimilarity
   ) { }
 
-  locate(pageText: string, quote: string, after = 0): Span | null {
+  locate(pageText: string, quote: string, after = 0, matching: QuoteMatching = "near"): Span | null {
     const target = this.normalizer.collapseWhitespace(quote);
     if (after > 0) {
       const following = this.matchWhole(pageText, quote, target, after);
@@ -30,8 +31,11 @@ export class QuoteLocator {
         return following;
       }
     }
+    const whole = this.matchWhole(pageText, quote, target, 0);
+    if (whole || matching === "exact") {
+      return whole;
+    }
     return (
-      this.matchWhole(pageText, quote, target, 0) ??
       this.matchPartial(pageText, quote) ??
       this.matchClosest(pageText, quote) ??
       this.matchFuzzy(pageText, quote)
@@ -148,7 +152,10 @@ export class QuoteLocator {
 
   private static nearestWordEdge(pageText: string, position: number): number {
     const insideWord = (index: number) =>
-      index > 0 && index < pageText.length && /\S/.test(pageText[index - 1]!) && /\S/.test(pageText[index]!);
+      index > 0 &&
+      index < pageText.length &&
+      QuoteLocator.WORD_CHARACTER.test(pageText[index - 1]!) &&
+      QuoteLocator.WORD_CHARACTER.test(pageText[index]!);
     if (!insideWord(position)) return position;
     let before = position;
     while (insideWord(before)) before -= 1;

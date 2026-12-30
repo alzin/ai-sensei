@@ -1,7 +1,7 @@
 import type { Citation } from "@/domain/entities/chat";
 import type { DocumentPage } from "@/domain/entities/document";
 import { boxesForSpan } from "@/domain/logic/citation/citation-boxes";
-import type { CitationCandidate } from "@/domain/logic/citation/citation-types";
+import type { CitationCandidate, QuoteMatching } from "@/domain/logic/citation/citation-types";
 import type { QuoteLocator } from "@/domain/logic/citation/quote-locator";
 import type { TextNormalizer } from "@/domain/logic/citation/text-normalizer";
 
@@ -16,7 +16,11 @@ export class CitationResolver {
     private readonly textNormalizer: TextNormalizer
   ) { }
 
-  resolve(candidates: ReadonlyArray<CitationCandidate>, pages: ReadonlyArray<DocumentPage>): Citation[] {
+  resolve(
+    candidates: ReadonlyArray<CitationCandidate>,
+    pages: ReadonlyArray<DocumentPage>,
+    matching: QuoteMatching = "near"
+  ): Citation[] {
 
     const pageByNumber = new Map<number, DocumentPage>();
     for (const page of pages) {
@@ -33,7 +37,12 @@ export class CitationResolver {
       if (!page || !quote || !this.longEnough(quote)) {
         continue;
       }
-      const span = this.locator.locate(page.text, quote, searchFrom.get(page.pageNumber) ?? 0);
+      const span = this.locator.locate(
+        page.text,
+        quote,
+        searchFrom.get(page.pageNumber) ?? 0,
+        matching
+      );
       if (!span) {
         continue;
       }

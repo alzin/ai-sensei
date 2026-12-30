@@ -7,3 +7,5 @@ export interface Span {
   start: number;
   end: number;
 }
+
+export type QuoteMatching = "exact" | "near";

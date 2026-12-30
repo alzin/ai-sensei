@@ -1,5 +1,6 @@
 import type { Reference } from "@/domain/entities/chat";
 import type { DocumentPage } from "@/domain/entities/document";
+import type { QuoteMatching } from "@/domain/logic/citation/citation-types";
 import type { ReferenceSelector } from "@/domain/logic/citation/reference-selector";
 import type { TextNormalizer } from "@/domain/logic/citation/text-normalizer";
 
@@ -9,7 +10,10 @@ export interface PassageQuery {
   readonly quote: string;
 }
 
-const PAGES_SEARCHED = 7;
+const PAGES_SEARCHED = 5;
+const QUOTE_MAX_LENGTH = 300;
+const PIECES_SEARCHED = 6;
+const NEAR_CHARACTER_PAIRS_COMPARED = 4_000_000;
 const PIECE_BREAK = /(?<=[.!?;:…])\s+|(?<=[。！？；：])\s*|\s*[—–•]\s*|\n+/u;
 const PIECE_MIN_LENGTH = 12;
 const PIECE_MIN_LENGTH_CJK = 6;
@@ -22,22 +26,34 @@ export class PassageFinder {
 
   find(query: PassageQuery): Reference | null {
     const pageOrder = nearestFirst(query.pages, query.pageNumber);
+    const whole = [query.quote.trim().slice(0, QUOTE_MAX_LENGTH)];
+    const pieces = this.piecesOf(query.quote);
     return (
-      this.firstFound(query.pages, pageOrder, [query.quote]) ??
-      this.firstFound(query.pages, pageOrder, this.piecesOf(query.quote))
+      this.firstFound(query.pages, pageOrder, whole, "exact") ??
+      this.firstFound(query.pages, pageOrder, whole, "near") ??
+      this.firstFound(query.pages, pageOrder, pieces, "exact") ??
+      this.firstFound(query.pages, pageOrder, pieces, "near")
     );
   }
 
   private firstFound(
     pages: ReadonlyArray<DocumentPage>,
     pageOrder: ReadonlyArray<number>,
-    quotes: ReadonlyArray<string>
+    quotes: ReadonlyArray<string>,
+    matching: QuoteMatching
   ): Reference | null {
     if (quotes.length === 0) return null;
+    const quoteLength = quotes.reduce((total, quote) => total + quote.length, 0);
+    let pairsLeft = NEAR_CHARACTER_PAIRS_COMPARED;
     for (const pageNumber of pageOrder) {
+      if (matching === "near") {
+        pairsLeft -= quoteLength * (pages.find((page) => page.pageNumber === pageNumber)?.text.length ?? 0);
+        if (pairsLeft < 0) return null;
+      }
       const reference = this.references.select({
         pages,
-        citedCandidates: quotes.map((quote) => ({ pageNumber, quote }))
+        citedCandidates: quotes.map((quote) => ({ pageNumber, quote })),
+        matching
       });
       if (reference) return reference;
     }
@@ -48,7 +64,8 @@ export class PassageFinder {
     const pieces = quote
       .split(PIECE_BREAK)
       .map((piece) => piece.trim())
-      .filter((piece) => piece.length >= this.minPieceLength(piece));
+      .filter((piece) => piece.length >= this.minPieceLength(piece))
+      .slice(0, PIECES_SEARCHED);
     return pieces.length === 1 && pieces[0] === quote.trim() ? [] : pieces;
   }
 

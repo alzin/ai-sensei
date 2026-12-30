@@ -78,6 +78,33 @@ test("list items the teacher joined into one quote are each marked", () => {
   );
 });
 
+test("the exact sentence on the next page wins over a lookalike on the page named", () => {
+  const lookalikes: DocumentPage[] = [
+    { pageNumber: 8, text: "Notes\nThe bridge is now open to heavy lorries and buses." },
+    { pageNumber: 9, text: "Notes\nThe bridge is not open to heavy lorries and buses." }
+  ];
+  const reference = finder.find({
+    pages: lookalikes,
+    pageNumber: 8,
+    quote: "The bridge is not open to heavy lorries and buses."
+  });
+  assert.equal(reference?.pageNumber, 9);
+  assert.equal(reference?.citations[0]?.quote, "The bridge is not open to heavy lorries and buses.");
+});
+
+test("a near match keeps the word that follows a colon", () => {
+  const page: DocumentPage = {
+    pageNumber: 2,
+    text: "Section:Meaning of erosion describes how wind and water wear down the lanb."
+  };
+  const reference = finder.find({
+    pages: [page],
+    pageNumber: 2,
+    quote: "Meaning of erosion describes how wind and water wear down the land."
+  });
+  assert.ok(reference?.citations[0]?.quote.startsWith("Meaning of erosion"));
+});
+
 test("a sentence that is on none of the lesson pages gives no highlight", () => {
   assert.equal(marked(4, "Volcanoes erupt when molten rock reaches the surface."), null);
 });
