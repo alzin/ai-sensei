@@ -10,7 +10,6 @@ export type { CitationCandidate } from "@/domain/logic/citation/citation-types";
 export class CitationResolver {
   private static readonly MIN_QUOTE_LENGTH = 3;
   private static readonly MIN_QUOTE_LENGTH_CJK = 2;
-  private static readonly CJK = /[぀-ヿ㐀-鿿豈-﫿ｦ-ﾟ]/;
 
   constructor(
     private readonly locator: QuoteLocator,
@@ -31,7 +30,7 @@ export class CitationResolver {
     for (const candidate of candidates) {
       const page = pageByNumber.get(candidate.pageNumber);
       const quote = candidate.quote ? this.textNormalizer.canonicalize(candidate.quote).trim() : undefined;
-      if (!page || !quote || !CitationResolver.longEnough(quote)) {
+      if (!page || !quote || !this.longEnough(quote)) {
         continue;
       }
       const span = this.locator.locate(page.text, quote, searchFrom.get(page.pageNumber) ?? 0);
@@ -61,8 +60,8 @@ export class CitationResolver {
     return boxes.length > 0 ? { boxes } : {};
   }
 
-  private static longEnough(quote: string): boolean {
-    const min = CitationResolver.CJK.test(quote)
+  private longEnough(quote: string): boolean {
+    const min = this.textNormalizer.hasCjk(quote)
       ? CitationResolver.MIN_QUOTE_LENGTH_CJK
       : CitationResolver.MIN_QUOTE_LENGTH;
     return quote.length >= min;

@@ -1,6 +1,12 @@
 import type { Span } from "@/domain/logic/citation/citation-types";
 
 export class TextNormalizer {
+  private static readonly CJK = /[぀-ヿ㐀-鿿豈-﫿ｦ-ﾟ]/;
+
+  hasCjk(value: string): boolean {
+    return TextNormalizer.CJK.test(value);
+  }
+
   collapseWhitespace(value: string): string {
     return value.replace(/\s+/g, " ").trim();
   }
@@ -47,6 +53,19 @@ export class TextNormalizer {
       }
     }
     return this.trimTrailingSpace(normalized, offsets);
+  }
+
+  compactWithOffsets(text: string): { normalized: string; offsets: number[] } {
+    let normalized = "";
+    const offsets: number[] = [];
+    for (let i = 0; i < text.length; i += 1) {
+      const char = text[i]!;
+      if (/[\p{L}\p{N}]/u.test(char)) {
+        normalized += char.toLowerCase();
+        offsets.push(i);
+      }
+    }
+    return { normalized, offsets };
   }
 
   mapToSpan(
