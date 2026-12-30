@@ -30,9 +30,6 @@ export function UploadView() {
     }
   };
 
-  // The voice guide: the teacher greets the learner and can open a document
-  // by voice. Choosing a file stays a tap, because a browser opens its file
-  // window only from a real tap.
   const { i18n } = useTranslation();
   const guideLanguage = toGuideLanguage(i18n.resolvedLanguage ?? i18n.language);
   useGuideStep({

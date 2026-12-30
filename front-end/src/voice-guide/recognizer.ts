@@ -1,6 +1,5 @@
 import type { GuideLanguage } from "./commands";
 
-/** The part of the browser's speech recognition this app uses. */
 interface Recognition {
   lang: string;
   continuous: boolean;
@@ -31,7 +30,6 @@ function recognitionConstructor(): RecognitionConstructor | null {
   return scope.SpeechRecognition ?? scope.webkitSpeechRecognition ?? null;
 }
 
-/** Whether this browser can turn speech into text on its own, at no cost to the service. */
 export function recognitionSupported(): boolean {
   return recognitionConstructor() !== null;
 }
@@ -40,7 +38,6 @@ export type ListenResult =
   | { status: "heard"; transcripts: string[] }
   | { status: "silence" | "denied" | "unavailable" | "aborted" };
 
-/** Listens for one sentence and resolves with what the browser made of it. */
 export function listenOnce(language: GuideLanguage, signal: AbortSignal): Promise<ListenResult> {
   const Constructor = recognitionConstructor();
   if (!Constructor) return Promise.resolve({ status: "unavailable" });

@@ -26,7 +26,6 @@ SCALE = 150 / 72
 
 
 def line(text: str, left: float, top: float, size: float = 20.0) -> list[Char]:
-    """Characters of one line, each `size` wide and tall, spaces without a box."""
     chars = []
     for index, ch in enumerate(text):
         x = left + index * size
@@ -75,7 +74,7 @@ class CharsToItemsTest(unittest.TestCase):
     def test_line_breaks_and_wide_gaps_split_items(self):
         chars = [
             *line("Month", 100, 50),
-            *line("Rainfall", 400, 50),  # another table cell on the same baseline
+            *line("Rainfall", 400, 50),
             Char("\r", 0, 0, 0, 0),
             Char("\n", 0, 0, 0, 0),
             *line("April", 100, 90),
@@ -149,7 +148,6 @@ class ReadTextLayerTest(unittest.TestCase):
         texts = [item.text for item in layer.items]
         self.assertEqual(texts[0], "Chapter 1: The Water Cycle")
         self.assertIn("2,450", " ".join(texts))
-        # Table cells on one row stay separate items.
         self.assertIn("Month", texts)
         self.assertIn("Rainfall (mm)", texts)
         title = layer.items[0]
@@ -159,10 +157,9 @@ class ReadTextLayerTest(unittest.TestCase):
 
     def test_a_wrong_character_table_passes_structure_and_fails_agreement(self):
         good, bad = self.read("text-page.pdf"), self.read("wrong-character-table.pdf")
-        self.assertEqual(bad.reason, "ok")  # nothing looks broken
+        self.assertEqual(bad.reason, "ok")
         self.assertNotEqual(bad.items[0].text, good.items[0].text)
 
-        # What recognition would see is what the good file says.
         def recognize(image, model):
             return [OcrItem(item.text, 0.9, item.x, item.y, item.width, item.height) for item in good.items]
 

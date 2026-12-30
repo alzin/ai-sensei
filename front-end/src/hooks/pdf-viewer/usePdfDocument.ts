@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { pdfjs, pdfjsWasmUrl } from "@/lib/pdfWorker";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 
-/** Byte-level load progress for the underlying PDF fetch. */
 export interface PdfLoadProgress {
   loaded: number;
   total: number;
@@ -119,8 +118,6 @@ export function usePdfDocument(
         onLoadedRef.current?.();
       } catch (cause: unknown) {
         if (cancelled) return;
-        // A stale signed URL fails the same way a missing one does; ask for a
-        // fresh one before deciding the document is actually broken.
         if (refreshedRef.current !== fileUrl && onExpiredRef.current) {
           refreshedRef.current = fileUrl;
           onExpiredRef.current();

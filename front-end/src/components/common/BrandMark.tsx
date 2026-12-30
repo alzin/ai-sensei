@@ -4,7 +4,6 @@ interface BrandMarkProps {
   title?: string;
 }
 
-/** AI Sensei mark: a voice (three bars) with a highlighter stroke through it. */
 export function BrandMark({ size = 36, className, title }: BrandMarkProps) {
   return (
     <svg

@@ -93,10 +93,8 @@ export async function buildContainer(): Promise<Container> {
   const logger = new ConsoleLogger(ENV_CONFIG.TUTOR_LOG_VERBOSE);
   const idGenerator = new CryptoIdGenerator();
 
-  // ─── Persistence ─────────────────────────────────────────────────────────
   const dataSource = await initializeDatabase(logger);
 
-  // ─── Domain services (pure business logic) ───────────────────────────────
   const tokenizer = new TokenSimilarity();
   const textNormalizer = new TextNormalizer();
   const quoteLocator = new QuoteLocator(textNormalizer, tokenizer);
@@ -110,7 +108,6 @@ export async function buildContainer(): Promise<Container> {
   const costCalculator = new CostCalculator(MODEL_PRICING, logger);
   const readingOrderBuilder = new ReadingOrderBuilder();
 
-  // ─── Infrastructure adapters (implement domain ports) ────────────────────
   const documentRepository = new TypeOrmDocumentRepository(dataSource);
   const userRepository = new TypeOrmUserRepository(dataSource, idGenerator);
   const userCostRepository = new TypeOrmUserCostRepository(dataSource);
@@ -120,29 +117,9 @@ export async function buildContainer(): Promise<Container> {
 
   const contactSync = new BrevoContactSync(ENV_CONFIG, logger);
 
-  // const textExtractor = new HfVlTextExtractor(
-  //   ENV_CONFIG,
-  //   new PdfiumPageRenderer(),
-  //   textNormalizer,
-  //   logger
-  // );
-
-  // const textExtractor = new PaddleOcrTextExtractor(
-  //   new PdfiumPageRenderer(),
-  //   new DocLayoutRegionDetector(logger),
-  //   readingOrderBuilder,
-  //   textNormalizer,
-  //   new ScriptDirection(),
-  //   new RtlVisualOrderConverter(),
-  //   new OcrScriptDetector(),
-  //   logger
-  // );
-
   const textExtractor = new RemoteOcrTextExtractor(ENV_CONFIG, logger);
   const pdfPageCounter = new PdfiumPageRenderer();
 
-  // Page text and the extraction lease live in Postgres. Old documents still
-  // have their pages.json in object storage; it is read once and moved over.
   const stateStore = new MigratingStateStore(new PostgresStateStore(dataSource), fileStorage);
   const documentPagesStore = new DocumentPagesStore(
     stateStore,
@@ -181,7 +158,6 @@ export async function buildContainer(): Promise<Container> {
   const speechService = new OpenAiTextToSpeechService(ENV_CONFIG);
   const transcriptionService = new OpenAiSpeechToTextService(ENV_CONFIG);
 
-  // Single seam every AI flow calls to bill a user's usage (USD + questions).
   const costTracker = new CostTracker(userCostRepository, costCalculator, logger);
 
 
@@ -194,7 +170,6 @@ export async function buildContainer(): Promise<Container> {
     timeoutMs: ENV_CONFIG.PDF_COMPRESSION_TIMEOUT_MS
   });
 
-  // ─── Application use cases ───────────────────────────────────────────────
   const ocrPrewarmer = new RemoteOcrPrewarmer(ENV_CONFIG, logger);
   const createUploadUrl = new CreateUploadUrlUseCase(
     fileStorage,
@@ -307,11 +282,9 @@ export async function buildContainer(): Promise<Container> {
   const refreshSession = new RefreshSessionUseCase(userRepository, tokenService);
   const getCurrentUser = new GetCurrentUserUseCase(userRepository);
 
-  // The gate every protected route shares, built from the same token service.
   const requireAuth = buildRequireAuth(tokenService);
   const requireWorkerToken = buildRequireWorkerToken(ENV_CONFIG.EXTRACTION_WORKER_TOKEN);
 
-  // ─── HTTP controllers ────────────────────────────────────────────────────
   const deps: ServerDependencies = {
     documents: new DocumentsController(
       createUploadUrl,

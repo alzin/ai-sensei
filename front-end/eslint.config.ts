@@ -21,7 +21,6 @@ export default defineConfig([
     }
   },
   {
-    // Build/config files run in Node, not the browser.
     files: ["*.config.ts"],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     languageOptions: {

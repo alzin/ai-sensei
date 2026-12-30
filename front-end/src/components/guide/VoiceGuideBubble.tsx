@@ -10,10 +10,6 @@ interface VoiceGuideBubbleProps {
   className?: string;
 }
 
-/**
- * The teacher's side of the voice guide: what the teacher is saying, whether
- * the teacher is listening, and what was heard, so a wrong guess is visible.
- */
 export function VoiceGuideBubble({ className }: VoiceGuideBubbleProps) {
   const { t } = useTranslation();
   const enabled = useGuideStore((s) => s.enabled);

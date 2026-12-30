@@ -4,7 +4,6 @@ import type { TranscribeAudioUseCase } from "@/application/use-cases/transcripti
 export class TranscriptionController {
   constructor(private readonly transcribeAudio: TranscribeAudioUseCase) { }
 
-  /** POST /api/transcribe — accepts a multipart `audio` field. */
   transcribe = async (req: Request, res: Response): Promise<void> => {
     const file = req.file!;
     const language = req.body?.language as string | undefined;

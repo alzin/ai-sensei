@@ -58,7 +58,6 @@ export function DocumentLoadingOverlay({
           <p className="m-0 text-[0.82rem] text-muted">{resolvedHint}</p>
         </div>
 
-        {/* Progress meter: determinate fill, or an indeterminate sweep. */}
         <div className="flex w-full flex-col gap-1.5">
           <div className="flex items-center gap-3">
             <div

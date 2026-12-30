@@ -51,7 +51,6 @@ export class OpenAiSpeechToTextService implements TranscriptionService {
         outputTokens: Number.isFinite(outputTokens) ? outputTokens : 0
       };
     }
-    // No usage reported — estimate the audio (input) from the transcript length.
     return {
       model: this.config.OPENAI_TRANSCRIBE_MODEL,
       inputTokens: estimateTokens(text),

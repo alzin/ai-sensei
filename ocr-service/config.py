@@ -1,10 +1,3 @@
-"""Runtime configuration for the official PaddleOCR pipeline.
-
-Uses the official `paddleocr` package (PaddleOCR + LayoutDetection), same as the
-course. PaddleOCR downloads and caches its own models under ~/.paddlex on first
-run — no manual model download here.
-"""
-
 from __future__ import annotations
 
 import os
@@ -40,9 +33,6 @@ class Settings:
 
         self.layout_model_name: str = os.getenv("OCR_LAYOUT_MODEL", "PP-DocLayout-S")
 
-        # Pages that already contain their text are read from it instead of
-        # being recognised; see text_layer.py. Set OCR_TEXT_LAYER=false to
-        # recognise every page as before.
         self.text_layer: bool = _bool_env("OCR_TEXT_LAYER", True)
         self.text_layer_min_chars: int = int(os.getenv("OCR_TEXT_LAYER_MIN_CHARS", "80"))
         self.text_layer_max_image_cover: float = float(

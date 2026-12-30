@@ -15,34 +15,20 @@ export interface PageExtractionDriverOptions {
   readonly concurrency: number;
   readonly sourceUrlTtlSeconds: number;
   readonly maxPageAttempts: number;
-  /**
-   * Consecutive page failures, with no success in between, after which the
-   * driver stops calling the OCR service for this document and gives up on
-   * the pages still pending. Bounds what a broken OCR service can cost.
-   */
   readonly breakerFailures: number;
   readonly flushEveryPages: number;
   readonly flushEveryMs: number;
   readonly activeReportIntervalMs: number;
 }
 
-// One page can mislead (a table of numbers reads like a foreign script), so
-// the document's model is settled only when this many pages agree.
 const MODEL_VOTES_TO_SETTLE = 2;
 
-/** The OCR model for one drive: unset until enough pages agree on it. */
 interface DocumentModel {
   value: string | null;
   readonly votes: Map<string, number>;
-  /**
-   * Pages with too little text to judge (a cover, a chapter title). They are
-   * stored as the default model read them, and read again if the document
-   * turns out to need another model.
-   */
   readonly undecided: Set<number>;
 }
 
-/** Tracks back-to-back failures across the workers of one drive. */
 class CircuitBreaker {
   private consecutive = 0;
   private open = false;
@@ -85,10 +71,6 @@ export class PageExtractionDriver {
     );
   }
 
-  /**
-   * Reads the pages of `targets` that still need it, or every page of the
-   * document when no targets are given.
-   */
   async drive(
     session: PageExtractionSession,
     known: DocumentPagesFile | null,
@@ -104,9 +86,6 @@ export class PageExtractionDriver {
       contentType: "application/pdf"
     });
 
-    // The first requests go out without a model, so every OCR instance starts
-    // working at once. Each such page is read with the model its own text
-    // calls for; once pages agree, later requests are told the model.
     const model: DocumentModel = { value: null, votes: new Map(), undecided: new Set() };
 
     const buffer = new PageWriteBuffer(
@@ -321,11 +300,6 @@ export class PageExtractionDriver {
     return () => clearInterval(timer);
   }
 
-  /**
-   * Options for one OCR request, and whether its pages were read with a model
-   * chosen on evidence: yes when the model was given or the pages had enough
-   * text to pick one, no when they were too sparse to judge.
-   */
   private requestOptions(
     session: PageExtractionSession,
     model: DocumentModel
@@ -350,10 +324,6 @@ export class PageExtractionDriver {
     };
   }
 
-  /**
-   * Once the document is known to need another model than the default, reads
-   * its sparse pages again with that model and replaces their stored text.
-   */
   private async rereadUndecided(
     session: PageExtractionSession,
     pdfUrl: string,

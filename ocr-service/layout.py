@@ -1,15 +1,3 @@
-"""Layout / reading-order regions via the official PaddleOCR LayoutDetection.
-
-Same API the course uses:
-    from paddleocr import LayoutDetection
-    layout_engine = LayoutDetection()
-    for box in layout_engine.predict(image)[0]['boxes']:
-        box['label'], box['score'], box['coordinate']  # [x1, y1, x2, y2]
-
-Returns Region objects consumed by reading_order.py / text_assembly.py. On any
-failure returns [] so the pipeline falls back to OCR line order.
-"""
-
 from __future__ import annotations
 
 import logging

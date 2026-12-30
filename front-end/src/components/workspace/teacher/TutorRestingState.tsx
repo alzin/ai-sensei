@@ -15,16 +15,10 @@ import {
 const SUPPORT_EMAIL = "info@nipporia.com";
 
 interface TutorRestingStateProps {
-  /** "overlay" = mobile CallOverlay, "panel" = desktop TeacherPanel */
   variant?: "overlay" | "panel";
   className?: string;
 }
 
-/**
- * Calm, brand-safe stand-in for a raw backend/provider error on the teacher side.
- * Never renders the underlying error text — the user only learns the tutor is
- * momentarily resting, plus a way to reach support. No vendor name, no "quota".
- */
 export function TutorRestingState({ variant = "panel", className }: TutorRestingStateProps) {
   const { t } = useTranslation();
 

@@ -1,8 +1,6 @@
-# Dependencies
 node_modules/
 **/node_modules/
 
-# Build output
 dist/
 **/dist/
 dist-ssr/
@@ -10,7 +8,6 @@ build/
 coverage/
 *.tsbuildinfo
 
-# Environment files
 .env
 .env.*
 **/.env
@@ -18,7 +15,6 @@ coverage/
 !.env.example
 !**/.env.example
 
-# Python (ocr-service)
 __pycache__/
 **/__pycache__/
 *.pyc
@@ -26,18 +22,14 @@ __pycache__/
 **/.venv/
 venv/
 **/venv/
-# Downloaded/large ONNX model weights — keep out of git.
 models/
 **/models/
 *.onnx
-# PaddleOCR model cache
 .paddlex/
 **/.paddlex/
-# ocr-service local-only files (test scripts, sample PDFs, outputs) — never uploaded
 ocr-service/local/
 **/local/
 
-# Logs
 logs/
 *.log
 npm-debug.log*
@@ -45,7 +37,6 @@ yarn-debug.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-# Local data and caches
 .data/
 .cache/
 .vite/
@@ -53,7 +44,6 @@ lerna-debug.log*
 .next/
 out/
 
-# Editor and OS files
 .vscode/*
 !.vscode/extensions.json
 .idea/
@@ -65,7 +55,6 @@ Thumbs.db
 *.sln
 *.sw?
 
-# Tooling
 .claude/
 files-examples/
 scripts/

@@ -2,42 +2,20 @@ import type { LayoutRegion, PositionedOcrItem } from "@/domain/logic/pdf/layout-
 
 interface OrderedLine {
   items: PositionedOcrItem[];
-  /** False for regions whose same-row cells should stay attached. */
   splittable: boolean;
 }
 
-/**
- * Reorders OCR items using layout regions so side-by-side columns are read
- * column-by-column instead of interleaved row-major.
- */
 export class ReadingOrderBuilder {
-  /** Page furniture that reads last regardless of the model's region order. */
   private static readonly TRAILING_LABELS = new Set(["footer", "number", "footnote"]);
-  /** Regions whose rows must stay joined (cells relate across the row). */
   private static readonly ROW_BOUND_LABELS = new Set(["table", "chart", "figure", "image"]);
-  /** Fraction of an item's area that must overlap a region to claim it. */
   private static readonly MIN_OVERLAP_RATIO = 0.3;
-  /** If more than this fraction of items match no region, distrust the layout. */
   private static readonly MAX_ORPHAN_RATIO = 0.5;
-  /** Horizontal tolerance (px) when clustering aligned column starts. */
   private static readonly COLUMN_TOLERANCE = 24;
-  /** How far a line may poke past a seam before it counts as spanning it. */
   private static readonly SPAN_TOLERANCE = 48;
-  /** A column seam must repeat across at least this many lines. */
   private static readonly MIN_COLUMN_LINES = 3;
-  /** Tiny low-confidence OCR hits inside photos are usually visual noise. */
   private static readonly MAX_IMAGE_NOISE_CONFIDENCE = 0.75;
-  /**
-   * Text left of a seam must be sentence-length (width ≥ this × its height),
-   * so list markers like "8." never spawn a column of their own.
-   */
   private static readonly MIN_COLUMN_TEXT_RATIO = 4;
 
-  /**
-   * Groups OCR items into lines ordered by the layout model's reading order.
-   * Returns null when the layout is unusable (no regions, or too many
-   * orphans) so the caller can fall back to the OCR library's line order.
-   */
   order(items: PositionedOcrItem[], regions: LayoutRegion[]): PositionedOcrItem[][] | null {
     if (items.length === 0 || regions.length === 0) return null;
 
@@ -148,7 +126,6 @@ export class ReadingOrderBuilder {
     return null;
   }
 
-  /** Clusters items into visual lines: top-to-bottom, then left-to-right. */
   private groupIntoLines(items: PositionedOcrItem[]): PositionedOcrItem[][] {
     if (items.length === 0) return [];
 
@@ -177,13 +154,6 @@ export class ReadingOrderBuilder {
     return lines;
   }
 
-  /**
-   * The layout model often boxes each visual row of a two-column block as one
-   * full-width region, which would keep unrelated columns glued together.
-   * This pass finds column seams (second-in-line item starts that repeat at
-   * the same x across many lines), splits splittable lines at the seams, and
-   * reorders each consecutive run of column-bound lines column-by-column.
-   */
   private readColumnwise(lines: OrderedLine[]): OrderedLine[] {
     const seams = this.detectColumnSeams(lines);
     if (seams.length === 0) return lines;
@@ -218,7 +188,6 @@ export class ReadingOrderBuilder {
     return Math.min(...line.items.map((item) => item.y));
   }
 
-  /** Finds x positions where a same-line follow-up item starts on many lines. */
   private detectColumnSeams(lines: OrderedLine[]): number[] {
     const candidates: {
       x: number;
@@ -256,9 +225,6 @@ export class ReadingOrderBuilder {
       const medianHeight = this.median(cluster.map((entry) => entry.height));
       const medianPreviousWidth = this.median(cluster.map((entry) => entry.previousWidth));
       const medianPreviousHeight = this.median(cluster.map((entry) => entry.previousHeight));
-      // Coincidental alignments inside flowing text have word-sized gaps;
-      // a real column seam is preceded by clear whitespace on most lines and
-      // by sentence-length text, not by list markers like "8.".
       const wideEnough =
         medianPreviousWidth >=
         medianPreviousHeight * ReadingOrderBuilder.MIN_COLUMN_TEXT_RATIO;
@@ -415,7 +381,6 @@ export class ReadingOrderBuilder {
     return split;
   }
 
-  /** Column index for a line fully inside one column zone; null when it spans a seam. */
   private columnOf(items: PositionedOcrItem[], seams: number[]): number | null {
     const minX = Math.min(...items.map((item) => item.x));
     const maxX = Math.max(...items.map((item) => item.x + item.width));

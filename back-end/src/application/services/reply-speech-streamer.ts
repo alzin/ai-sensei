@@ -19,7 +19,6 @@ export class ReplySpeechStreamer {
     private readonly voice: SpeechVoice = "default"
   ) { }
 
-  /** Queues one sentence; returns immediately. Markers ride along for citation sync. */
   speak(sentence: string): void {
     const text = spokenTextOf(sentence);
     if (!text) return;
@@ -28,7 +27,6 @@ export class ReplySpeechStreamer {
     this.chain = this.chain.then(() => this.synthesize(id, text, markers));
   }
 
-  /** Resolves when all queued audio has been emitted; returns total TTS usage. */
   async finish(): Promise<AiUsage | null> {
     await this.chain;
     if (this.usages.length === 0) return null;

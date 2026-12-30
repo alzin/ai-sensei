@@ -1,6 +1,5 @@
 import type { SpeechLanguage, TeacherLook } from "@/types";
 
-/** View preferences, transient error, and the pending tutor question. */
 export interface UiSlice {
   error: string | null;
   speechLanguage: SpeechLanguage;
@@ -18,7 +17,6 @@ export interface UiSlice {
   setSpeechLanguage: (speechLanguage: SpeechLanguage) => void;
 }
 
-/** Voice-call lifecycle: mic, page selection, and call start/stop. */
 export interface CallSlice {
   callMode: boolean;
   hasIntroduced: boolean;
@@ -42,7 +40,6 @@ export interface CallSlice {
   cancelPreparePages: () => void;
 }
 
-/** Document-session lifecycle: reset, upload, switch, and close. */
 export interface DocumentSessionSlice {
   clearChat: () => void;
   handleUpload: (file: File | null) => Promise<string | null>;

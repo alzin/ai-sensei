@@ -77,7 +77,6 @@ export async function uploadDocument(
   const mimeType = file.type || "application/pdf";
 
   try {
-    // 1) Ask our API for a short-lived presigned PUT URL (instant).
     const { data: presign } = await api.post<{
       documentId?: string;
       url?: string;
@@ -91,8 +90,6 @@ export async function uploadDocument(
       throw new Error("The file could not be uploaded.");
     }
 
-    // 2) PUT the bytes directly to S3 — this is the real upload the bar tracks.
-    //    Use a bare axios call (no credentials/baseURL) so nothing extra is sent.
     await axios.put(presign.url, file, {
       headers: { "Content-Type": presign.contentType || mimeType },
       onUploadProgress: (event) => {
@@ -103,7 +100,6 @@ export async function uploadDocument(
       }
     });
 
-    // 3) Count pages in the browser and register the document (fast, no transfer).
     const pageCount = await countPdfPages(file);
     const { data } = await api.post<{ documentId?: string }>("/api/documents/register", {
       documentId: presign.documentId,

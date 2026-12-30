@@ -1,8 +1,3 @@
-# Builds back-end/ and rolls the image out to an existing Cloud Run service.
-# `services update --image` changes only the image, so environment variables,
-# secrets and scaling stay as configured on the service.
-#
-# Each trigger sets _SERVICE, _REGION and _AR_HOSTNAME for its environment.
 substitutions:
   _SERVICE: ai-sensei-backend-test
   _REGION: asia-northeast1

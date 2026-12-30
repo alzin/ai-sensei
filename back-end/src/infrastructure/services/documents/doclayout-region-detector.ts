@@ -10,7 +10,6 @@ export class DocLayoutRegionDetector {
 
   constructor(private readonly logger: Logger) { }
 
-  /** Detects layout regions in model reading order; returns [] on any failure. */
   async detectRegions(png: ArrayBuffer): Promise<LayoutRegion[]> {
     try {
       const service = await this.service();
@@ -44,7 +43,6 @@ export class DocLayoutRegionDetector {
         log.info("layout model ready");
         return service;
       })().catch((error) => {
-        // Allow a retry on the next request instead of caching the failure.
         this.servicePromise = null;
         throw error;
       });

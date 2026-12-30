@@ -14,11 +14,8 @@ import { WaveBars } from "./WaveBars";
 interface TeacherAvatarProps {
   state: AvatarState;
   className?: string;
-  /** Show hands that gesture while speaking. */
   hands?: boolean;
-  /** Stretch a hand toward the document (needs `hands`). */
   pointing?: boolean;
-  /** Which teacher to draw. Defaults to the learner's saved choice. */
   look?: TeacherLook;
 }
 

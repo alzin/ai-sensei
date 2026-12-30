@@ -9,22 +9,12 @@ import { playGuideLine, stopGuideAudio } from "@/voice-guide/guideAudio";
 import { HUMAN_ONLY_LINES, type GuideLine } from "@/voice-guide/lines";
 
 interface TeacherCompanionProps {
-  /** "landing": a visitor who is not signed in. "library": a signed-in learner. */
   mode: "landing" | "library";
 }
 
 const bubble =
   "relative mb-3 max-w-[min(300px,calc(100vw-128px))] rounded-2xl rounded-ee-md border-2 border-night bg-paper-strong px-3.5 py-2.5 shadow-[0_4px_0_var(--color-night)]";
 
-/**
- * The teacher, in the same corner of every screen before a lesson, so the
- * learner meets the teacher on the landing page and keeps the same companion
- * through the library. In the lesson the teacher moves into the lesson panel.
- *
- * On the landing page a tap plays a recorded greeting, so a visitor who is
- * not signed in never triggers a paid request. In the library a tap turns the
- * voice guide on or off.
- */
 export function TeacherCompanion({ mode }: TeacherCompanionProps) {
   const { t, i18n } = useTranslation();
   const teacher = useSessionStore((s) => s.teacherLook);

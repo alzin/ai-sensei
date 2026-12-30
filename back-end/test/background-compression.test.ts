@@ -170,7 +170,6 @@ test("finishing extraction queues one compression task", async () => {
   );
 
   const first = await job.execute({ userId: "user-1", documentId: "doc-1" });
-  // A later run finds nothing to do and must not queue compression again.
   const second = await job.execute({ userId: "user-1", documentId: "doc-1" });
 
   assert.equal(first.status, "done");

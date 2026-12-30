@@ -19,7 +19,6 @@ interface SettingsMenuProps {
   large?: boolean;
 }
 
-/** Settings popover: trigger button, dropdown of session options, and restart confirm. */
 export function SettingsMenu({ large = false }: SettingsMenuProps) {
   const menu = useSettingsMenuController();
   const wrapClass = large ? wrapLarge : wrapSmall;

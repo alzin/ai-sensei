@@ -1,9 +1,3 @@
-"""Port of the backend OcrScriptDetector (domain/logic/pdf/ocr-script-detector.ts).
-
-Decides whether the default model produced too few letters per box (a sign the
-page is a script the default model can't read → switch to the Arabic model).
-"""
-
 from __future__ import annotations
 
 import unicodedata
@@ -30,14 +24,13 @@ def _cjk_count(text: str) -> int:
     return sum(
         1
         for ch in text
-        if 0x3040 <= ord(ch) <= 0x30FF  # Hiragana + Katakana
-        or 0x3400 <= ord(ch) <= 0x9FFF  # CJK Unified (+ Ext A)
-        or 0xAC00 <= ord(ch) <= 0xD7AF  # Hangul
+        if 0x3040 <= ord(ch) <= 0x30FF
+        or 0x3400 <= ord(ch) <= 0x9FFF
+        or 0xAC00 <= ord(ch) <= 0xD7AF
     )
 
 
 def judge_default_model(samples: list[RecognitionSample]) -> str | None:
-    """"default" or "arabic" when the samples are enough to tell, else None."""
     confident = [s for s in samples if s.confidence >= _MIN_CONFIDENCE]
     if len(confident) < _MIN_CONFIDENT_BOXES:
         return None

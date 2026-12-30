@@ -6,7 +6,6 @@ export interface SynthesizedSpeechStream {
   readonly usage: AiUsage;
 }
 
-/** Which of the teacher voices to speak with. */
 export type SpeechVoice = "default" | "female";
 
 export interface SpeechSynthesisService {

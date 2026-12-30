@@ -59,7 +59,6 @@ test("the page picker understands pages, start and cancel", () => {
   assert.deepEqual(parsePageDialogCommand(["start"], "en", 10), { kind: "start" });
   assert.deepEqual(parsePageDialogCommand(["cancel"], "en", 10), { kind: "cancel" });
   assert.equal(parsePageDialogCommand(["banana"], "en", 10), null);
-  // A second guess from the recogniser is used when the first makes no sense.
   assert.deepEqual(parsePageDialogCommand(["paid just one", "page 1"], "en", 10), {
     kind: "pages",
     pages: [1]

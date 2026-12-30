@@ -18,9 +18,7 @@ export interface DocumentRecord {
   error?: string | null;
 }
 
-/** Numbers stored per piece of text in `DocumentPage.boxes`. */
 export const PAGE_BOX_FIELDS = 6;
-/** Positions are whole ten-thousandths of the page's width and height. */
 export const PAGE_BOX_SCALE = 10_000;
 
 export interface DocumentPage {

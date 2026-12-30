@@ -48,9 +48,6 @@ export class CreateUploadUrlUseCase {
     const url = await this.storage.presignPut(key, contentType);
     log.info(`issued presigned PUT for documentId=${documentId}`);
 
-    // The browser now spends several seconds sending the file to storage and
-    // registering it. Start the OCR instances meanwhile, so their model load
-    // overlaps with that instead of delaying the first page.
     await this.prewarmer?.uploadStarted(input.size).catch(() => undefined);
 
     return { documentId, key, url, contentType };

@@ -11,7 +11,6 @@ const LOOKS: { look: TeacherLook; name: "dialogs.pages.teacherClassic" | "dialog
   { look: "human", name: "dialogs.pages.teacherHuman", hint: "dialogs.pages.teacherHumanHint" }
 ];
 
-/** Lets the learner choose which teacher appears in the lesson. The choice is remembered. */
 export function TeacherPicker() {
   const { t } = useTranslation();
   const teacherLook = useSessionStore((s) => s.teacherLook);

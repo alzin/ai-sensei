@@ -1,11 +1,6 @@
 import { MAX_LESSON_PAGES } from "@/lib/constants";
 import type { ExtractionState } from "@/types";
 
-/**
- * "unread" pages have not been read yet: only the first pages of a document
- * are read ahead of time, and any other page is read when a lesson that
- * includes it starts. Every status can be picked.
- */
 export type PageStatus = "ready" | "extracting" | "unread" | "failed";
 
 export function normalizePageSelection(pages: number[], pageCount: number): number[] {

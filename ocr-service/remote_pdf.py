@@ -1,22 +1,3 @@
-"""Reads a remote PDF by HTTP range instead of downloading it whole.
-
-Every /extract-pages request used to pull the entire file from object storage
-to render one page. With one page per request and many instances, a 30 MB
-document was transferred once per request — and once more per retry.
-
-PDFium only needs the cross-reference table plus the objects of the pages it
-renders, so `RemotePdf` exposes the file as a seekable stream and fetches small
-blocks on demand (`Range: bytes=a-b`). PDFium hops around the file in 512-byte
-reads to walk the page tree, then reads a page's content front to back, so the
-blocks are small and a sequential run doubles its read-ahead each time: hops
-stay cheap and a large image still arrives in a handful of requests. Blocks are
-kept in memory and shared by every request for the same object on this
-instance.
-
-If the server ignores `Range` and answers 200 with the full body, that body is
-kept and served from memory — the old behaviour, as a fallback.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -35,13 +16,10 @@ _ALLOWED_SCHEMES = {"http", "https"}
 _MAX_PDF_BYTES = int(os.getenv("OCR_MAX_PDF_BYTES", str(200 * 1024 * 1024)))
 _DOWNLOAD_TIMEOUT_S = float(os.getenv("OCR_DOWNLOAD_TIMEOUT_S", "60"))
 _BLOCK_BYTES = max(4 * 1024, int(os.getenv("OCR_RANGE_BLOCK_BYTES", str(32 * 1024))))
-# Most blocks one range request may cover once a sequential run has ramped up.
 _MAX_WINDOW_BLOCKS = max(1, int(os.getenv("OCR_RANGE_MAX_BYTES", str(1024 * 1024))) // _BLOCK_BYTES)
 _CACHE_TTL_S = float(os.getenv("OCR_PDF_CACHE_TTL_S", "300"))
 _CACHE_MAX = max(1, int(os.getenv("OCR_PDF_CACHE_MAX", "4")))
 
-# Comma-separated host names (or parent domains) PDFs may be fetched from, e.g.
-# "s3.ap-northeast-1.amazonaws.com". Empty means any host, as before.
 _ALLOWED_HOSTS = [
     host.strip().lower()
     for host in os.getenv("OCR_ALLOWED_URL_HOSTS", "").split(",")
@@ -50,8 +28,6 @@ _ALLOWED_HOSTS = [
 
 
 class RemotePdf:
-    """One remote object: its size, and the blocks fetched so far."""
-
     def __init__(self, key: str, url: str) -> None:
         self.key = key
         self._url = url
@@ -61,7 +37,6 @@ class RemotePdf:
         self._whole: bytes | None = None
         self._etag: str | None = None
         self.stale = False
-        # Read-ahead state: where the last fetch ended, and how wide it was.
         self._next_index = -1
         self._window = 1
         self.expires_at = time.time() + _CACHE_TTL_S
@@ -69,7 +44,6 @@ class RemotePdf:
         self.requests_made = 0
 
     def refresh(self, url: str) -> None:
-        """A newer presigned URL for the same object replaces an older one."""
         with self._lock:
             self._url = url
         self.expires_at = time.time() + _CACHE_TTL_S
@@ -86,7 +60,6 @@ class RemotePdf:
         return RemotePdfStream(self)
 
     def fingerprint(self) -> str:
-        """Same recipe the service has always used: size + head + tail bytes."""
         n = self.size
         sample = min(4096, n)
         h = hashlib.sha1()
@@ -116,11 +89,8 @@ class RemotePdf:
             return b"".join(parts)
 
     def _fetch(self, index: int) -> None:
-        """Fetches block `index` plus read-ahead in one request. Caller holds the lock."""
         if self.stale:
             raise ValueError(_STALE_MESSAGE)
-        # Continuing right where the last fetch stopped means a sequential
-        # read: widen the window. Anything else is a hop: one block.
         self._window = (
             min(self._window * 2, _MAX_WINDOW_BLOCKS) if index == self._next_index else 1
         )
@@ -164,7 +134,6 @@ class RemotePdf:
                         raise ValueError("range response was empty")
                     return
 
-                # No range support: the body is the whole file.
                 declared = response.headers.get("Content-Length")
                 if declared is not None and int(declared) > _MAX_PDF_BYTES:
                     raise ValueError(f"pdf exceeds {_MAX_PDF_BYTES} byte limit")
@@ -185,8 +154,6 @@ class RemotePdf:
 
 
 class RemotePdfStream(io.RawIOBase):
-    """Seekable read-only view PDFium reads from. Cheap; one per document open."""
-
     def __init__(self, source: RemotePdf) -> None:
         super().__init__()
         self._source = source
@@ -227,7 +194,6 @@ _cache_lock = threading.Lock()
 
 
 def open_remote_pdf(url: str) -> RemotePdf:
-    """The shared `RemotePdf` for this object, creating it on first sight."""
     parsed = urlparse(url)
     if parsed.scheme not in _ALLOWED_SCHEMES:
         raise ValueError(f"unsupported url scheme: {parsed.scheme or '(none)'}")
@@ -261,7 +227,6 @@ def forget_remote_pdf(entry: RemotePdf) -> None:
 
 
 def _total_from_content_range(header: str | None) -> int | None:
-    # "bytes 0-1048575/31457280"
     if not header or "/" not in header:
         return None
     total = header.rsplit("/", 1)[1].strip()

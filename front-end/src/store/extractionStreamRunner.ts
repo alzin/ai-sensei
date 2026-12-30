@@ -44,8 +44,6 @@ async function run(documentId: string, signal: AbortSignal): Promise<void> {
       await readEventStream<PageExtractionStreamEvent>(body, (event) => {
         if (event.event === "ping") return;
         useDocumentStore.getState().applyExtractionEvent(documentId, event);
-        // Only a page that actually finished counts as progress. The snapshot
-        // every new connection opens with does not.
         const extracted = extractedCount(documentId);
         if (extracted > extractedSeen) {
           extractedSeen = extracted;

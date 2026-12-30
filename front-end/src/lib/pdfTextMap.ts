@@ -112,9 +112,7 @@ function orderIntoLines(runs: OrderedRun[]): OrderedRun[][] {
   return lines;
 }
 
-/** Strong RTL characters: Arabic and Hebrew, base and presentation blocks. */
 const RTL_CHARS = /[\u0590-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/g;
-/** Strong LTR letters: Latin, Greek, Cyrillic, and CJK (all read left→right). */
 const LTR_CHARS = /[A-Za-z\u00C0-\u024F\u0370-\u03FF\u0400-\u04FF\u3040-\u30FF\u3400-\u9FFF]/g;
 
 function isRightToLeft(text: string): boolean {
@@ -123,7 +121,6 @@ function isRightToLeft(text: string): boolean {
   return rtl > ltr;
 }
 
-/** Computes the 2x3 transform `a * b` (column-vector convention), mirroring pdf.js `Util.transform`. */
 function multiplyTransform(a: number[], b: number[]): number[] {
   return [
     (a[0] ?? 1) * (b[0] ?? 1) + (a[2] ?? 0) * (b[1] ?? 0),

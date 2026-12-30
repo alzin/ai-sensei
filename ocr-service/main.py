@@ -1,28 +1,3 @@
-"""OCR Cloud Run function (pure Python).
-
-Full pipeline in Python — render → recognize (PP-OCRv6/PP-OCRv5 ONNX) → layout
-(PP-DocLayoutV2 ONNX) → reading-order + RTL + normalize → **final page text**.
-The Node backend keeps zero OCR code; it just calls these endpoints.
-
-The Node backend sends the PDF as a presigned S3 URL (`{ "url": ... }`) and this
-service reads it from object storage by HTTP range — only the bytes the
-requested pages need, never the whole file per request (see remote_pdf.py).
-
-Entry point: `ocr` (functions-framework). Routes on request path:
-  GET  /health         → liveness
-  POST /count-pages    → { count }          · body: { url }
-  POST /detect-model   → { model }          · body: { url }
-  POST /extract-pages  → { pages:[...] }    · body: { url, pages, model? }
-                         each page: { page_number, text, boxes, source }
-
-`model` on /extract-pages is the choice /detect-model already made for this
-document. Passing it skips a two-page probe that every fresh instance would
-otherwise repeat; the recognition itself is unchanged either way.
-
-Local run:   functions-framework --target ocr --port 8080
-Deploy:      gcloud run deploy ocr-service --source . --function ocr ...
-"""
-
 from __future__ import annotations
 
 import hmac
@@ -64,9 +39,6 @@ _engine_lock = threading.Lock()
 _PROBE_PAGE_COUNT = 2
 _VALID_MODELS = {"default", "arabic"}
 
-# Engines are built lazily on first use, which cost ~20s of *request* latency
-# on every cold instance. Warming them on a background thread at import keeps
-# the port open for health checks while the models load out of band.
 _WARMUP_ENABLED = os.getenv("OCR_WARMUP", "true").lower() in {"1", "true", "yes", "on"}
 # Accept comma, colon, semicolon or whitespace: `gcloud --set-env-vars` treats
 # commas as its own separator, so a comma-delimited value cannot be passed
@@ -79,7 +51,6 @@ _WARMUP_MODELS = [
 _WARMUP_WAIT_S = 90
 _warmup_started = False
 _warmup_lock = threading.Lock()
-# Set once the engines are built (or warmup gave up), so /warmup can wait on it.
 _warmup_done = threading.Event()
 
 # Shared secret the backend sends as X-OCR-Token. Empty keeps the service open,
@@ -106,7 +77,6 @@ def _get_ocr() -> OcrEngine:
 
 
 def _get_layout() -> LayoutEngine:
-    """PaddleOCR LayoutDetection — heavy; loaded only when a page is extracted."""
     global _layout
     if _layout is None:
         with _engine_lock:
@@ -118,11 +88,6 @@ def _get_layout() -> LayoutEngine:
 
 
 def _load_pdf(body: dict) -> RemotePdf:
-    """The document behind the presigned URL in the request body.
-
-    Nothing is downloaded here: the renderer pulls only the byte ranges it
-    needs for the pages it is asked for.
-    """
     url = body.get("url")
     if not url:
         raise ValueError("request must include a 'url'")
@@ -130,8 +95,6 @@ def _load_pdf(body: dict) -> RemotePdf:
 
 
 def _detect_model(pdf: RemotePdf) -> str:
-    """Port of PaddleOcrTextExtractor.detectModel: probe first pages with the
-    default model, then let OcrScriptDetector decide default vs arabic."""
     renderer, ocr = _get_renderer(), _get_ocr()
     try:
         total = renderer.count(pdf)
@@ -182,19 +145,13 @@ def _extract_pages(body: dict, pdf: RemotePdf) -> dict:
 
     started = time.time()
     fetched_before, requests_before = pdf.bytes_fetched, pdf.requests_made
-    # The caller passes the model once it knows it. Until then the model is
-    # chosen from these very pages: the default-model reading doubles as the
-    # evidence, so no page is read just to detect the script.
     requested = body.get("model")
     known = requested if requested in _VALID_MODELS else None
-    # Keyed by the object's storage path, which costs nothing to compute; the
-    # content fingerprint would fetch the file's head and tail first.
     key = None if known else f"path:{pdf.key}"
     if key:
         known = _model_cache.get(key)
     rendered = renderer.render_pages(pdf, pages)
     rendered_at = time.time()
-    # Pages whose own text passes both tests are not recognised at all.
     from_layer: dict[int, list] = {}
     fallbacks: list[str] = []
     for page in rendered:
@@ -225,15 +182,11 @@ def _extract_pages(body: dict, pdf: RemotePdf) -> dict:
     for page in rendered:
         regions = layout.detect(page.image)
         if page.page_number in from_layer:
-            # The layer is already in logical order and in the document's own
-            # characters, so it is assembled as default-model text.
             items, page_model, source = from_layer[page.page_number], "default", "text-layer"
         else:
             items, page_model, source = recognized_items[page.page_number], model, "ocr"
         height, width = page.image.shape[:2]
         text, boxes = to_page(group_into_lines(items), regions, page_model, width, height)
-        # `boxes` says where each piece of `text` sits on the page (see
-        # text_assembly.to_page), so a quote from it can be highlighted.
         out_pages.append(
             {"page_number": page.page_number, "text": text, "boxes": boxes, "source": source}
         )
@@ -254,8 +207,6 @@ def _extract_pages(body: dict, pdf: RemotePdf) -> dict:
         pdf.size,
         pdf.requests_made - requests_before,
     )
-    # `detected_model` is set only when these pages held enough text to judge
-    # (or an earlier request on this instance already judged the document).
     return {"pages": out_pages, "model": model, "detected_model": detected or (known if key else None)}
 
 
@@ -264,13 +215,10 @@ def _count_pages(body: dict) -> dict:
 
 
 def _detect_model_route(body: dict) -> dict:
-    """Resolves the OCR model for a document once, so callers can pass it to
-    every /extract-pages request instead of each instance re-probing."""
     return {"model": _with_current_pdf(body, _choose_model)}
 
 
 def _warmup() -> None:
-    """Builds the renderer, layout and recognition engines ahead of traffic."""
     started = time.time()
     try:
         _get_renderer()
@@ -279,29 +227,18 @@ def _warmup() -> None:
         for model in _WARMUP_MODELS:
             _get_ocr().recognize(blank, model)
         if _settings.text_layer and "default" in _WARMUP_MODELS:
-            # The text-layer check recognises a small sample of this exact shape.
             sample = np.full((SAMPLE_HEIGHT, SAMPLE_WIDTH, 3), 255, dtype="uint8")
             _get_ocr().recognize(sample, "default")
         log.info(
             "warmup complete in %.1fs (models=%s)", time.time() - started, ",".join(_WARMUP_MODELS)
         )
     except Exception as error:  # noqa: BLE001
-        # Warmup is an optimisation; a failure here must not stop the service
-        # from starting, since the lazy path still works.
         log.warning("warmup failed (engines will load on first request): %s", error)
     finally:
         _warmup_done.set()
 
 
 def _warmup_route(body: dict) -> dict:
-    """Holds the request open while this instance's engines are being built.
-
-    The backend calls this while an upload is on its way, so instances load
-    their models then instead of when the first page is asked for. Holding the
-    request is the point: Cloud Run only gives the instance CPU while it is
-    serving one. `hold_ms` caps the hold, because an instance takes one request
-    at a time and a page request would otherwise queue behind this one.
-    """
     started = time.time()
     try:
         hold_s = float(body.get("hold_ms", _WARMUP_WAIT_S * 1000)) / 1000
@@ -315,17 +252,6 @@ def _warmup_route(body: dict) -> dict:
 
 
 def _ensure_warmup() -> None:
-    """Starts warmup once per process.
-
-    Deploying with `--function` replaces the image's CMD with Google's own
-    functions-framework launcher, which does not reliably run module-level
-    side effects early enough to observe. Kicking warmup from the first
-    request — including the startup probe's /health — makes it independent of
-    how the process was launched. The thread is daemonised so it never holds
-    up shutdown, and every engine getter is already lock-guarded, so a real
-    request arriving mid-warmup simply waits on the same lock it would have
-    taken anyway.
-    """
     global _warmup_started
     if _warmup_started or not _WARMUP_ENABLED:
         return
@@ -342,7 +268,6 @@ _ensure_warmup()
 
 @functions_framework.http
 def ocr(request):
-    """HTTP entry point. Dispatches on path."""
     _ensure_warmup()
     path = (request.path or "/").rstrip("/") or "/"
 

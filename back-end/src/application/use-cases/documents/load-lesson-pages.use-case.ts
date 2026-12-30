@@ -63,9 +63,6 @@ export class LoadLessonPagesUseCase {
         expiresInSeconds: this.sourceUrlTtlSeconds,
         contentType: "application/pdf"
       });
-      // A lesson waits on this, so latency beats efficiency: one request per
-      // page, all in flight together, rather than one request that recognises
-      // the pages one after another.
       const results = await Promise.all(
         missing.map((pageNumber) => this.readPage(pdfUrl, pageNumber))
       );
@@ -151,11 +148,6 @@ export class LoadLessonPagesUseCase {
     }
   }
 
-  /**
-   * Reads one page a learner picked. A second try covers a passing failure,
-   * such as an OCR instance still starting. The pages that were read are kept
-   * either way, so a retry of the lesson only reads what is still missing.
-   */
   private async readPage(
     pdfUrl: string,
     pageNumber: number

@@ -1,5 +1,3 @@
-"""Run from ocr-service/:  python -m unittest discover tests"""
-
 import os
 import sys
 import unittest
@@ -17,7 +15,6 @@ def item(text: str, x: float, y: float, width: float, height: float = 20) -> Ocr
 
 
 def pieces(text: str, boxes: list[int]) -> list[tuple[str, tuple[int, ...]]]:
-    """Each box with the text its offsets select (offsets are UTF-16 units)."""
     encoded = text.encode("utf-16-le")
     out = []
     for i in range(0, len(boxes), 6):
@@ -49,7 +46,6 @@ class PageBoxesTest(unittest.TestCase):
         self.assertEqual(to_page(lines, [], "default")[1], [])
 
     def test_right_to_left_pieces_are_matched_after_reordering(self):
-        # Two pieces on one line; the right-hand one is read first.
         lines = [[item("ثانية", 100, 100, 200), item("اولى", 600, 100, 200)]]
         text, boxes = to_page(lines, [], "arabic", WIDTH, HEIGHT)
         self.assertEqual(text, "اولى ثانية")
@@ -59,7 +55,6 @@ class PageBoxesTest(unittest.TestCase):
         )
 
     def test_offsets_count_characters_the_way_the_backend_does(self):
-        # "𠮷" takes two UTF-16 units, so everything after it shifts by one.
         lines = [[item("𠮷野家", 100, 100, 300)], [item("next", 100, 200, 100)]]
         text, boxes = to_page(lines, [], "default", WIDTH, HEIGHT)
         self.assertEqual(boxes[0:2], [0, 4])

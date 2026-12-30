@@ -21,7 +21,6 @@ export interface StreamChatInput {
   readonly messages: ChatMessage[];
   readonly selectedPages: number[];
   readonly teacherAsks?: boolean;
-  /** Which teacher the learner chose: sets the voice and how the teacher refers to itself. */
   readonly teacher?: "classic" | "human";
 }
 
@@ -94,9 +93,6 @@ export class StreamChatUseCase {
     return (async function* stream(): AsyncGenerator<StreamEvent> {
       yield { event: "meta", data: { reference: null } };
 
-      // Tutor deltas and synthesized audio are produced concurrently and
-      // interleaved through one queue: text is never delayed by synthesis,
-      // and each sentence's audio starts the moment the sentence completes.
       const queue = new AsyncEventQueue<StreamEvent>();
       const segmenter = new SentenceStreamSegmenter();
       const speaker = new ReplySpeechStreamer(

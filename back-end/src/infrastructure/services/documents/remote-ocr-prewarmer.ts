@@ -2,7 +2,6 @@ import type { EnvConfig } from "@/config/env.config";
 import type { Logger } from "@/domain/services/logger";
 import type { OcrPrewarmer } from "@/domain/services/ocr-prewarmer";
 
-// An upload-start round at most this often, however many uploads start.
 const MIN_INTERVAL_MS = 30_000;
 // How long the caller waits for the pings to leave this process. Cloud Run
 // takes CPU away once the upload-url response is sent, so requests that have
@@ -14,7 +13,6 @@ const DISPATCH_WAIT_MS = 800;
 const UPLOAD_HOLD_BASE_MS = 2_000;
 const UPLOAD_HOLD_PER_MB_MS = 1_000;
 const UPLOAD_HOLD_MAX_MS = 8_000;
-// Registration cancels its pings itself; this only bounds a stuck one.
 const REGISTER_HOLD_MS = 30_000;
 const MAX_INSTANCES = 10;
 
@@ -23,10 +21,6 @@ type PrewarmConfig = Pick<
   "OCR_SERVICE_URL" | "OCR_SERVICE_TOKEN" | "PAGE_EXTRACTION_CONCURRENCY"
 >;
 
-/**
- * Pings the OCR service's /warmup. Each ping is held by the instance that
- * takes it while its models load, so N pings land on (and start) N instances.
- */
 export class RemoteOcrPrewarmer implements OcrPrewarmer {
   private lastUploadRound = Number.NEGATIVE_INFINITY;
 
@@ -88,7 +82,6 @@ export class RemoteOcrPrewarmer implements OcrPrewarmer {
       );
   }
 
-  /** Resolves with the HTTP status, or a short reason; never rejects. */
   private async ping(holdMs: number, signal?: AbortSignal): Promise<string> {
     try {
       const headers: Record<string, string> = { "Content-Type": "application/json" };

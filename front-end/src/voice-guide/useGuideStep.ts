@@ -7,27 +7,19 @@ import { playGuideLine, stopGuideAudio } from "./guideAudio";
 import type { GuideLine } from "./lines";
 import { listenOnce, recognitionSupported } from "./recognizer";
 
-/** What the teacher does after understanding the learner. */
 export interface GuideReply {
-  /** A line to say before acting. */
   say?: GuideLine;
-  /** The action itself: open a document, start the lesson. */
   then?: () => void;
-  /** Keep listening afterwards instead of ending the step. */
   keepListening?: boolean;
 }
 
 interface GuideStepOptions {
-  /** The step runs only while this is true and the learner has the guide on. */
   active: boolean;
-  /** What the teacher says when the step begins. */
   line: GuideLine;
-  /** Returns what to do with what was heard, or null when it made no sense. */
   onHeard: (transcripts: string[]) => GuideReply | null;
 }
 
 const MAX_MISSES = 2;
-// A short gap, so the microphone does not pick up the end of the teacher's line.
 const AFTER_SPEECH_MS = 250;
 
 function untilFirstTap(signal: AbortSignal): Promise<void> {
@@ -56,11 +48,6 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
-/**
- * One step of the voice guide: the teacher says a line, listens for one
- * answer, and acts on it. It is a layer on top of the screen: every button
- * keeps working, and the step ends quietly when the learner says nothing.
- */
 export function useGuideStep({ active, line, onHeard }: GuideStepOptions): void {
   const { i18n } = useTranslation();
   const enabled = useGuideStore((s) => s.enabled);
@@ -104,7 +91,6 @@ export function useGuideStep({ active, line, onHeard }: GuideStepOptions): void 
         const result = await listenOnce(language, signal);
         if (signal.aborted || result.status === "aborted") return;
         if (result.status !== "heard") {
-          // Silence is not a mistake: stop asking and leave the buttons.
           store.setState({ phase: result.status === "silence" ? "idle" : "unsupported" });
           return;
         }

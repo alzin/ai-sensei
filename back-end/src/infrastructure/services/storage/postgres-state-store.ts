@@ -2,20 +2,12 @@ import { PreconditionFailedError } from "@/domain/errors/app-error";
 import type { RetrievedFile, StoredFileInput } from "@/domain/services/file-storage";
 import type { StateStore } from "@/domain/services/state-store";
 
-/** The one call this store needs; a TypeORM DataSource satisfies it. */
 export interface SqlRunner {
   query(sql: string, parameters?: unknown[]): Promise<unknown>;
 }
 
 const TABLE = "extraction_state";
 
-/**
- * Keeps extraction state in Postgres instead of object storage. Polling a row
- * is a local query, where polling an S3 object was a billed request and a
- * cross-cloud download every few seconds per open browser tab.
- *
- * The row's integer `version` plays the role of the S3 ETag.
- */
 export class PostgresStateStore implements StateStore {
   private ready: Promise<void> | null = null;
 
@@ -79,7 +71,6 @@ export class PostgresStateStore implements StateStore {
     await this.sql.query(`DELETE FROM ${TABLE} WHERE key = $1`, [key]);
   }
 
-  /** Creates the table on first use, so no migration step is needed to deploy. */
   private ensureTable(): Promise<void> {
     this.ready ??= this.sql
       .query(
@@ -101,7 +92,6 @@ export class PostgresStateStore implements StateStore {
 
 type Row = Record<string, unknown>;
 
-/** TypeORM answers UPDATE/DELETE with `[rows, affected]`; everything else with rows. */
 function rowsOf(result: unknown): Row[] {
   if (!Array.isArray(result)) return [];
   if (result.length === 2 && Array.isArray(result[0]) && typeof result[1] === "number") {

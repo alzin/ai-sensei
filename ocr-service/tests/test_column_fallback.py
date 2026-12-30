@@ -1,5 +1,3 @@
-"""Run from ocr-service/:  python -m unittest discover tests"""
-
 import os
 import sys
 import unittest

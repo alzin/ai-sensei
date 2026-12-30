@@ -1,11 +1,3 @@
-"""PDF page rendering via PyPDFium2 — the same PDFium engine the backend's
-@hyzyla/pdfium binding wraps.
-
-Mirrors PdfiumPageRenderer: renders at a fixed DPI in grayscale, then replicates
-the gray channel across RGB (the backend encodes gray-as-RGB before OCR), so the
-pixels handed to the OCR/layout models match what the Node pipeline produced.
-"""
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -21,12 +13,10 @@ from text_layer import TextLayer, read_text_layer
 class RenderedPage:
     page_number: int
     image: np.ndarray
-    # The page's own text, when it passed the structural test (text_layer.py).
     text_layer: TextLayer
 
 
 def _as_input(source):
-    """PDF bytes pass straight through; a RemotePdf yields a fresh stream."""
     return source.open() if hasattr(source, "open") else source
 
 
@@ -45,17 +35,11 @@ class PageRenderer:
             pdf.close()
 
     def render(self, source, page_numbers: list[int]) -> list[tuple[int, np.ndarray]]:
-        """Returns (page_number, HxWx3 uint8 gray-as-RGB) for each valid page,
-        de-duplicated and in ascending page order (matches PdfiumPageRenderer).
-
-        `source` is PDF bytes or a RemotePdf; for the latter PDFium reads through
-        a seekable stream, so only the requested pages' bytes are fetched."""
         return [(page.page_number, page.image) for page in self.render_pages(source, page_numbers, False)]
 
     def render_pages(
         self, source, page_numbers: list[int], with_text_layer: bool = True
     ) -> list[RenderedPage]:
-        """Like `render`, and also reads each page's own text while the page is open."""
         pdf = pdfium.PdfDocument(_as_input(source))
         try:
             total = len(pdf)

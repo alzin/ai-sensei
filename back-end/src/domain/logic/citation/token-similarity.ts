@@ -7,7 +7,6 @@ export class TokenSimilarity {
     );
   }
 
-  /** Jaccard index |a ∩ b| / |a ∪ b|; 0 when either set is empty. */
   jaccard(a: Set<string>, b: Set<string>): number {
     if (a.size === 0 || b.size === 0) {
       return 0;
@@ -21,14 +20,10 @@ export class TokenSimilarity {
   }
 }
 
-/** Strip Arabic diacritics + tatweel (each maps to "" in this table). */
 const ARABIC_FOLD: Record<string, string> = {
-  // Alef variants (hamza/madda/wasla) → bare alef.
   "آ": "ا", "أ": "ا", "إ": "ا", "ٱ": "ا",
-  // Alef maksura → yeh; teh marbuta → heh — the usual search-time equivalences.
   "ى": "ي", "ة": "ه"
 };
-// Harakat, superscript alef, Quranic marks, and tatweel — all dropped.
 const ARABIC_STRIP = /[ؐ-ًؚ-ٰٟۖ-ۭـ]/g;
 
 function foldArabic(value: string): string {

@@ -152,13 +152,10 @@ export const useDocumentStore = create<DocumentStore>((set, get) => ({
     useSessionStore.getState().setError(null);
 
     try {
-      // Real byte-transfer progress from the direct-to-S3 upload — no simulation.
       const { documentId } = await uploadDocument(file, (percent) => {
         set({ uploadProgress: percent });
       });
 
-      // Bytes are in S3; the remaining register + page fetch have no measurable
-      // progress, so we show the spinner instead of a stalled bar.
       set({ uploadPhase: "processing", uploadProgress: 100 });
 
       const data = await fetchDocument(documentId);

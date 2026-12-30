@@ -13,10 +13,6 @@ export function stopGuideAudio(): void {
   current = null;
 }
 
-/**
- * Plays one recorded guide line. "blocked" means the browser refused to play
- * sound before the visitor has tapped the page.
- */
 export function playGuideLine(
   teacher: TeacherLook,
   language: GuideLanguage,

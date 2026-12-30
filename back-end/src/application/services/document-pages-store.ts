@@ -6,20 +6,13 @@ import type { Logger } from "@/domain/services/logger";
 export interface PageEntry {
   readonly pageNumber: number;
   readonly text: string;
-  /** Where the text sits on the page (see DocumentPage.boxes). */
   readonly boxes?: number[];
-  /**
-   * Stored page text is first-write-wins, so two workers reading the same
-   * page cannot flip it. Set this for a deliberate second reading that must
-   * take the place of the first.
-   */
   readonly replace?: boolean;
 }
 
 export interface MergeOptions {
   readonly pageCount?: number;
   readonly failedPages?: number[];
-  /** Pages to give up on outright: marked failed with their attempts used up. */
   readonly exhaustedPages?: number[];
 }
 
@@ -103,7 +96,6 @@ export class DocumentPagesStore {
       const key = String(entry.pageNumber);
       if (entry.replace || pages[key] === undefined) {
         pages[key] = entry.text;
-        // Positions index the text they came with, so they change with it.
         if (entry.boxes?.length) boxes[key] = entry.boxes;
         else delete boxes[key];
       }

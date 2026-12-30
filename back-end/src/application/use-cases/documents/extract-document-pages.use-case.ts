@@ -19,8 +19,6 @@ export interface ExtractDocumentPagesInput {
 }
 
 const HEARTBEAT_MS = 15_000;
-// An upload queues its own extraction job. A stream opened this soon after
-// would only queue a second one that finds the lease taken and exits.
 const UPLOAD_GRACE_MS = 30_000;
 
 export class ExtractDocumentPagesUseCase {
@@ -64,9 +62,6 @@ export class ExtractDocumentPagesUseCase {
     const { userId, documentId, pageCount, signal, queue, log } = session;
     const heartbeat = setInterval(() => queue.push({ event: "ping", data: {} }), HEARTBEAT_MS);
     try {
-      // Only the first pages are read ahead of time. Any other page is read
-      // when a learner picks it for a lesson, so this stream has nothing to
-      // wait for once those first pages are settled.
       const targets = prereadPages(pageCount);
       const known = (await this.pagesStore.read(userId, documentId))?.file ?? null;
       const pending = targetsNeedingWork(known, targets, this.maxPageAttempts);
@@ -102,10 +97,6 @@ export class ExtractDocumentPagesUseCase {
     }
   }
 
-  /**
-   * A job is running, or the upload queued one moments ago. If that job never
-   * starts, the watcher re-queues it once the lease has stayed free for a minute.
-   */
   private async alreadyUnderway(
     userId: string,
     documentId: string,

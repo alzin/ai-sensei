@@ -10,12 +10,10 @@ import { validPageBoxes } from "@/domain/logic/citation/citation-boxes";
 interface RemotePage {
   page_number: number;
   text: string;
-  /** Where each piece of `text` sits on the page (see DocumentPage.boxes). */
   boxes?: unknown;
 }
 interface ExtractResponse {
   pages: RemotePage[];
-  /** Set when the service chose the model from this request's pages. */
   detected_model?: string | null;
 }
 

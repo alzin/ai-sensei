@@ -13,7 +13,6 @@ interface DropZoneProps {
 export function DropZone({ onFile, onReject }: DropZoneProps) {
   const { t } = useTranslation();
   const fileInputRef = useRef<HTMLInputElement>(null);
-  // Track enter/leave depth so moving over child nodes doesn't clear the state.
   const dragDepth = useRef(0);
   const [isDragOver, setIsDragOver] = useState(false);
 
@@ -34,7 +33,6 @@ export function DropZone({ onFile, onReject }: DropZoneProps) {
     setIsDragOver(false);
   };
 
-  // Only react to drags that actually carry files (not text, links, etc.).
   const isFileDrag = (event: React.DragEvent) =>
     event.dataTransfer.types.includes("Files");
 

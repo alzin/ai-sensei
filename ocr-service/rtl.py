@@ -1,9 +1,3 @@
-"""Port of the backend RtlVisualOrderConverter (rtl-visual-order-converter.ts).
-
-Converts a visually-ordered RTL string to logical order: mirror brackets,
-reverse the whole string, then un-reverse embedded LTR runs (numbers/Latin).
-"""
-
 from __future__ import annotations
 
 import re

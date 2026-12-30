@@ -7,7 +7,6 @@ export const HUMAN_SLEEVE = "#2b2a63";
 export const HUMAN_SKIN = SKIN;
 export const HUMAN_SKIN_EDGE = SKIN_SHADE;
 
-/** Gradients for the human-like teacher. Ids are prefixed so both teachers can share a page. */
 export function HumanDefs() {
   return (
     <defs>
@@ -32,7 +31,6 @@ export function HumanDefs() {
   );
 }
 
-/** Hair that falls behind the shoulders; drawn before the body. */
 export function HumanHairBack() {
   return (
     <path

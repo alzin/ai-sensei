@@ -1,13 +1,3 @@
-/**
- * Finds a citation's quote inside the page text built from the PDF.js text
- * layer. Used only when the server sent no boxes for the citation.
- *
- * The server's character offsets are never used here: they index the
- * server's own page text, whose order and spacing differ from this one, so
- * applying them would highlight unrelated words. A quote that cannot be
- * found yields no spans, and nothing is drawn.
- */
-
 export interface TextSpan {
   start: number;
   end: number;
@@ -15,13 +5,11 @@ export interface TextSpan {
 
 interface Normalized {
   text: string;
-  /** For each character of `text`, its index in the original string. */
   offsets: number[];
 }
 
 type Normalizer = (value: string) => Normalized;
 
-/** Share of a multi-line quote that must be found for a partial highlight. */
 const MIN_FOUND_SHARE = 0.6;
 const MIN_BARE_LENGTH = 4;
 const MIN_BARE_LENGTH_CJK = 2;
@@ -34,9 +22,6 @@ export function locateCitationSpans(pageText: string, quote: string): TextSpan[]
   const whole = page.find(quote, 0);
   if (whole) return [whole];
 
-  // The quote runs over several lines of the server's text. Where the page
-  // has columns side by side, this text interleaves them, so those lines are
-  // not next to each other here: find them one by one, in order.
   const lines = quote
     .split(/\n+/)
     .map((line) => line.trim())
@@ -58,7 +43,6 @@ export function locateCitationSpans(pageText: string, quote: string): TextSpan[]
   return found >= total * MIN_FOUND_SHARE ? spans : [];
 }
 
-/** The page text under each normalisation, built on first use. */
 class PageIndex {
   private readonly cache = new Map<Normalizer, Normalized>();
 
@@ -70,8 +54,6 @@ class PageIndex {
     return (
       this.findWith(collapse, quote, from, 1) ??
       this.findWith(loose, quote, from, 1) ??
-      // Last: letters and digits only, no gaps at all. Some PDFs store one
-      // letter per piece, which puts a space between every letter here.
       this.findWith(bare, quote, from, CJK.test(quote) ? MIN_BARE_LENGTH_CJK : MIN_BARE_LENGTH)
     );
   }
@@ -110,17 +92,14 @@ function firstAtOrAfter(offsets: number[], from: number): number {
   return low;
 }
 
-/** Runs of whitespace become one space; case is ignored. */
 function collapse(value: string): Normalized {
   return build(value, (char) => (/\s/.test(char) ? "gap" : char.toLowerCase()));
 }
 
-/** Letters and digits only, with one space where anything else stood. */
 function loose(value: string): Normalized {
   return build(value, (char) => (/[\p{L}\p{N}]/u.test(char) ? char.toLowerCase() : "gap"));
 }
 
-/** Letters and digits only, nothing between them. */
 function bare(value: string): Normalized {
   return build(value, (char) => (/[\p{L}\p{N}]/u.test(char) ? char.toLowerCase() : "drop"));
 }
@@ -141,7 +120,6 @@ function build(value: string, classify: (char: string) => string): Normalized {
       offsets.push(gapAt);
       gapAt = -1;
     }
-    // Lower-casing can change a character's length; keep one offset per unit.
     for (let k = 0; k < kind.length; k += 1) offsets.push(i);
     text += kind;
   }

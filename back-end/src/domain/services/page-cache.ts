@@ -1,6 +1,5 @@
 export interface CachedPage {
   readonly text: string;
-  /** Where the text sits on the page (see DocumentPage.boxes). */
   readonly boxes?: number[];
 }
 

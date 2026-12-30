@@ -22,7 +22,6 @@ export class PageExtractionWatcher {
     private readonly maxPageAttempts: number
   ) { }
 
-  /** Follows the background reading of `targets` until each is read or given up on. */
   async follow(
     session: PageExtractionSession,
     known: DocumentPagesFile | null,
@@ -66,8 +65,6 @@ export class PageExtractionWatcher {
         return;
       }
 
-      // A held lease means a worker is alive, even while it has no page in
-      // flight yet (it downloads and renders the file first).
       if (
         requeues < MAX_REQUEUES &&
         Date.now() - lastEnqueueAt >= REQUEUE_INTERVAL_MS &&

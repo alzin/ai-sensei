@@ -20,8 +20,6 @@ export class StreamedReplySanitizer {
       return this.clean(this.text.slice(this.cursor, trailer.index)).trimEnd();
     }
 
-    // Never end an emission in whitespace: a trailer heading may follow it,
-    // and the reply must not pick up trailing blank lines it can't take back.
     let safe = Math.min(this.trailerHoldback(), this.askHoldback());
     while (safe > this.cursor && /\s/.test(this.text[safe - 1]!)) {
       safe -= 1;
@@ -43,7 +41,6 @@ export class StreamedReplySanitizer {
     return chunk.replace(StreamedReplySanitizer.CONTROL_MARKERS, "");
   }
 
-  /** Holds back the current last line while it could still become "CITATIONS:". */
   private trailerHoldback(): number {
     const lineStart = this.text.lastIndexOf("\n") + 1;
     if (lineStart < this.cursor) return this.text.length;
@@ -61,7 +58,6 @@ export class StreamedReplySanitizer {
     return "CITATIONS:".startsWith(word);
   }
 
-  /** Holds back a trailing fragment that could still become a control marker. */
   private askHoldback(): number {
     const max = Math.min(
       StreamedReplySanitizer.LONGEST_MARKER_PREFIX,

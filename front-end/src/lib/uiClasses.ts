@@ -8,7 +8,6 @@ const focusAccent = "focus-visible:outline-2 focus-visible:outline-offset-2 focu
 const controlBase =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border-2 border-night bg-paper-strong font-display text-night shadow-[0_3px_0_var(--color-night)] transition-[transform,box-shadow,filter] duration-100 ease-out [&:active:not(:disabled)]:translate-y-[3px] [&:active:not(:disabled)]:shadow-none [&:hover:not(:disabled)]:brightness-[1.03]";
 
-// Game-style "pressable" buttons: a solid edge under the button that it sinks into when pressed.
 const gameBase = cx(
   "inline-flex min-h-12 select-none items-center justify-center gap-2 rounded-2xl border-2 px-5 font-display text-[1rem] font-extrabold leading-none",
   "transition-[transform,box-shadow,filter] duration-100 ease-out active:translate-y-[5px] active:shadow-none disabled:translate-y-0",
