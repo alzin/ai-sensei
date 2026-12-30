@@ -233,6 +233,7 @@
     "status": {
       "paused": "Paused",
       "listeningNow": "Listening — speak now",
+      "cantHear": "I can't hear you well — move closer to the microphone or tap a reply",
       "transcribing": "Transcribing…",
       "thinkingDoc": "Thinking from the document…",
       "speaking": "Speaking",

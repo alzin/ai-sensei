@@ -86,6 +86,7 @@ export class VoiceRecorder {
       .then((vad) => {
         if (this.destroyed) {
           void vad.destroy();
+          this.releaseStream();
           return;
         }
         this.vad = vad;
@@ -141,11 +142,15 @@ export class VoiceRecorder {
     this.transcribeAbort = null;
     const vad = this.vad;
     this.vad = null;
+    if (vad) void vad.destroy();
+    this.releaseStream();
+    this.onState({ isListening: false, isUserSpeaking: false, isTranscribing: false });
+  }
+
+  private releaseStream(): void {
     const stream = this.stream;
     this.stream = null;
-    if (vad) void vad.destroy();
     stream?.getTracks().forEach((track) => track.stop());
-    this.onState({ isListening: false, isUserSpeaking: false, isTranscribing: false });
   }
 
   private applyGate(): void {

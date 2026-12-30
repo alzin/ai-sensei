@@ -15,6 +15,7 @@ import { deriveOrbState, deriveStatusLabelKey } from "./status";
 import { useMicDialog } from "@/hooks/teacher/useMicDialog";
 import { useThinkingCue } from "@/hooks/teacher/useThinkingCue";
 import { useSpeechStore } from "@/store/speechStore";
+import { useVoiceStore } from "@/store/voiceStore";
 import { useTranslation } from "react-i18next";
 
 interface TeacherPanelProps {
@@ -66,8 +67,18 @@ export function TeacherPanel({
   const micDialog = useMicDialog(micBlocked);
   const isPaused = useSpeechStore((s) => s.agentPaused);
   const isPreparing = useSpeechStore((s) => s.speechPending);
+  const hearingTrouble = useVoiceStore((s) => s.hearingTrouble);
 
-  const status = { isStreaming, isSpeaking, isListening, isTranscribing, isPaused, callMode, isPreparing };
+  const status = {
+    isStreaming,
+    isSpeaking,
+    isListening,
+    isTranscribing,
+    isPaused,
+    callMode,
+    isPreparing,
+    hearingTrouble
+  };
   const orbState = deriveOrbState(status);
   const statusLabel = t(deriveStatusLabelKey(status, messages.length));
   const isThinking = useThinkingCue(status);

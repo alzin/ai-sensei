@@ -34,6 +34,7 @@ export function deriveDockStatus(status: CallStatus): {
 type StatusLabelKey =
   | "teacher.status.paused"
   | "teacher.status.listeningNow"
+  | "teacher.status.cantHear"
   | "teacher.status.transcribing"
   | "teacher.status.thinkingDoc"
   | "teacher.status.speaking"
@@ -42,14 +43,23 @@ type StatusLabelKey =
   | "teacher.status.tapContinue";
 
 export function deriveStatusLabelKey(
-  { isSpeaking, isListening, isStreaming, isTranscribing, isPreparing, isPaused, callMode }: CallStatus,
+  {
+    isSpeaking,
+    isListening,
+    isStreaming,
+    isTranscribing,
+    isPreparing,
+    isPaused,
+    callMode,
+    hearingTrouble
+  }: CallStatus,
   messageCount: number
 ): StatusLabelKey {
   if (isPaused) return "teacher.status.paused";
   if (isTranscribing) return "teacher.status.transcribing";
   if (isSpeaking) return "teacher.status.speaking";
   if (isStreaming || isPreparing) return "teacher.status.thinkingDoc";
-  if (isListening) return "teacher.status.listeningNow";
+  if (isListening) return hearingTrouble ? "teacher.status.cantHear" : "teacher.status.listeningNow";
   if (callMode) return "teacher.status.onCall";
   return messageCount === 0 ? "teacher.status.tapStart" : "teacher.status.tapContinue";
 }

@@ -8,6 +8,9 @@ export const LIVE_PAGES_CHANGED_PROMPT =
 export const LIVE_SETTINGS_CHANGED_PROMPT =
   "I changed the lesson settings. Skip the greeting and carry on teaching from where we were.";
 export const LIVE_FAREWELL_GRACE_MS = 12000;
+export const LIVE_RECONNECT_GRACE_MS = 8000;
+export const LIVE_HEARING_HINT_MS = 12000;
+export const LIVE_HEALTH_REPORT_LIMIT = 8;
 
 export const PRESENCE_CHECK_AFTER_ROUNDS = 3;
 
@@ -19,6 +22,12 @@ export const VOICE_AUDIO_CONSTRAINTS: MediaTrackConstraints = {
   echoCancellation: true,
   noiseSuppression: true,
   autoGainControl: false
+};
+
+export const LIVE_AUDIO_CONSTRAINTS: MediaTrackConstraints = {
+  echoCancellation: true,
+  noiseSuppression: true,
+  autoGainControl: true
 };
 
 export const VAD_POSITIVE_SPEECH_THRESHOLD = 0.5;

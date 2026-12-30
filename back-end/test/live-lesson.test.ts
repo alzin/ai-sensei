@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import {
+  describeLiveHealth,
+  RecordLiveHealthUseCase,
+  type LiveHealthInput
+} from "@/application/use-cases/live/record-live-health.use-case";
 import { RecordLiveUsageUseCase } from "@/application/use-cases/live/record-live-usage.use-case";
 import { ResolveLiveHighlightUseCase } from "@/application/use-cases/live/resolve-live-highlight.use-case";
 import { StartLiveLessonUseCase } from "@/application/use-cases/live/start-live-lesson.use-case";
@@ -271,4 +276,56 @@ test("live usage is ignored while the live mode is switched off", async () => {
     audioOutputTokens: 1
   });
   assert.equal(tracked.length, 0);
+});
+
+const QUIET_LESSON: LiveHealthInput = {
+  kind: "unheard",
+  detail: "",
+  gainControl: "on",
+  listenedSeconds: 92,
+  audibleSeconds: 14,
+  silentSeconds: 0,
+  peakLevel: 0.031,
+  speechLevel: 0.0124,
+  heardTurns: 1,
+  unheard: 3
+};
+
+function recordingLogger() {
+  const lines: { level: string; scope: string; message: string }[] = [];
+  const scoped = (scope: string): Logger => ({
+    info: (message) => void lines.push({ level: "info", scope, message }),
+    warn: (message) => void lines.push({ level: "warn", scope, message }),
+    error: (message) => void lines.push({ level: "error", scope, message }),
+    detail: () => undefined,
+    preview: (text) => text,
+    scope: (name) => scoped(name)
+  });
+  return { lines, logger: scoped("") };
+}
+
+test("a live health report says what the teacher received from the microphone", () => {
+  assert.equal(
+    describeLiveHealth(QUIET_LESSON),
+    "learner audible but not heard · heard 1 turns · unheard 3 · " +
+      "listened 92s (audible 14s, silent 0s) · level peak 0.0310 speech 0.0124 · gain on"
+  );
+  assert.match(
+    describeLiveHealth({ ...QUIET_LESSON, kind: "error", detail: "session_expired" }),
+    /^realtime error \(session_expired\) · /
+  );
+});
+
+test("hearing problems are logged as warnings and lesson summaries as information", () => {
+  const { lines, logger } = recordingLogger();
+  const useCase = new RecordLiveHealthUseCase(logger);
+  useCase.execute(QUIET_LESSON);
+  useCase.execute({ ...QUIET_LESSON, kind: "summary" });
+  assert.deepEqual(
+    lines.map((line) => [line.level, line.scope]),
+    [
+      ["warn", "live"],
+      ["info", "live"]
+    ]
+  );
 });

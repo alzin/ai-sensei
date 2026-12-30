@@ -31,6 +31,21 @@ export interface LiveUsageReport {
   audioOutputTokens: number;
 }
 
+export type LiveHealthKind = "summary" | "unheard" | "silent" | "muted" | "restored" | "error";
+
+export interface LiveHealthReport {
+  kind: LiveHealthKind;
+  detail: string;
+  gainControl: "on" | "off" | "unknown";
+  listenedSeconds: number;
+  audibleSeconds: number;
+  silentSeconds: number;
+  peakLevel: number;
+  speechLevel: number;
+  heardTurns: number;
+  unheard: number;
+}
+
 export async function fetchLiveAvailability(): Promise<boolean> {
   try {
     const { data } = await api.get<{ enabled?: boolean }>("/api/live/config");
@@ -67,6 +82,13 @@ export async function resolveLiveHighlight(
 
 export function reportLiveUsage(usage: LiveUsageReport): Promise<void> {
   return api.post("/api/live/usage", usage).then(
+    () => undefined,
+    () => undefined
+  );
+}
+
+export function reportLiveHealth(report: LiveHealthReport): Promise<void> {
+  return api.post("/api/live/health", report).then(
     () => undefined,
     () => undefined
   );

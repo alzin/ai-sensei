@@ -2,6 +2,7 @@ import { Router } from "express";
 import { asyncHandler } from "@/infrastructure/http/middleware/async-handler";
 import type { LiveController } from "@/infrastructure/http/controllers/live.controller";
 import {
+  liveHealthValidation,
   liveHighlightValidation,
   liveSessionValidation,
   liveUsageValidation
@@ -14,6 +15,7 @@ export function buildLiveRoutes(controller: LiveController): Router {
   router.post("/live/session", liveSessionValidation, asyncHandler(controller.session));
   router.post("/live/highlight", liveHighlightValidation, asyncHandler(controller.highlight));
   router.post("/live/usage", liveUsageValidation, asyncHandler(controller.usage));
+  router.post("/live/health", liveHealthValidation, asyncHandler(controller.health));
 
   return router;
 }

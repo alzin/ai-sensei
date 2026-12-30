@@ -1,5 +1,7 @@
-import { VOICE_AUDIO_CONSTRAINTS } from "@/lib/constants";
+import { LIVE_AUDIO_CONSTRAINTS, LIVE_RECONNECT_GRACE_MS } from "@/lib/constants";
 import type { LiveUsageReport } from "@/services/liveApi";
+import { LiveMicMeter } from "./LiveMicMeter";
+import { LiveMicWatch, type MicFinding, type MicSummary } from "./LiveMicWatch";
 
 const CALLS_URL = "https://api.openai.com/v1/realtime/calls";
 const EVENTS_CHANNEL = "oai-events";
@@ -19,6 +21,12 @@ export interface LiveTurn {
 
 export type LiveAudioState = "started" | "stopped" | "cleared";
 
+export type LiveMicIssue = MicFinding | "muted" | "restored";
+
+export type LiveCloseReason = "connection" | "microphone";
+
+export type GainControlState = "on" | "off" | "unknown";
+
 export interface LiveConnectionHandlers {
   onLearnerSpeaking: (speaking: boolean) => void;
   onLearnerTurn: (itemId: string) => void;
@@ -27,7 +35,9 @@ export interface LiveConnectionHandlers {
   onTeacherWords: (delta: string) => void;
   onTeacherAudio: (state: LiveAudioState) => void;
   onTeacherTurn: (turn: LiveTurn) => void;
-  onClosed: () => void;
+  onMicIssue: (issue: LiveMicIssue) => void;
+  onServerError: (code: string) => void;
+  onClosed: (reason: LiveCloseReason) => void;
 }
 
 type ServerEvent = { type: string } & Record<string, unknown>;
@@ -36,7 +46,14 @@ export class LiveConnection {
   private peer: RTCPeerConnection | null = null;
   private channel: RTCDataChannel | null = null;
   private microphone: MediaStream | null = null;
+  private sender: RTCRtpSender | null = null;
+  private meter: LiveMicMeter | null = null;
+  private reconnectTimer: number | null = null;
   private closed = false;
+  private micEnabled = true;
+  private teacherAudible = false;
+  private restoringMic = false;
+  private readonly watch = new LiveMicWatch((finding) => this.handlers.onMicIssue(finding));
   private spokenText = "";
   private toolCalls: LiveToolCall[] = [];
 
@@ -54,22 +71,22 @@ export class LiveConnection {
       const peer = new RTCPeerConnection();
       this.peer = peer;
       peer.ontrack = (event) => this.playRemote(event.streams[0] ?? null);
-      peer.onconnectionstatechange = () => {
-        if (peer.connectionState === "failed" || peer.connectionState === "closed") {
-          this.lost();
-        }
-      };
+      peer.onconnectionstatechange = () => this.connectionChanged(peer.connectionState);
 
       const microphone = await navigator.mediaDevices.getUserMedia({
-        audio: VOICE_AUDIO_CONSTRAINTS
+        audio: LIVE_AUDIO_CONSTRAINTS
       });
       this.microphone = microphone;
-      microphone.getTracks().forEach((track) => peer.addTrack(track, microphone));
+      const track = microphone.getAudioTracks()[0];
+      if (!track) throw new Error("No microphone was found.");
+      const sender = peer.addTrack(track, microphone);
+      this.sender = sender;
+      this.watchTrack(track);
 
       const channel = peer.createDataChannel(EVENTS_CHANNEL);
       this.channel = channel;
       channel.onmessage = (message) => this.receive(message.data);
-      channel.onclose = () => this.lost();
+      channel.onclose = () => this.lost("connection");
       const channelOpen = new Promise<void>((resolve, reject) => {
         channel.onopen = () => resolve();
         channel.onerror = () => reject(new Error("The live lesson could not connect."));
@@ -90,6 +107,10 @@ export class LiveConnection {
       }
       await peer.setRemoteDescription({ type: "answer", sdp: await answer.text() });
       await channelOpen;
+      this.meter = new LiveMicMeter(sender, (reading) =>
+        this.watch.read(reading, this.isListening())
+      );
+      this.meter.start();
     } catch (error) {
       this.close();
       throw error;
@@ -125,9 +146,20 @@ export class LiveConnection {
   }
 
   setMicEnabled(enabled: boolean): void {
+    this.micEnabled = enabled;
     this.microphone?.getAudioTracks().forEach((track) => {
       track.enabled = enabled;
     });
+  }
+
+  micSummary(): MicSummary {
+    return this.watch.summary();
+  }
+
+  gainControl(): GainControlState {
+    const setting = this.microphone?.getAudioTracks()[0]?.getSettings().autoGainControl;
+    if (typeof setting !== "boolean") return "unknown";
+    return setting ? "on" : "off";
   }
 
   close(): void {
@@ -137,6 +169,10 @@ export class LiveConnection {
     const peer = this.peer;
     this.channel = null;
     this.peer = null;
+    this.sender = null;
+    this.meter?.stop();
+    this.meter = null;
+    this.clearReconnectTimer();
     if (channel) {
       channel.onclose = null;
       channel.onmessage = null;
@@ -147,16 +183,84 @@ export class LiveConnection {
       peer.ontrack = null;
       peer.close();
     }
-    this.microphone?.getTracks().forEach((track) => track.stop());
-    this.microphone = null;
+    this.releaseMicrophone();
     this.output.pause();
     this.output.srcObject = null;
   }
 
-  private lost(): void {
+  private lost(reason: LiveCloseReason): void {
     if (this.closed) return;
     this.close();
-    this.handlers.onClosed();
+    this.handlers.onClosed(reason);
+  }
+
+  private connectionChanged(state: RTCPeerConnectionState): void {
+    if (state === "failed" || state === "closed") {
+      this.lost("connection");
+      return;
+    }
+    if (state === "connected") {
+      this.clearReconnectTimer();
+      return;
+    }
+    if (state === "disconnected" && this.reconnectTimer === null) {
+      this.reconnectTimer = window.setTimeout(() => this.lost("connection"), LIVE_RECONNECT_GRACE_MS);
+    }
+  }
+
+  private clearReconnectTimer(): void {
+    if (this.reconnectTimer === null) return;
+    window.clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = null;
+  }
+
+  private isListening(): boolean {
+    if (!this.micEnabled || this.teacherAudible) return false;
+    return !this.microphone?.getAudioTracks().some((track) => track.muted);
+  }
+
+  private watchTrack(track: MediaStreamTrack): void {
+    track.onended = () => void this.restoreMicrophone();
+    track.onmute = () => this.handlers.onMicIssue("muted");
+    track.onunmute = () => this.handlers.onMicIssue("restored");
+  }
+
+  private releaseMicrophone(): void {
+    this.microphone?.getTracks().forEach((track) => {
+      track.onended = null;
+      track.onmute = null;
+      track.onunmute = null;
+      track.stop();
+    });
+    this.microphone = null;
+  }
+
+  private async restoreMicrophone(): Promise<void> {
+    if (this.closed || this.restoringMic) return;
+    this.restoringMic = true;
+    try {
+      const fresh = await navigator.mediaDevices.getUserMedia({ audio: LIVE_AUDIO_CONSTRAINTS });
+      const track = fresh.getAudioTracks()[0];
+      const sender = this.sender;
+      if (this.closed || !track || !sender) {
+        fresh.getTracks().forEach((unused) => unused.stop());
+        return;
+      }
+      await sender.replaceTrack(track);
+      if (this.closed) {
+        fresh.getTracks().forEach((unused) => unused.stop());
+        return;
+      }
+      this.releaseMicrophone();
+      this.microphone = fresh;
+      track.enabled = this.micEnabled;
+      this.watchTrack(track);
+      this.handlers.onMicIssue("restored");
+    } catch {
+      this.lost("microphone");
+    } finally {
+      this.restoringMic = false;
+    }
   }
 
   private playRemote(stream: MediaStream | null): void {
@@ -185,12 +289,15 @@ export class LiveConnection {
   private dispatch(event: ServerEvent): void {
     switch (event.type) {
       case "input_audio_buffer.speech_started":
+        this.watch.serverSpeech(true);
         this.handlers.onLearnerSpeaking(true);
         return;
       case "input_audio_buffer.speech_stopped":
+        this.watch.serverSpeech(false);
         this.handlers.onLearnerSpeaking(false);
         return;
       case "input_audio_buffer.committed":
+        this.watch.turnHeard();
         this.handlers.onLearnerTurn(text(event.item_id));
         return;
       case "conversation.item.input_audio_transcription.completed":
@@ -213,13 +320,19 @@ export class LiveConnection {
         });
         return;
       case "output_audio_buffer.started":
+        this.teacherAudible = true;
         this.handlers.onTeacherAudio("started");
         return;
       case "output_audio_buffer.stopped":
+        this.teacherAudible = false;
         this.handlers.onTeacherAudio("stopped");
         return;
       case "output_audio_buffer.cleared":
+        this.teacherAudible = false;
         this.handlers.onTeacherAudio("cleared");
+        return;
+      case "error":
+        this.handlers.onServerError(errorCode(event.error));
         return;
       case "response.done":
         this.handlers.onTeacherTurn(this.finishTurn(event.response));
@@ -245,6 +358,11 @@ export class LiveConnection {
 
 function record(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+}
+
+function errorCode(error: unknown): string {
+  const body = record(error);
+  return text(body.code) || text(body.type) || "unknown";
 }
 
 function text(value: unknown): string {

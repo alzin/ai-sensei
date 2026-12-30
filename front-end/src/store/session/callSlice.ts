@@ -21,8 +21,12 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
     get().lessonMode === "live" && get().liveAvailable && liveLesson.isSupported();
 
   const prewarmListening = (): void => {
-    void get().loadLiveAvailability();
-    if (!prefersLive()) void useVoiceStore.getState().prewarm();
+    void get()
+      .loadLiveAvailability()
+      .then(() => {
+        if (!get().pageDialogOpen || get().callMode || prefersLive()) return;
+        void useVoiceStore.getState().prewarm();
+      });
   };
 
   const prepareAndProceed = async (): Promise<void> => {

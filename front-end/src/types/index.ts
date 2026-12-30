@@ -149,6 +149,7 @@ export interface CallStatus {
   isPaused: boolean;
   callMode: boolean;
   isPreparing?: boolean;
+  hearingTrouble?: boolean;
 }
 
 export interface VoiceRecorderState {
