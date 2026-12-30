@@ -3,7 +3,10 @@ import rough from "roughjs";
 export interface SketchStroke {
   d: string;
   width: number;
+  cap?: "butt" | "round";
 }
+
+export type SketchPoint = [number, number];
 
 const generator = rough.generator();
 const ARROW_HEAD = 11;
@@ -56,6 +59,34 @@ export function sketchRing(size: number, seed: number): SketchStroke[] {
   return strokesOf(
     generator.circle(size / 2, size / 2, size - 4, { seed, roughness: 0.9, strokeWidth: 2 })
   );
+}
+
+export function sketchRect(x: number, y: number, width: number, height: number, seed: number): SketchStroke[] {
+  return strokesOf(generator.rectangle(x, y, width, height, { seed, roughness: 1.1, bowing: 1.2, strokeWidth: 2 }));
+}
+
+export function sketchCircle(x: number, y: number, radius: number, seed: number): SketchStroke[] {
+  return strokesOf(generator.circle(x, y, radius * 2, { seed, roughness: 0.9, strokeWidth: 2 }));
+}
+
+export function sketchPolygon(corners: SketchPoint[], seed: number): SketchStroke[] {
+  return strokesOf(generator.polygon(corners, { seed, roughness: 1.1, bowing: 1.2, strokeWidth: 2 }));
+}
+
+export function sketchPolyline(points: SketchPoint[], seed: number, strokeWidth = 2.5): SketchStroke[] {
+  return strokesOf(generator.linearPath(points, { seed, roughness: 0.8, bowing: 0.6, strokeWidth }));
+}
+
+export function inkDot(x: number, y: number, size: number): SketchStroke {
+  return { d: `M${x - 0.25} ${y}h0.5`, width: size };
+}
+
+export function inkBar(x: number, from: number, to: number, width: number): SketchStroke {
+  return { d: `M${x} ${from}V${to}`, width, cap: "butt" };
+}
+
+export function inkCurve(points: SketchPoint[], width = 2.75): SketchStroke {
+  return { d: points.map(([x, y], index) => `${index === 0 ? "M" : "L"}${x.toFixed(1)} ${y.toFixed(1)}`).join(""), width };
 }
 
 export function seedFrom(text: string): number {

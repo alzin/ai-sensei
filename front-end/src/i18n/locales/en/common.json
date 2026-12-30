@@ -345,7 +345,11 @@
     "predictFirst": "Guess the result first, then check.",
     "sayAnswer": "Say your answer out loud.",
     "right": "Correct",
-    "notYet": "Not quite"
+    "notYet": "Not quite",
+    "important": "Important",
+    "warning": "Watch out",
+    "tip": "Tip",
+    "graphData": "Graph data"
   },
   "voiceGuide": {
     "toggle": "Talk to Sensei",

@@ -18,7 +18,7 @@ import {
 } from "@/styles/components/workspace/board";
 import { Written } from "./Sketch";
 
-const LINE_MS = 170;
+const LINE_MS = 420;
 
 export function BoardCode({ block }: { block: CodeBlock }) {
   const { t } = useTranslation();
@@ -46,7 +46,7 @@ export function BoardCode({ block }: { block: CodeBlock }) {
               <span className={codeNumber} aria-hidden>
                 {index + 1}
               </span>
-              <Written text={source || " "} delayMs={index * LINE_MS} />
+              <Written text={source || " "} delayMs={index * LINE_MS} plain />
             </span>
           ))}
         </code>

@@ -1,13 +1,13 @@
 export const board =
   "absolute inset-0 z-10 overflow-y-auto overscroll-contain bg-paper-strong font-hand text-night scrollbar-thin [background-image:radial-gradient(oklch(0.82_0.018_88_/_0.75)_1.1px,transparent_1.2px)] [background-size:22px_22px]";
 
+export const boardAway = "invisible pointer-events-none";
+
 export const sheet =
   "mx-auto flex min-h-full w-full max-w-[760px] flex-col gap-9 px-[clamp(18px,4vw,40px)] pb-[80vh] pt-[84px]";
 
 export const topFade =
   "pointer-events-none sticky top-0 z-[1] -mb-[76px] h-[76px] shrink-0 bg-[linear-gradient(to_bottom,var(--color-paper-strong)_62%,transparent)]";
-
-export const block = "scroll-mt-[84px]";
 
 export const heading = "m-0 text-[clamp(1.5rem,3.4vw,1.95rem)] font-bold leading-tight";
 
@@ -95,3 +95,86 @@ export const tools = "absolute top-4 z-30 flex items-center gap-2 start-[76px] m
 
 export const toolButton =
   "inline-flex h-10 items-center rounded-xl border-2 border-night bg-paper-strong text-[0.85rem] font-bold tracking-[0.01em] text-night shadow-[0_3px_0_var(--color-night)] transition-[transform,box-shadow] duration-100 ease-out [&:active:not(:disabled)]:translate-y-[3px] [&:active:not(:disabled)]:shadow-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+
+export const highlighted =
+  "rounded-[0.3em_0.15em_0.35em_0.1em] bg-[oklch(0.9_0.14_95_/_0.78)] px-[0.18em] text-inherit [box-decoration-break:clone] [-webkit-box-decoration-break:clone]";
+
+export const reading = "select-none font-sans text-[0.5em] font-semibold text-muted";
+
+export const lineBig = "flex items-start gap-3 text-[clamp(1.5rem,3.4vw,1.85rem)] font-bold leading-snug";
+
+export const marked = "mt-1 border-[2.5px] px-[clamp(14px,2.6vw,20px)] pb-4 pt-3";
+
+export const markLabel =
+  "m-0 mb-1.5 flex items-center gap-1.5 font-sans text-[0.74rem] font-bold uppercase tracking-[0.08em]";
+
+export const markTones = {
+  important: {
+    box: "border-sun-deep bg-[oklch(0.97_0.05_95)]",
+    label: "text-[oklch(0.42_0.09_75)]"
+  },
+  warning: {
+    box: "border-danger bg-[oklch(0.965_0.025_28)]",
+    label: "text-[oklch(0.45_0.16_28)]"
+  },
+  tip: {
+    box: "border-accent bg-[oklch(0.975_0.02_154)]",
+    label: "text-accent-ink"
+  }
+} as const;
+
+export const diagramMarked = "bg-[oklch(0.93_0.1_95)] animate-board-appear";
+
+export const tableWrap = "mt-4 overflow-x-auto";
+
+export const table =
+  "w-full table-fixed border-collapse text-start text-[clamp(1.02rem,2.3vw,1.22rem)] leading-snug";
+
+export const tableHead = "px-2.5 pb-1 pt-1 text-start align-bottom font-bold";
+
+export const tableRule = "block text-sun-deep";
+
+export const tableCell = "border-t border-line px-2.5 py-2 align-top";
+
+export const tableRowMarked = "bg-[oklch(0.93_0.1_95_/_0.62)]";
+
+export const mathSteps = "m-0 mt-5 grid list-none gap-4 p-0";
+
+export const mathStep = "flex flex-wrap items-baseline gap-x-5 gap-y-1";
+
+export const mathInk =
+  "max-w-full overflow-x-auto overflow-y-hidden font-sans text-[clamp(1.2rem,2.7vw,1.45rem)] text-night [&_.katex-display]:m-0! [&_.katex-display]:text-start! [&_.katex-display>.katex]:text-start!";
+
+export const mathPlain = "font-mono text-[1.05rem]";
+
+export const mathNote = "text-[clamp(1rem,2.2vw,1.15rem)] text-muted";
+
+export const graph = "relative mt-4 w-full";
+
+export const graphTick = "fill-muted font-sans text-[11.5px]";
+
+export const graphName = "fill-night font-hand text-[15px] font-bold";
+
+export const graphValue =
+  "fill-night stroke-paper-strong stroke-[4px] font-sans text-[12.5px] font-bold [paint-order:stroke] [stroke-linejoin:round] animate-board-appear";
+
+export const graphFormula = "m-0 mt-3 text-[clamp(1.15rem,2.5vw,1.35rem)] font-bold text-accent-ink";
+
+export const graphAxisName = "fill-muted font-sans text-[12px] font-semibold";
+
+export const graphBar = "text-[oklch(0.82_0.075_154)]";
+
+export const graphBarMarked = "text-sun";
+
+export const graphInk = "text-accent";
+
+export const sketchArea = "relative mx-auto mt-4 w-full";
+
+export const sketchLabel =
+  "absolute w-max max-w-[46%] -translate-x-1/2 -translate-y-1/2 text-center text-[clamp(0.95rem,2.2vw,1.15rem)] font-bold leading-[1.1]";
+
+export const sketchTones = {
+  normal: "text-night",
+  important: "text-[oklch(0.5_0.16_35)]",
+  faint: "text-muted"
+} as const;

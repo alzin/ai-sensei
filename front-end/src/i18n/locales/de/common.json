@@ -344,7 +344,11 @@
     "predictFirst": "Rate zuerst das Ergebnis, dann prüfe es.",
     "sayAnswer": "Sag deine Antwort laut.",
     "right": "Richtig",
-    "notYet": "Noch nicht ganz"
+    "notYet": "Noch nicht ganz",
+    "important": "Wichtig",
+    "warning": "Achtung",
+    "tip": "Tipp",
+    "graphData": "Diagrammdaten"
   },
   "voiceGuide": {
     "toggle": "Mit Sensei sprechen",

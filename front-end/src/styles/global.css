@@ -55,10 +55,11 @@
   --animate-drop-bob: drop-bob 1s ease-in-out infinite;
   --animate-drop-in: drop-in 200ms cubic-bezier(0.16, 1, 0.3, 1);
   --animate-drawer-in: drawer-in 200ms cubic-bezier(0.16, 1, 0.3, 1);
-  --animate-board-draw: board-draw 520ms ease-out both;
-  --animate-board-write: board-write 560ms cubic-bezier(0.3, 0, 0.2, 1) both;
-  --animate-board-write-rtl: board-write-rtl 560ms cubic-bezier(0.3, 0, 0.2, 1) both;
+  --animate-board-draw: board-draw 680ms ease-out both;
+  --animate-board-write: board-write 720ms cubic-bezier(0.3, 0, 0.2, 1) both;
+  --animate-board-write-rtl: board-write-rtl 720ms cubic-bezier(0.3, 0, 0.2, 1) both;
   --animate-board-pop: board-pop 320ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+  --animate-board-appear: board-appear 420ms ease-out both;
   --animate-progress-indeterminate: progress-indeterminate 1.15s cubic-bezier(0.65, 0, 0.35, 1) infinite;
   --animate-progress-sheen: progress-sheen 1.4s ease-in-out infinite;
 }
@@ -464,6 +465,27 @@
   }
 }
 
+.animate-board-draw {
+  animation-duration: var(--board-time, 680ms);
+}
+
+.animate-board-draw,
+.animate-board-write,
+.animate-board-write-rtl,
+.animate-board-appear {
+  animation-delay: var(--board-delay, 0ms);
+}
+
+@keyframes board-appear {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
 @keyframes board-draw {
   from {
     stroke-dashoffset: 1;
@@ -476,21 +498,21 @@
 
 @keyframes board-write {
   from {
-    clip-path: inset(-12% 100% -12% -3%);
+    clip-path: inset(-0.9em 100% -0.3em -3%);
   }
 
   to {
-    clip-path: inset(-12% -3% -12% -3%);
+    clip-path: inset(-0.9em -3% -0.3em -3%);
   }
 }
 
 @keyframes board-write-rtl {
   from {
-    clip-path: inset(-12% -3% -12% 100%);
+    clip-path: inset(-0.9em -3% -0.3em 100%);
   }
 
   to {
-    clip-path: inset(-12% -3% -12% -3%);
+    clip-path: inset(-0.9em -3% -0.3em -3%);
   }
 }
 
@@ -568,6 +590,28 @@
 
   .animate-spin-fast {
     animation: var(--animate-spin-fast) !important;
+  }
+
+  /* Board strokes are lesson content drawn in place, so they keep their order and pace. */
+  .animate-board-draw {
+    animation: var(--animate-board-draw) !important;
+    animation-duration: var(--board-time, 680ms) !important;
+    animation-delay: var(--board-delay, 0ms) !important;
+  }
+
+  .animate-board-write {
+    animation: var(--animate-board-write) !important;
+    animation-delay: var(--board-delay, 0ms) !important;
+  }
+
+  .animate-board-write-rtl {
+    animation: var(--animate-board-write-rtl) !important;
+    animation-delay: var(--board-delay, 0ms) !important;
+  }
+
+  .animate-board-appear {
+    animation: var(--animate-board-appear) !important;
+    animation-delay: var(--board-delay, 0ms) !important;
   }
 
   /* The teacher's face is feedback, not decoration: it is how a learner sees

@@ -47,7 +47,8 @@ function DocumentBoardComponent({
   const citations = highlight?.citations ?? [];
   const outline = useOutlineStore((s) => s.entries);
   const section = outline[currentEntryIndex(outline, visiblePage)]?.title;
-  const onBoard = useBoardStore((s) => s.view === "board" && s.blocks.length > 0);
+  const hasDrawings = useBoardStore((s) => s.blocks.length > 0);
+  const onBoard = useBoardStore((s) => s.view === "board") && hasDrawings;
 
   useEffect(() => () => useBoardStore.getState().clear(), []);
 
@@ -78,7 +79,7 @@ function DocumentBoardComponent({
         </div>
       )}
 
-      {onBoard ? <LessonBoard /> : null}
+      {hasDrawings ? <LessonBoard shown={onBoard} /> : null}
 
       <div className={tools}>
         <ContentsButton />

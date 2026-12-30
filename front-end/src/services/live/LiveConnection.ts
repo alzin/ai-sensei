@@ -15,6 +15,7 @@ export interface LiveToolCall {
 export interface LiveTurn {
   status: string;
   spokenText: string;
+  spokeAfterTools: boolean;
   toolCalls: LiveToolCall[];
   usage: LiveUsageReport | null;
 }
@@ -57,6 +58,7 @@ export class LiveConnection {
   private voice: MediaStreamTrack | null = null;
   private readonly watch = new LiveMicWatch((finding) => this.handlers.onMicIssue(finding));
   private spokenText = "";
+  private spokeAfterTools = false;
   private toolCalls: LiveToolCall[] = [];
 
   constructor(
@@ -328,9 +330,11 @@ export class LiveConnection {
         return;
       case "response.output_audio_transcript.delta":
         this.spokenText += text(event.delta);
+        this.spokeAfterTools = true;
         this.handlers.onTeacherWords(text(event.delta));
         return;
       case "response.function_call_arguments.done":
+        this.spokeAfterTools = false;
         this.toolCalls.push({
           callId: text(event.call_id),
           name: text(event.name),
@@ -365,10 +369,12 @@ export class LiveConnection {
     const turn: LiveTurn = {
       status: text(body.status),
       spokenText: this.spokenText,
+      spokeAfterTools: this.spokeAfterTools,
       toolCalls: this.toolCalls,
       usage: readUsage(body.usage)
     };
     this.spokenText = "";
+    this.spokeAfterTools = false;
     this.toolCalls = [];
     return turn;
   }

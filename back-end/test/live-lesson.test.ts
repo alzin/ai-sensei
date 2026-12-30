@@ -124,7 +124,17 @@ test("the live prompt teaches with the board and a predict, show, try loop", () 
     language: "en",
     lessonMaterial: "===== PAGE 3 =====\nwater"
   });
-  for (const tool of ["board_write", "board_diagram", "board_pattern", "board_code", "board_question"]) {
+  for (const tool of [
+    "board_write",
+    "board_diagram",
+    "board_pattern",
+    "board_code",
+    "board_question",
+    "board_table",
+    "board_math",
+    "board_graph",
+    "board_sketch"
+  ]) {
     assert.match(live, new RegExp(tool));
   }
   assert.match(live, /A NEW IDEA/);
@@ -157,8 +167,33 @@ test("every live tool the page can draw is offered to the teacher", () => {
     "board_pattern",
     "board_code",
     "board_question",
+    "board_table",
+    "board_math",
+    "board_graph",
+    "board_sketch",
     "end_lesson"
   ]);
+});
+
+test("the teacher is told to mark sparingly and to speak in the order she drew", () => {
+  const live = buildLiveTutorInstructions({
+    allowAsking: true,
+    teacher: "classic",
+    language: "en",
+    lessonMaterial: "===== PAGE 3 =====\nwater"
+  });
+  assert.match(live, /piece by piece/);
+  assert.match(live, /sparingly/);
+  assert.match(live, /Use only numbers that are in the material/);
+});
+
+test("every board tool with a list names its parts in the order they are explained", () => {
+  const described = JSON.stringify(LIVE_LESSON_TOOLS);
+  for (const name of ["board_table", "board_math", "board_sketch"]) {
+    const tool = LIVE_LESSON_TOOLS.find((candidate) => candidate.name === name);
+    assert.match(JSON.stringify(tool), /in the order you will explain them/);
+  }
+  assert.match(described, /counting from 1/);
 });
 
 test("the video teacher has her own name in the live prompt", () => {

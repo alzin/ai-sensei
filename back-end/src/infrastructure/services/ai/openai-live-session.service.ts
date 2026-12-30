@@ -2,7 +2,8 @@ import OpenAI from "openai";
 import type { EnvConfig } from "@/config/env.config";
 import {
   LIVE_CLIENT_SECRET_TTL_SECONDS,
-  LIVE_LESSON_TOOLS
+  LIVE_LESSON_TOOLS,
+  LIVE_MAX_OUTPUT_TOKENS
 } from "@/config/live-lesson.config";
 import { UpstreamError } from "@/domain/errors/app-error";
 import type {
@@ -43,7 +44,8 @@ export function buildLiveSessionConfig(
       output: { voice: request.voice }
     },
     tools: LIVE_LESSON_TOOLS,
-    tool_choice: "auto"
+    tool_choice: "auto",
+    max_output_tokens: LIVE_MAX_OUTPUT_TOKENS
   };
 }
 

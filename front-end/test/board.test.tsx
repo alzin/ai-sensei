@@ -45,7 +45,7 @@ describe("board blocks from the teacher's tool calls", () => {
 
   it("links diagram nodes by position or by name and drops broken links", () => {
     const { block } = draft(BOARD_TOOL_DIAGRAM, {
-      nodes: ["Spring", "Stream", "River", "Sea"],
+      nodes: ["Spring", "Stream", "River"],
       links: [
         { from: 1, to: 2, label: "flows down the long green valley slowly" },
         { from: "stream", to: "River" },

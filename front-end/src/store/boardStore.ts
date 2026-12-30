@@ -1,12 +1,15 @@
 import { create } from "zustand";
 import type { BoardBlock, RunProblem } from "@/lib/board/blocks";
+import { withSparingEmphasis } from "@/lib/board/emphasis";
 
 export type BoardView = "page" | "board";
 
 interface BoardState {
   blocks: BoardBlock[];
   view: BoardView;
-  add: (block: BoardBlock) => void;
+  shown: Record<string, number>;
+  add: (block: BoardBlock, paced?: boolean) => void;
+  reveal: (blockId: string, pieces: number) => void;
   choose: (blockId: string, choice: number) => void;
   setOutput: (blockId: string, output: string, problem: RunProblem) => void;
   show: (view: BoardView) => void;
@@ -16,7 +19,18 @@ interface BoardState {
 export const useBoardStore = create<BoardState>((set) => ({
   blocks: [],
   view: "page",
-  add: (block) => set((state) => ({ blocks: [...state.blocks, block], view: "board" })),
+  shown: {},
+  add: (block, paced = false) =>
+    set((state) => ({
+      blocks: [...state.blocks, withSparingEmphasis(block, state.blocks)],
+      view: "board",
+      shown: paced ? { ...state.shown, [block.id]: 1 } : state.shown
+    })),
+  reveal: (blockId, pieces) =>
+    set((state) => {
+      const current = state.shown[blockId];
+      return current === undefined || current >= pieces ? state : { shown: { ...state.shown, [blockId]: pieces } };
+    }),
   choose: (blockId, choice) =>
     set((state) => ({
       blocks: state.blocks.map((block) =>
@@ -30,5 +44,5 @@ export const useBoardStore = create<BoardState>((set) => ({
       )
     })),
   show: (view) => set({ view }),
-  clear: () => set({ blocks: [], view: "page" })
+  clear: () => set({ blocks: [], view: "page", shown: {} })
 }));

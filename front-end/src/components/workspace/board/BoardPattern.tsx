@@ -1,3 +1,4 @@
+import { useBoardPieces } from "@/hooks/useBoardPieces";
 import type { PatternBlock } from "@/lib/board/blocks";
 import { cx } from "@/lib/uiClasses";
 import {
@@ -11,31 +12,32 @@ import {
 import { BoardHeading, HEADING_MS } from "./BoardHeading";
 import { Written } from "./Sketch";
 
-const PART_MS = 380;
-const EXAMPLE_MS = 700;
+const PIECE_MS = 700;
 
 export function BoardPattern({ block }: { block: PatternBlock }) {
   const start = block.heading ? HEADING_MS : 0;
-  const afterParts = start + block.parts.length * PART_MS + 200;
+  const pieces = block.parts.length + block.examples.length;
+  const shown = useBoardPieces(block.id, pieces, PIECE_MS, start);
+  const examplesShown = Math.max(0, shown - block.parts.length);
   return (
     <>
       <BoardHeading text={block.heading} />
       <div className={patternRow} dir="auto">
-        {block.parts.map((part, index) => (
+        {block.parts.slice(0, shown).map((part, index) => (
           <Written
             key={index}
             text={part.text}
-            delayMs={start + index * PART_MS}
+            delayMs={index === 0 ? start : 0}
             className={part.slot ? cx(patternSlot, handEdge) : patternWord}
           />
         ))}
       </div>
-      {block.examples.length > 0 ? (
+      {examplesShown > 0 ? (
         <ul className={examples}>
-          {block.examples.map((example, index) => (
+          {block.examples.slice(0, examplesShown).map((example, index) => (
             <li key={index} className="flex items-start gap-2.5">
-              <Written text="→" delayMs={afterParts + index * EXAMPLE_MS} className={exampleMark} />
-              <Written text={example} delayMs={afterParts + index * EXAMPLE_MS + 120} />
+              <Written text="→" className={exampleMark} plain />
+              <Written text={example} delayMs={120} />
             </li>
           ))}
         </ul>

@@ -2,6 +2,7 @@ import type { CodeBlock, QuestionBlock, RunProblem } from "./blocks";
 
 export const BOARD_NOTE_PREFIX = "[Board]";
 export const BOARD_SHOWN = "shown";
+export const BOARD_NOT_SHOWN = "Not shown.";
 
 const PROBLEM_NOTES: Record<RunProblem, string> = {
   none: "",
@@ -23,6 +24,11 @@ export function codeShownNote(block: CodeBlock, output: string, problem: RunProb
   return output.trim()
     ? "Shown with your expected output. It was not run: only JavaScript runs on the board."
     : "Shown without output. It was not run: only JavaScript runs on the board.";
+}
+
+export function mathShownNote(unreadable: number[]): string {
+  if (unreadable.length === 0) return BOARD_SHOWN;
+  return `Shown, but step ${unreadable.join(" and ")} could not be drawn as math and appears as plain text. Use simple LaTeX next time.`;
 }
 
 export function learnerRevealedNote(output: string, problem: RunProblem): string {

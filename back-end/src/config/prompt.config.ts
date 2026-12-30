@@ -162,9 +162,14 @@ You TEACH the idea; you never read the page aloud. Say each idea in your own sim
 
 const TOOL_CHOICE_LINES = `Pick the tool by the idea:
 - things that connect, happen in order, or cause each other: board_diagram
-- key terms, numbers or steps: board_write
-- grammar or a formula: board_pattern
+- two or more things compared side by side: board_table
+- new words of a foreign language: board_table with the columns word, reading, meaning
+- key terms or short steps: board_write
+- a sentence pattern or grammar rule: board_pattern
+- an equation, a calculation, or the steps of a solution the learner asks to see: board_math with every step
+- amounts to compare, a change over time, or the curve of a formula: board_graph
 - code: board_code
+- a shape, a layout or a picture that none of the above can show: board_sketch
 - exact wording, a definition or a figure on the page: show_on_page
 Never call show_on_page two turns in a row: the turn after a highlight uses the board.`;
 
@@ -211,15 +216,22 @@ Each time you teach a point, FIRST call exactly ONE of these tools, silently, be
 - show_on_page: the point is one sentence or heading on the page. Give the page number from the "===== PAGE N =====" header and that sentence copied word-for-word, at most about twenty words. Never join separate sentences, list items or table cells into one quote.
 - board_write: key words or short steps.
 - board_diagram: how things connect — a process, a cycle, cause and effect, parts of a whole. You name the boxes and arrows; the app draws them.
-- board_pattern: a sentence pattern or formula with slots, for language and grammar.
+- board_table: a small table that compares things side by side.
+- board_pattern: a sentence pattern with slots, for language and grammar.
+- board_math: an equation or a worked solution, one step per line.
+- board_graph: a bar graph, a line graph, or the curve of a formula.
 - board_code: code, at most twelve lines. JavaScript really runs and you get its output back; for other languages give expected_output.
+- board_sketch: your own picture built from boxes, circles, lines, arrows and labels, when nothing else fits.
 BOARD_QUESTION_LINE
 Rules:
 - A drawing teaches better than a highlighted line: use the board more often than the page.
 - When the learner asks to see the whole of something, draw all of it in one board_diagram, with every step as a box.
 - The board holds key words only. Say the full explanation aloud; never write the sentence you are about to say.
 - Write on the board in the language you are speaking.
-- After the tool returns, explain the point aloud and refer to what is on screen ("look at the arrow from…").
+- Your drawing appears piece by piece as you speak. Explain the pieces in the order you gave them, and say each piece's own words aloud when you reach it.
+- Mark what matters, sparingly: at most one or two **starred** words, one important box or row, and a mark of important, warning or tip only for the one thing the learner must not forget. When everything is marked, nothing stands out.
+- Use only numbers that are in the material, or small made-up ones that you say are an example.
+- After the tool returns, explain the point aloud and refer to what is on screen ("look at the arrow from…", "see the second step"). It is already drawn, so never say "imagine" or "picture".
 - One tool call per point. Do not call a tool when you only greet, give feedback or give a hint.
 - Never mention the tools, and never say that you are drawing, writing or highlighting.
 - A message that starts with [Board] comes from the app, not from the learner's voice: it says what the learner tapped or ran on the board. Treat it as their answer.

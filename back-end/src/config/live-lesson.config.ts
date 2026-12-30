@@ -1,4 +1,5 @@
 export const LIVE_CLIENT_SECRET_TTL_SECONDS = 60;
+export const LIVE_MAX_OUTPUT_TOKENS = 2000;
 
 export const AVATAR_MAX_SESSION_SECONDS = 3600;
 export const AVATAR_MAX_IDLE_SECONDS = 300;
@@ -11,8 +12,17 @@ export const LIVE_TOOL_BOARD_DIAGRAM = "board_diagram";
 export const LIVE_TOOL_BOARD_PATTERN = "board_pattern";
 export const LIVE_TOOL_BOARD_CODE = "board_code";
 export const LIVE_TOOL_BOARD_QUESTION = "board_question";
+export const LIVE_TOOL_BOARD_TABLE = "board_table";
+export const LIVE_TOOL_BOARD_MATH = "board_math";
+export const LIVE_TOOL_BOARD_GRAPH = "board_graph";
+export const LIVE_TOOL_BOARD_SKETCH = "board_sketch";
 
 const BOARD_HEADING = { type: "string", description: "A title of a few words." };
+const SKETCH_TONE = {
+  type: "string",
+  enum: ["normal", "important", "faint"],
+  description: "important for the one shape the idea is about, faint for helper lines."
+};
 
 export const LIVE_LESSON_TOOLS: ReadonlyArray<Record<string, unknown>> = Object.freeze([
   {
@@ -50,9 +60,20 @@ export const LIVE_LESSON_TOOLS: ReadonlyArray<Record<string, unknown>> = Object.
         lines: {
           type: "array",
           items: { type: "string" },
-          description: "Two to six lines of a few words each. Key words, never full sentences from the page."
+          description:
+            "Two to six lines of a few words each. Key words, never full sentences from the page. " +
+            "Wrap the one or two words that matter most in **two stars**. " +
+            "For Japanese, give a kanji word its reading as {漢字|かんじ}."
         },
-        numbered: { type: "boolean", description: "True when the lines are steps in order." }
+        numbered: { type: "boolean", description: "True when the lines are steps in order." },
+        mark: {
+          type: "string",
+          enum: ["important", "warning", "tip"],
+          description:
+            "Leave this out in almost every call. Use important only for the single rule of the whole lesson, " +
+            "warning for a common mistake, tip for a shortcut."
+        },
+        big: { type: "boolean", description: "True only when there is exactly one line: a single key term or number, written large." }
       },
       required: ["lines"]
     }
@@ -84,6 +105,11 @@ export const LIVE_LESSON_TOOLS: ReadonlyArray<Record<string, unknown>> = Object.
             },
             required: ["from", "to"]
           }
+        },
+        important: {
+          type: "array",
+          items: { type: "integer" },
+          description: "Optional: positions of the one or two boxes to colour as the key ones, counting from 1."
         }
       },
       required: ["nodes", "links"]
@@ -158,12 +184,161 @@ export const LIVE_LESSON_TOOLS: ReadonlyArray<Record<string, unknown>> = Object.
           items: { type: "string" },
           description: "Two to four short choices. Leave out for an open question."
         },
-        correct: {
-          type: "integer",
-          description: "Position of the correct choice, counting from 1. Leave out when any choice is fine."
+        answer: {
+          type: "string",
+          description: "The correct choice, copied exactly from choices. Leave out when any choice is fine."
         }
       },
       required: ["question"]
+    }
+  },
+  {
+    type: "function",
+    name: LIVE_TOOL_BOARD_TABLE,
+    description:
+      "Draw a small table on the board to compare things side by side: two tenses, two tools, before and after, " +
+      "word and meaning. Call it first, before you speak about it.",
+    parameters: {
+      type: "object",
+      properties: {
+        heading: BOARD_HEADING,
+        columns: {
+          type: "array",
+          items: { type: "string" },
+          description: "Two to four column titles of one or two words."
+        },
+        rows: {
+          type: "array",
+          description: "Two to six rows in the order you will explain them.",
+          items: {
+            type: "object",
+            properties: {
+              c1: { type: "string", description: "The cell under the first column." },
+              c2: { type: "string", description: "The cell under the second column." },
+              c3: { type: "string", description: "The cell under the third column, when there is one." },
+              c4: { type: "string", description: "The cell under the fourth column, when there is one." }
+            },
+            required: ["c1", "c2"]
+          }
+        },
+        important_row: {
+          type: "integer",
+          description: "Optional: position of the one row to colour, counting from 1."
+        }
+      },
+      required: ["columns", "rows"]
+    }
+  },
+  {
+    type: "function",
+    name: LIVE_TOOL_BOARD_MATH,
+    description:
+      "Write an equation or a whole worked solution on the board in proper math notation. " +
+      "Put every step of the calculation in this one call, one step per item, from the starting equation to the answer. " +
+      "For mathematics, physics, chemistry and statistics. Call it first, before you speak about it.",
+    parameters: {
+      type: "object",
+      properties: {
+        heading: BOARD_HEADING,
+        steps: {
+          type: "array",
+          description: "One to six steps in the order you will explain them. A solution is never a single step.",
+          items: {
+            type: "object",
+            properties: {
+              math: {
+                type: "string",
+                description: "The step in simple LaTeX without dollar signs, such as x^2 + 3x = 10 or \\frac{a}{b}."
+              },
+              note: { type: "string", description: "Optional: two to five plain words on what happened in this step." }
+            },
+            required: ["math"]
+          }
+        }
+      },
+      required: ["steps"]
+    }
+  },
+  {
+    type: "function",
+    name: LIVE_TOOL_BOARD_GRAPH,
+    description:
+      "Draw a graph on the board. kind bar compares amounts, kind line shows change over time, " +
+      "kind function plots a curve from a formula in x. Call it first, before you speak about it.",
+    parameters: {
+      type: "object",
+      properties: {
+        heading: BOARD_HEADING,
+        kind: { type: "string", enum: ["bar", "line", "function"] },
+        labels: {
+          type: "array",
+          items: { type: "string" },
+          description: "For bar and line: two to eight short names, one per value."
+        },
+        values: {
+          type: "array",
+          items: { type: "number" },
+          description: "For bar and line: one number per label. Only numbers from the material or simple made-up ones."
+        },
+        expression: {
+          type: "string",
+          description:
+            "For function: the formula written with x, such as x^2 - 4, 2x + 1, sin(x) or sqrt(x). " +
+            "When the material uses another letter such as t, write x in its place."
+        },
+        x_from: { type: "number", description: "For function: where the curve starts. Default -5." },
+        x_to: { type: "number", description: "For function: where the curve ends. Default 5." },
+        x_label: { type: "string", description: "Optional: what the bottom axis measures." },
+        y_label: { type: "string", description: "Optional: what the side axis measures." },
+        unit: { type: "string", description: "Optional: a short unit shown after the values, such as % or km." },
+        important: {
+          type: "integer",
+          description: "Optional, for bar and line: position of the one value to colour, counting from 1."
+        }
+      },
+      required: ["kind"]
+    }
+  },
+  {
+    type: "function",
+    name: LIVE_TOOL_BOARD_SKETCH,
+    description:
+      "Draw your own picture from simple shapes when no other board tool fits: a triangle with its sides named, " +
+      "forces on an object, a network of computers, layers, a map. The board is 100 wide and 60 high; " +
+      "x grows to the right and y grows downward. Call it first, before you speak about it.",
+    parameters: {
+      type: "object",
+      properties: {
+        heading: BOARD_HEADING,
+        shapes: {
+          type: "array",
+          description:
+            "Two to twenty shapes in the order you will explain them. Keep everything between 5 and 95 across, 5 and 55 down, " +
+            "and leave room so labels do not overlap.",
+          items: {
+            type: "object",
+            properties: {
+              shape: { type: "string", enum: ["box", "circle", "line", "arrow", "polygon", "text"] },
+              x: { type: "number", description: "Left edge of a box, centre of a circle or text, start of a line or arrow." },
+              y: { type: "number", description: "Top edge of a box, centre of a circle or text, start of a line or arrow." },
+              x2: { type: "number", description: "End of a line or arrow." },
+              y2: { type: "number", description: "End of a line or arrow." },
+              width: { type: "number", description: "Width of a box." },
+              height: { type: "number", description: "Height of a box." },
+              radius: { type: "number", description: "Radius of a circle." },
+              points: {
+                type: "array",
+                items: { type: "number" },
+                description: "Corners of a polygon as x, y, x, y and so on."
+              },
+              text: { type: "string", description: "One to three words: the label inside a box or circle, or the text itself." },
+              tone: SKETCH_TONE
+            },
+            required: ["shape"]
+          }
+        }
+      },
+      required: ["shapes"]
     }
   },
   {
