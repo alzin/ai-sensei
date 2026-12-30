@@ -20,6 +20,7 @@
     "axios": "^1.16.1",
     "i18next": "^26.3.1",
     "i18next-browser-languagedetector": "^8.2.1",
+    "katex": "^0.19.5",
     "lucide-react": "^1.16.0",
     "onnxruntime-web": "^1.27.0",
     "pdfjs-dist": "^5.7.284",
@@ -27,6 +28,7 @@
     "react-dom": "^19.2.6",
     "react-i18next": "^17.0.8",
     "react-router-dom": "^7.18.0",
+    "roughjs": "^4.6.6",
     "simli-client": "3.2.1",
     "zustand": "^5.0.13"
   },

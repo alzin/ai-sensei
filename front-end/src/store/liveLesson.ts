@@ -12,9 +12,14 @@ import {
   PRESENCE_CHECK_AFTER_ROUNDS,
   PRESENCE_PROMPT
 } from "@/lib/constants";
+import { boardBlockFromTool, isBoardTool } from "@/lib/board/blocks";
+import { unreadableSteps } from "@/lib/board/math";
+import { pieceTexts } from "@/lib/board/pieces";
+import { BOARD_NOT_SHOWN, BOARD_SHOWN, codeShownNote, mathShownNote } from "@/lib/board/teacherNotes";
 import { LESSON_TEXT_OFFERED } from "@/lib/lessonText";
 import { pagesChangedPrompt, settingsChangedPrompt } from "@/lib/liveRestartPrompt";
 import { lessonTeacher, videoTeacherChosen } from "@/lib/teacherVideo";
+import { BoardPacer } from "@/services/live/BoardPacer";
 import { LiveCaptionPacer } from "@/services/live/LiveCaptionPacer";
 import {
   LiveConnection,
@@ -35,6 +40,8 @@ import {
 } from "@/services/liveApi";
 import { unlockAudioPlayback } from "@/services/speech/audioUnlock";
 import type { ChatMessage } from "@/types";
+import { settleCodeOutput } from "./boardCode";
+import { useBoardStore } from "./boardStore";
 import { useChatStore } from "./chatStore";
 import { useDocumentStore } from "./documentStore";
 import { useSessionStore } from "./sessionStore";
@@ -84,6 +91,7 @@ class LiveLesson {
   private endAfterAudio = false;
   private farewellPending = false;
   private responseActive = false;
+  private redrawAsked = false;
   private startingResponse = false;
   private discardingTurn = false;
   private resumeOnUnpause = false;
@@ -97,6 +105,9 @@ class LiveLesson {
   private warmLimit: number | null = null;
   private readonly captions = new LiveCaptionPacer((caption) =>
     useSpeechStore.setState({ caption })
+  );
+  private readonly boardPacer = new BoardPacer((blockId, pieces) =>
+    useBoardStore.getState().reveal(blockId, pieces)
   );
 
   isSupported(): boolean {
@@ -134,6 +145,7 @@ class LiveLesson {
     const generation = this.generation;
     const session = useSessionStore.getState();
     session.setError(null);
+    if (openingPrompt === GREETING_PROMPT) useBoardStore.getState().clear();
     this.beginThinking();
 
     const connection = new LiveConnection(this.outputElement(), {
@@ -267,9 +279,11 @@ class LiveLesson {
     this.endAfterAudio = false;
     this.farewellPending = false;
     this.responseActive = false;
+    this.redrawAsked = false;
     this.discardingTurn = false;
     this.resumeOnUnpause = false;
     this.captions.reset();
+    this.boardPacer.finish();
   }
 
   private fail(message: string): void {
@@ -362,6 +376,7 @@ class LiveLesson {
     this.audioPlaying = false;
     this.keepLessonOpen();
     this.captions.reset();
+    this.boardPacer.finish();
     useSpeechStore.setState({ isSpeaking: false });
   }
 
@@ -440,6 +455,7 @@ class LiveLesson {
 
   private teacherWords(delta: string): void {
     if (!delta || this.discardingTurn) return;
+    this.boardPacer.words(delta);
     if (LESSON_TEXT_OFFERED) this.captions.push(delta);
     const id = this.assistantId;
     if (!id) return;
@@ -475,6 +491,7 @@ class LiveLesson {
       this.audioPlaying = true;
       useSpeechStore.setState({ isSpeaking: true });
       this.captions.audioStarted();
+      this.boardPacer.audioStarted();
       return;
     }
     this.audioPlaying = false;
@@ -482,9 +499,11 @@ class LiveLesson {
     if (state === "cleared") {
       teacherVideo.skip();
       this.captions.reset();
+      this.boardPacer.finish();
       return;
     }
     this.captions.audioFinished();
+    this.boardPacer.audioFinished();
     if (this.endAfterAudio) {
       this.finishLesson();
       return;
@@ -519,13 +538,28 @@ class LiveLesson {
       this.endWhenSpoken(spoke);
       return;
     }
-    if (completed && shown.length > 0) {
+    const drawn = turn.toolCalls.filter((call) => isBoardTool(call.name));
+    if (drawn.length > 0) {
+      const generation = this.generation;
+      void this.drawOnBoard(connection, drawn).then((allShown) => {
+        if (!completed || generation !== this.generation) return;
+        const redraw = !allShown && !this.redrawAsked;
+        this.redrawAsked = redraw;
+        if (redraw) connection.requestResponse();
+        else if (!turn.spokeAfterTools) connection.requestSpeech();
+      });
+      if (completed) return;
+    } else if (completed && !turn.spokeAfterTools && shown.length > 0) {
       connection.requestSpeech();
       return;
     }
 
     useChatStore.setState({ isStreaming: false });
     if (turn.status === "cancelled") return;
+    if (turn.status === "incomplete" && !spoke) {
+      connection.requestSpeech();
+      return;
+    }
     this.closeAssistantMessage();
     if (turn.status === "failed") {
       useSessionStore.getState().setError("The teacher could not respond.");
@@ -534,10 +568,35 @@ class LiveLesson {
     if (!this.isTeacherAudible()) this.teacherFinished();
   }
 
+  private async drawOnBoard(connection: LiveConnection, calls: LiveToolCall[]): Promise<boolean> {
+    let allShown = true;
+    for (const call of calls) {
+      const result = await this.boardResult(call);
+      if (result.startsWith(BOARD_NOT_SHOWN)) allShown = false;
+      connection.answerToolCall(call.callId, result);
+    }
+    return allShown;
+  }
+
+  private async boardResult(call: LiveToolCall): Promise<string> {
+    const draft = boardBlockFromTool(call.name, call.arguments, call.callId);
+    if (!draft.block) return `${BOARD_NOT_SHOWN} ${draft.problem} Call the tool again with this fixed.`;
+    const pieces = pieceTexts(draft.block);
+    const paced = pieces !== null && pieces.length > 1;
+    useBoardStore.getState().add(draft.block, paced);
+    if (paced) this.boardPacer.follow(draft.block.id, pieces);
+    if (draft.block.kind === "math") return mathShownNote(await unreadableSteps(draft.block.steps));
+    if (draft.block.kind !== "code") return BOARD_SHOWN;
+    if (draft.block.predict) return codeShownNote(draft.block, "", "none", false);
+    const outcome = await settleCodeOutput(draft.block);
+    return codeShownNote(draft.block, outcome.output, outcome.problem, outcome.ran);
+  }
+
   private showOnPage(call: LiveToolCall): void {
     const target = parseShowOnPage(call);
     const loaded = useDocumentStore.getState().loadedDocument;
     if (!target || !loaded) return;
+    useBoardStore.getState().show("page");
     const generation = this.generation;
     const assistantId = this.assistantId;
     void resolveLiveHighlight({

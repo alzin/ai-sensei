@@ -49,6 +49,15 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
       });
   };
 
+  const showPageDialog = (draft: number[] | null): void => {
+    if (!get().callMode) {
+      useChatStore.getState().abort();
+      useSpeechStore.getState().stopSpeaking();
+    }
+    set({ pageDialogOpen: true, pageDialogDraft: draft });
+    prewarmListening();
+  };
+
   const prepareAndProceed = async (): Promise<void> => {
     const documentId = useDocumentStore.getState().loadedDocument?.document.id;
     const updating = get().callMode;
@@ -101,6 +110,7 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
     hasIntroduced: false,
     selectedPages: [1],
     pageDialogOpen: false,
+    pageDialogDraft: null,
     preparingPages: false,
     prepareError: null,
     teacherAsks: true,
@@ -214,18 +224,13 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
         return;
       }
 
-      set({ pageDialogOpen: true });
+      set({ pageDialogOpen: true, pageDialogDraft: null });
       prewarmListening();
     },
 
-    openPageDialog: () => {
-      if (!get().callMode) {
-        useChatStore.getState().abort();
-        useSpeechStore.getState().stopSpeaking();
-      }
-      set({ pageDialogOpen: true });
-      prewarmListening();
-    },
+    openPageDialog: () => showPageDialog(null),
+
+    openPageDialogFor: (pages) => showPageDialog(pages),
 
     closePageDialog: () => {
       if (!get().pageDialogOpen) return;

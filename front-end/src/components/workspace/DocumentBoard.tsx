@@ -1,7 +1,15 @@
 import { memo, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { currentEntryIndex } from "@/lib/documentOutline";
 import { cx } from "@/lib/uiClasses";
+import { useBoardStore } from "@/store/boardStore";
+import { useOutlineStore } from "@/store/outlineStore";
+import { tools } from "@/styles/components/workspace/board";
 import type { DocumentReference } from "@/types";
+import { BoardViewSwitch } from "@/components/workspace/board/BoardViewSwitch";
+import { LessonBoard } from "@/components/workspace/board/LessonBoard";
+import { ContentsButton } from "@/components/workspace/contents/ContentsButton";
+import { ContentsPanel } from "@/components/workspace/contents/ContentsPanel";
 import { PdfViewer } from "@/components/workspace/pdf/PdfViewer";
 import type { PdfLoadProgress } from "@/hooks/pdf-viewer/usePdfDocument";
 
@@ -37,6 +45,12 @@ function DocumentBoardComponent({
   }, [isPdf, onReady]);
 
   const citations = highlight?.citations ?? [];
+  const outline = useOutlineStore((s) => s.entries);
+  const section = outline[currentEntryIndex(outline, visiblePage)]?.title;
+  const hasDrawings = useBoardStore((s) => s.blocks.length > 0);
+  const onBoard = useBoardStore((s) => s.view === "board") && hasDrawings;
+
+  useEffect(() => () => useBoardStore.getState().clear(), []);
 
   return (
     <div
@@ -65,11 +79,22 @@ function DocumentBoardComponent({
         </div>
       )}
 
+      {hasDrawings ? <LessonBoard shown={onBoard} /> : null}
+
+      <div className={tools}>
+        <ContentsButton />
+        <BoardViewSwitch />
+      </div>
+      <ContentsPanel visiblePage={visiblePage} />
+
       <span
-        className="pointer-events-none absolute bottom-3 start-3 z-20 rounded-md bg-[oklch(0.2_0.02_277/0.62)] px-2.5 py-1 text-[0.8rem] font-semibold text-white backdrop-blur-sm [-webkit-backdrop-filter:blur(4px)] max-[919px]:bottom-[calc(env(safe-area-inset-bottom)+18px)]"
+        dir="auto"
+        hidden={onBoard}
+        className="pointer-events-none absolute bottom-3 start-3 z-20 max-w-[min(72%,560px)] truncate rounded-md bg-[oklch(0.2_0.02_277/0.62)] px-2.5 py-1 text-[0.8rem] font-semibold text-white backdrop-blur-sm [-webkit-backdrop-filter:blur(4px)] max-[919px]:bottom-[calc(env(safe-area-inset-bottom)+18px)]"
         aria-live="polite"
       >
         {t("workspace.page", { page: visiblePage })}
+        {section ? ` · ${section}` : null}
       </span>
     </div>
   );

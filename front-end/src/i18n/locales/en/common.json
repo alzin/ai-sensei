@@ -178,7 +178,11 @@
       "modeLive": "Live conversation",
       "modeLiveHint": "Talk naturally and interrupt anytime",
       "liveUnavailable": "Live lessons can't start right now. Please try again in a few minutes.",
-      "liveUnsupported": "This browser can't run live lessons. Please open AI Sensei in an up-to-date Chrome, Edge, Safari or Firefox."
+      "liveUnsupported": "This browser can't run live lessons. Please open AI Sensei in an up-to-date Chrome, Edge, Safari or Firefox.",
+      "pickBy": "How to pick your pages",
+      "byContents": "Contents",
+      "byNumbers": "Page numbers",
+      "sectionLonger": "This section runs to page {{end}}. We start with its first {{max}} pages."
     },
     "preparing": {
       "startTitle": "Preparing your lesson",
@@ -311,6 +315,41 @@
     "openingDocument": "Opening document",
     "loadingPdf": "Loading PDF…",
     "page": "Page {{page}}"
+  },
+  "contents": {
+    "title": "Contents",
+    "open": "Open the contents",
+    "close": "Close the contents",
+    "search": "Find a chapter or topic",
+    "noMatch": "Nothing in the contents matches “{{query}}”.",
+    "expand": "Show the sections inside {{title}}",
+    "collapse": "Hide the sections inside {{title}}",
+    "learn": "Learn this section: {{title}}",
+    "learnShort": "Learn this section",
+    "hint": "Tap a title to jump there. Tap the cap to learn that section.",
+    "hintFromHeadings": "Built from the headings in your document. Tap a title to jump there, or the cap to learn that section."
+  },
+  "board": {
+    "title": "Board",
+    "page": "Page",
+    "showBoard": "Show the teacher's board",
+    "showPage": "Show the page",
+    "code": "Code",
+    "output": "Output",
+    "expectedOutput": "Expected output",
+    "noOutput": "Nothing was printed.",
+    "stopped": "Stopped: it ran for too long.",
+    "cannotRun": "This code can't be run in this browser.",
+    "run": "Run",
+    "showOutput": "Show the output",
+    "predictFirst": "Guess the result first, then check.",
+    "sayAnswer": "Say your answer out loud.",
+    "right": "Correct",
+    "notYet": "Not quite",
+    "important": "Important",
+    "warning": "Watch out",
+    "tip": "Tip",
+    "graphData": "Graph data"
   },
   "voiceGuide": {
     "toggle": "Talk to Sensei",
