@@ -4,7 +4,11 @@ export interface TutorInstructionOptions {
   readonly teacher?: "classic" | "human";
 }
 
-export interface LiveTutorInstructionOptions extends TutorInstructionOptions {
+export type LiveTeacher = "classic" | "human" | "video";
+
+export interface LiveTutorInstructionOptions {
+  readonly allowAsking: boolean;
+  readonly teacher?: LiveTeacher;
   readonly language: string;
   readonly lessonMaterial: string;
 }
@@ -125,9 +129,17 @@ When you reply in Arabic, follow these rules:
    The marks are only for the words you say out loud, never for a quote.
 `;
 
-const femaleTeacherBlock = `
-You are a woman, and your name is Mira. In a language that marks gender (Arabic, German, and others), use the feminine forms when you talk about yourself.
+function femaleTeacherBlock(name: string): string {
+  return `
+You are a woman, and your name is ${name}. In a language that marks gender (Arabic, German, and others), use the feminine forms when you talk about yourself.
 `;
+}
+
+const TEACHER_IDENTITY: Readonly<Record<LiveTeacher, string>> = Object.freeze({
+  classic: "",
+  human: femaleTeacherBlock("Mira"),
+  video: femaleTeacherBlock("Emi")
+});
 
 const liveLanguageBlock = `
 Reply in the same language the learner speaks to you in. Stay in that language for the whole turn.
@@ -172,7 +184,7 @@ function startLanguageBlock(language: string): string {
 
 export function buildLiveTutorInstructions(options: LiveTutorInstructionOptions): string {
   const rulesBlock = options.allowAsking ? askingRulesBlock : lectureRulesBlock;
-  const identityBlock = options.teacher === "human" ? femaleTeacherBlock : "";
+  const identityBlock = TEACHER_IDENTITY[options.teacher ?? "classic"];
   return (
     [
       personaBlock,
@@ -194,6 +206,6 @@ export function buildTutorInstructions(options: TutorInstructionOptions): string
   const modeBlock = options.allowAsking
     ? askingRulesBlock + askingMarkersBlock
     : lectureRulesBlock + lectureEndingBlock;
-  const identityBlock = options.teacher === "human" ? femaleTeacherBlock : "";
+  const identityBlock = TEACHER_IDENTITY[options.teacher ?? "classic"];
   return [personaBlock, identityBlock, languageBlock, modeBlock, deliveryBlock].join("\n").trim() + "\n";
 }

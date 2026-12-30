@@ -8,10 +8,15 @@ import {
   liveUsageValidation
 } from "@/infrastructure/http/validations/live.validation";
 
+export function buildPublicLiveRoutes(controller: LiveController): Router {
+  const router = Router();
+  router.get("/live/config", asyncHandler(controller.config));
+  return router;
+}
+
 export function buildLiveRoutes(controller: LiveController): Router {
   const router = Router();
 
-  router.get("/live/config", asyncHandler(controller.config));
   router.post("/live/session", liveSessionValidation, asyncHandler(controller.session));
   router.post("/live/avatar", asyncHandler(controller.avatar));
   router.post("/live/highlight", liveHighlightValidation, asyncHandler(controller.highlight));

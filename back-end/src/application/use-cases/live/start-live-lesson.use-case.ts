@@ -1,4 +1,4 @@
-import { buildLiveTutorInstructions } from "@/config/prompt.config";
+import { buildLiveTutorInstructions, type LiveTeacher } from "@/config/prompt.config";
 import { NotFoundError } from "@/domain/errors/app-error";
 import { buildLessonMaterial } from "@/domain/logic/lesson-material";
 import { normalizeLessonPages } from "@/domain/logic/lesson-page-selection";
@@ -16,7 +16,7 @@ export interface StartLiveLessonInput {
   readonly selectedPages: number[];
   readonly language: string;
   readonly teacherAsks?: boolean;
-  readonly teacher?: "classic" | "human";
+  readonly teacher?: LiveTeacher;
 }
 
 export interface LiveVoices {
@@ -63,7 +63,7 @@ export class StartLiveLessonUseCase {
 
     const credentials = await this.sessions.createSession({
       instructions,
-      voice: teacher === "human" ? this.voices.female : this.voices.default,
+      voice: teacher === "classic" ? this.voices.default : this.voices.female,
       language: input.language
     });
 

@@ -15,7 +15,7 @@ import { TutorRestingState } from "../TutorRestingState";
 import { deriveOrbState, deriveStatusLabelKey } from "./status";
 import { useMicDialog } from "@/hooks/teacher/useMicDialog";
 import { useThinkingCue } from "@/hooks/teacher/useThinkingCue";
-import { useSessionStore } from "@/store/sessionStore";
+import { useVideoTeacherStage } from "@/hooks/teacher/useVideoTeacherStage";
 import { useSpeechStore } from "@/store/speechStore";
 import { useVoiceStore } from "@/store/voiceStore";
 import { useTranslation } from "react-i18next";
@@ -70,8 +70,8 @@ export function TeacherPanel({
   const isPaused = useSpeechStore((s) => s.agentPaused);
   const isPreparing = useSpeechStore((s) => s.speechPending);
   const hearingTrouble = useVoiceStore((s) => s.hearingTrouble);
-  const teacherVideo = useSessionStore((s) => s.teacherVideo);
-  const teacherJoining = teacherVideo === "starting";
+  const videoStage = useVideoTeacherStage();
+  const teacherJoining = videoStage === "joining";
 
   const status = {
     isStreaming,
@@ -92,7 +92,7 @@ export function TeacherPanel({
 
   return (
     <div className="relative grid h-full min-h-0 w-full flex-1 grid-rows-[auto_auto_minmax(0,1fr)_auto] place-items-center gap-[clamp(14px,2.2vh,26px)] px-3 pb-1 pt-[clamp(60px,8vh,72px)]">
-      {teacherVideo !== "off" ? (
+      {videoStage !== "hidden" ? (
         <TeacherVideoFrame state={orbState} joining={teacherJoining} />
       ) : (
         <TeacherAvatar state={orbState} hands pointing={isPointing} />

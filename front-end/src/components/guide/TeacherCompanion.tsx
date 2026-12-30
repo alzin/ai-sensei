@@ -2,6 +2,10 @@ import { Mic } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AvatarFace } from "@/components/workspace/teacher/TeacherAvatar/AvatarFace";
+import { VideoTeacherFace } from "@/components/workspace/teacher/TeacherAvatar/VideoTeacherFace";
+import { useLiveAvailability } from "@/hooks/teacher/useLiveAvailability";
+import { videoTeacherPicked, videoTeacherWelcomes } from "@/lib/teacherVideo";
+import { liveLesson } from "@/store/liveLesson";
 import { useGuideStore } from "@/store/guideStore";
 import { useSessionStore } from "@/store/sessionStore";
 import { toGuideLanguage } from "@/voice-guide/commands";
@@ -22,6 +26,12 @@ export function TeacherCompanion({ mode }: TeacherCompanionProps) {
   const { t, i18n } = useTranslation();
   const savedLook = useSessionStore((s) => s.teacherLook);
   const teacher = mode === "landing" ? LANDING_TEACHER : savedLook;
+  const onVideo = useSessionStore((s) =>
+    mode === "landing"
+      ? videoTeacherWelcomes(s, liveLesson.isSupported())
+      : videoTeacherPicked(s, liveLesson.isSupported())
+  );
+  useLiveAvailability();
   const enabled = useGuideStore((s) => s.enabled);
   const setEnabled = useGuideStore((s) => s.setEnabled);
   const line = useGuideStore((s) => s.line);
@@ -120,13 +130,17 @@ export function TeacherCompanion({ mode }: TeacherCompanionProps) {
         title={label}
         className="pointer-events-auto relative h-[92px] w-[80px] shrink-0 animate-float-soft overflow-hidden rounded-3xl border-2 border-night bg-night shadow-[0_5px_0_var(--color-night)] transition-transform duration-150 hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:translate-y-[3px] active:shadow-none"
       >
-        <AvatarFace
-          headAnimation={speaking ? "animate-head-talk" : "animate-head-tilt"}
-          speaking={speaking}
-          thinking={false}
-          state={listening ? "listening" : "ready"}
-          look={teacher}
-        />
+        {onVideo ? (
+          <VideoTeacherFace closeUp />
+        ) : (
+          <AvatarFace
+            headAnimation={speaking ? "animate-head-talk" : "animate-head-tilt"}
+            speaking={speaking}
+            thinking={false}
+            state={listening ? "listening" : "ready"}
+            look={teacher}
+          />
+        )}
         {listening ? (
           <span className="absolute end-1.5 top-1.5 h-2.5 w-2.5 animate-pulse rounded-full bg-sun" aria-hidden />
         ) : null}

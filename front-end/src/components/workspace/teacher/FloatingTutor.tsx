@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { cx } from "@/lib/uiClasses";
 import { useDraggable } from "@/hooks/useDraggable";
 import { usePointingCue } from "@/hooks/usePointingCue";
-import { useSessionStore } from "@/store/sessionStore";
+import { useVideoTeacherStage } from "@/hooks/teacher/useVideoTeacherStage";
 import type { AvatarState } from "@/types";
 import {
   face,
@@ -33,7 +33,7 @@ export function FloatingTutor({ state, thinking = false }: FloatingTutorProps) {
   }));
 
   const ready = pos !== null;
-  const teacherVideo = useSessionStore((s) => s.teacherVideo);
+  const videoStage = useVideoTeacherStage();
   const pointing = usePointingCue() && state === "speaking";
 
   return (
@@ -53,8 +53,8 @@ export function FloatingTutor({ state, thinking = false }: FloatingTutorProps) {
 
       <div className={cx(ring, dragging && "scale-[1.04]", ringByState[state])}>
         <div className={face}>
-          {teacherVideo !== "off" ? (
-            <TeacherVideoScreen joining={teacherVideo === "starting"} className="h-full w-full" />
+          {videoStage !== "hidden" ? (
+            <TeacherVideoScreen joining={videoStage === "joining"} className="h-full w-full" />
           ) : (
             <TeacherAvatar state={state} className="w-[116%]" />
           )}

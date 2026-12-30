@@ -13,7 +13,7 @@ import {
   PRESENCE_PROMPT
 } from "@/lib/constants";
 import { pagesChangedPrompt, settingsChangedPrompt } from "@/lib/liveRestartPrompt";
-import { videoTeacherChosen } from "@/lib/teacherVideo";
+import { lessonTeacher, videoTeacherChosen } from "@/lib/teacherVideo";
 import { LiveCaptionPacer } from "@/services/live/LiveCaptionPacer";
 import {
   LiveConnection,
@@ -155,7 +155,7 @@ class LiveLesson {
         selectedPages: session.selectedPages,
         language: session.speechLanguage,
         teacherAsks: session.teacherAsks,
-        teacher: session.teacherLook
+        teacher: lessonTeacher(session)
       });
       if (generation !== this.generation) return;
       this.connection = connection;

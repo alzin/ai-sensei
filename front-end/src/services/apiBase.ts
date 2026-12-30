@@ -36,7 +36,7 @@ function refreshOnce(): Promise<void> {
 
 type RetriableConfig = InternalAxiosRequestConfig & { _retried?: boolean };
 
-const NO_REFRESH_ON_401 = ["/api/auth/refresh", "/api/auth/logout"];
+const NO_REFRESH_ON_401 = ["/api/auth/refresh", "/api/auth/logout", "/api/live/config"];
 
 api.interceptors.response.use(
   (response) => response,

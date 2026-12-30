@@ -1,9 +1,5 @@
 import type { SimliClient } from "simli-client";
-import {
-  LIVE_TEACHER_VIDEO_FACE_AFTER_MS,
-  LIVE_TEACHER_VIDEO_FROZEN_CHECKS,
-  LIVE_TEACHER_VIDEO_WATCH_MS
-} from "@/lib/constants";
+import { LIVE_TEACHER_VIDEO_FROZEN_CHECKS, LIVE_TEACHER_VIDEO_WATCH_MS } from "@/lib/constants";
 import { unlockAudioPlayback } from "@/services/speech/audioUnlock";
 import { TeacherVoiceTap } from "./TeacherVoiceTap";
 
@@ -14,9 +10,6 @@ function release(client: SimliClient): void {
   void leaked?.close().catch(() => { });
 }
 
-const FACE_KEY = "teacherVideoFace";
-const FACE_SIZE = 256;
-const FACE_QUALITY = 0.72;
 const SCREEN_CLASS = "h-full w-full object-cover";
 const BACKSTAGE_CLASS = "pointer-events-none fixed left-0 top-0 h-px w-px overflow-hidden opacity-0";
 
@@ -28,7 +21,6 @@ export class TeacherVideo {
   private connecting: SimliClient | null = null;
   private tap: TeacherVoiceTap | null = null;
   private watchdog: number | null = null;
-  private faceTimer: number | null = null;
   private attempt = 0;
 
   showIn(stage: HTMLElement): void {
@@ -53,14 +45,6 @@ export class TeacherVideo {
       return;
     }
     unlockAudioPlayback(speaker);
-  }
-
-  rememberedFace(): string | null {
-    try {
-      return window.localStorage.getItem(FACE_KEY);
-    } catch {
-      return null;
-    }
   }
 
   async start(sessionToken: string, onLost: () => void): Promise<boolean> {
@@ -103,7 +87,6 @@ export class TeacherVideo {
     live.on("stop", lost);
     live.on("error", lost);
     this.watch(lost);
-    this.faceTimer = window.setTimeout(() => this.rememberFace(), LIVE_TEACHER_VIDEO_FACE_AFTER_MS);
     return true;
   }
 
@@ -134,35 +117,6 @@ export class TeacherVideo {
     if (this.screenElement) this.screenElement.srcObject = null;
     if (this.watchdog !== null) window.clearInterval(this.watchdog);
     this.watchdog = null;
-    if (this.faceTimer !== null) window.clearTimeout(this.faceTimer);
-    this.faceTimer = null;
-  }
-
-  private rememberFace(): void {
-    const screen = this.screen();
-    const side = Math.min(screen.videoWidth, screen.videoHeight);
-    if (side === 0) return;
-    try {
-      const canvas = document.createElement("canvas");
-      canvas.width = FACE_SIZE;
-      canvas.height = FACE_SIZE;
-      canvas
-        .getContext("2d")
-        ?.drawImage(
-          screen,
-          (screen.videoWidth - side) / 2,
-          (screen.videoHeight - side) / 2,
-          side,
-          side,
-          0,
-          0,
-          FACE_SIZE,
-          FACE_SIZE
-        );
-      window.localStorage.setItem(FACE_KEY, canvas.toDataURL("image/jpeg", FACE_QUALITY));
-    } catch {
-      // storage is full or blocked: the next lesson starts without a remembered face
-    }
   }
 
   private watch(onGone: () => void): void {
