@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { cx } from "@/lib/uiClasses";
 import { useDraggable } from "@/hooks/useDraggable";
 import { usePointingCue } from "@/hooks/usePointingCue";
+import { useSessionStore } from "@/store/sessionStore";
 import type { AvatarState } from "@/types";
 import {
   face,
@@ -14,6 +15,7 @@ import {
   thinkingPill
 } from "@/styles/components/workspace/teacher/floatingTutor";
 import { TeacherAvatar } from "./TeacherAvatar";
+import { TeacherVideoScreen } from "./TeacherAvatar/TeacherVideoScreen";
 import { ThinkingDots } from "./TeacherPanel/ThinkingDots";
 
 const STORAGE_KEY = "tutorPuckPos";
@@ -31,6 +33,7 @@ export function FloatingTutor({ state, thinking = false }: FloatingTutorProps) {
   }));
 
   const ready = pos !== null;
+  const teacherOnScreen = useSessionStore((s) => s.teacherVideo === "on");
   const pointing = usePointingCue() && state === "speaking";
 
   return (
@@ -50,7 +53,11 @@ export function FloatingTutor({ state, thinking = false }: FloatingTutorProps) {
 
       <div className={cx(ring, dragging && "scale-[1.04]", ringByState[state])}>
         <div className={face}>
-          <TeacherAvatar state={state} className="w-[116%]" />
+          {teacherOnScreen ? (
+            <TeacherVideoScreen className="h-full w-full" />
+          ) : (
+            <TeacherAvatar state={state} className="w-[116%]" />
+          )}
 
           <span className={cx(grip, dragging && "opacity-70")} aria-hidden>
             <GripVertical size={14} />

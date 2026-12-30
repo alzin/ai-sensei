@@ -8,9 +8,12 @@ import {
   LIVE_PAGES_CHANGED_PROMPT,
   LIVE_RESUME_PROMPT,
   LIVE_SETTINGS_CHANGED_PROMPT,
+  LIVE_TEACHER_VIDEO_LAG_MS,
+  LIVE_TEACHER_VIDEO_START_MS,
   PRESENCE_CHECK_AFTER_ROUNDS,
   PRESENCE_PROMPT
 } from "@/lib/constants";
+import { videoTeacherChosen } from "@/lib/teacherVideo";
 import { LiveCaptionPacer } from "@/services/live/LiveCaptionPacer";
 import {
   LiveConnection,
@@ -20,8 +23,10 @@ import {
   type LiveToolCall,
   type LiveTurn
 } from "@/services/live/LiveConnection";
+import { teacherVideo } from "@/services/live/TeacherVideo";
 import {
   createLiveSession,
+  createTeacherVideoSession,
   reportLiveHealth,
   reportLiveUsage,
   resolveLiveHighlight,
@@ -62,6 +67,12 @@ function parseShowOnPage(call: LiveToolCall): { pageNumber: number; quote: strin
   }
 }
 
+function tooLate(): Promise<false> {
+  return new Promise((resolve) => {
+    window.setTimeout(() => resolve(false), LIVE_TEACHER_VIDEO_START_MS);
+  });
+}
+
 class LiveLesson {
   private output: HTMLAudioElement | null = null;
   private connection: LiveConnection | null = null;
@@ -78,6 +89,9 @@ class LiveLesson {
   private farewellTimer: number | null = null;
   private hearingTimer: number | null = null;
   private healthReports = 0;
+  private videoRun = 0;
+  private videoStarting: Promise<boolean> | null = null;
+  private lateAudioTimers: number[] = [];
   private readonly captions = new LiveCaptionPacer((caption) =>
     useSpeechStore.setState({ caption })
   );
@@ -88,6 +102,21 @@ class LiveLesson {
 
   unlock(): void {
     unlockAudioPlayback(this.outputElement());
+    if (videoTeacherChosen(useSessionStore.getState())) teacherVideo.unlock();
+  }
+
+  warmUpTeacherVideo(): void {
+    if (!useDocumentStore.getState().loadedDocument) return;
+    void this.startTeacherVideo(videoTeacherChosen(useSessionStore.getState()));
+  }
+
+  releaseTeacherVideo(): void {
+    this.videoRun += 1;
+    this.videoStarting = null;
+    teacherVideo.stop();
+    if (useSessionStore.getState().teacherVideo !== "off") {
+      useSessionStore.setState({ teacherVideo: "off" });
+    }
   }
 
   async start(openingPrompt: string = GREETING_PROMPT): Promise<void> {
@@ -106,13 +135,15 @@ class LiveLesson {
       onLearnerTranscript: (itemId, text) => this.learnerTranscript(itemId, text),
       onTeacherThinking: () => this.teacherThinking(),
       onTeacherWords: (delta) => this.teacherWords(delta),
-      onTeacherAudio: (state) => this.teacherAudio(state),
+      onTeacherAudio: (state) => this.teacherAudioSent(state),
+      onTeacherVoice: () => this.showTeacherOnVideo(connection),
       onTeacherTurn: (turn) => this.teacherTurn(turn),
       onMicIssue: (issue) => this.micIssue(issue),
       onServerError: (code) => this.report("error", code),
       onClosed: (reason) => this.fail(CLOSED_MESSAGES[reason])
     });
 
+    const videoReady = this.startTeacherVideo(videoTeacherChosen(session));
     try {
       const credentials = await createLiveSession({
         documentId: loaded.document.id,
@@ -136,6 +167,9 @@ class LiveLesson {
       return;
     }
 
+    await videoReady;
+    if (generation !== this.generation) return;
+    this.showTeacherOnVideo(connection);
     connection.setMicEnabled(!useVoiceStore.getState().micMuted);
     useVoiceStore.setState({ isListening: true, isUserSpeaking: false, isTranscribing: false });
     this.sendText(openingPrompt, { hidden: true });
@@ -156,6 +190,7 @@ class LiveLesson {
 
   stop(): void {
     this.teardown();
+    this.releaseTeacherVideo();
     useChatStore.setState({
       isStreaming: false,
       messages: useChatStore.getState().messages.filter((message) => message.content.trim())
@@ -216,6 +251,7 @@ class LiveLesson {
     this.generation += 1;
     this.clearContinueTimer();
     this.clearFarewellTimer();
+    this.clearLateAudio();
     this.clearHearingTrouble();
     this.report("summary");
     this.healthReports = 0;
@@ -237,8 +273,12 @@ class LiveLesson {
     session.setError(message);
   }
 
+  private isTeacherAudible(): boolean {
+    return this.audioPlaying || this.lateAudioTimers.length > 0;
+  }
+
   private isTeacherBusy(): boolean {
-    return this.audioPlaying || this.responseActive;
+    return this.isTeacherAudible() || this.responseActive;
   }
 
   private beginThinking(): void {
@@ -254,7 +294,61 @@ class LiveLesson {
     return true;
   }
 
+  private startTeacherVideo(wanted: boolean): Promise<boolean> {
+    if (!wanted) {
+      this.releaseTeacherVideo();
+      return Promise.resolve(false);
+    }
+    if (teacherVideo.isOn()) return Promise.resolve(true);
+    if (this.videoStarting) return this.videoStarting;
+    const starting = this.openTeacherVideo().finally(() => {
+      if (this.videoStarting === starting) this.videoStarting = null;
+    });
+    this.videoStarting = starting;
+    return starting;
+  }
+
+  private async openTeacherVideo(): Promise<boolean> {
+    const run = this.videoRun;
+    useSessionStore.setState({ teacherVideo: "starting" });
+    const on = await Promise.race([this.connectTeacherVideo(run), tooLate()]);
+    if (run !== this.videoRun) return false;
+    if (!on) {
+      this.releaseTeacherVideo();
+      return false;
+    }
+    useSessionStore.setState({ teacherVideo: "on" });
+    return true;
+  }
+
+  private async connectTeacherVideo(run: number): Promise<boolean> {
+    try {
+      const sessionToken = await createTeacherVideoSession();
+      if (sessionToken === null || run !== this.videoRun) return false;
+      return await teacherVideo.start(sessionToken, () => this.teacherVideoLost());
+    } catch {
+      return false;
+    }
+  }
+
+  private teacherVideoLost(): void {
+    this.releaseTeacherVideo();
+    this.connection?.setOutputMuted(false);
+  }
+
+  private showTeacherOnVideo(connection: LiveConnection): void {
+    const voice = connection.teacherVoice();
+    if (!voice || !teacherVideo.isOn()) return;
+    if (!teacherVideo.follow(voice)) {
+      this.teacherVideoLost();
+      return;
+    }
+    connection.setOutputMuted(true);
+  }
+
   private silenceTeacher(): void {
+    teacherVideo.skip();
+    this.clearLateAudio();
     this.audioPlaying = false;
     this.keepLessonOpen();
     this.captions.reset();
@@ -346,6 +440,25 @@ class LiveLesson {
     this.patchMessage(id, { content: spoken + joint + delta });
   }
 
+  private teacherAudioSent(state: LiveAudioState): void {
+    if (state === "cleared") this.clearLateAudio();
+    const heardAtOnce = !teacherVideo.isOn() && this.lateAudioTimers.length === 0;
+    if (state === "cleared" || heardAtOnce) {
+      this.teacherAudio(state);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      this.lateAudioTimers = this.lateAudioTimers.filter((pending) => pending !== timer);
+      this.teacherAudio(state);
+    }, LIVE_TEACHER_VIDEO_LAG_MS);
+    this.lateAudioTimers.push(timer);
+  }
+
+  private clearLateAudio(): void {
+    this.lateAudioTimers.forEach((timer) => window.clearTimeout(timer));
+    this.lateAudioTimers = [];
+  }
+
   private teacherAudio(state: LiveAudioState): void {
     if (state === "started") {
       if (this.discardingTurn) return;
@@ -357,6 +470,7 @@ class LiveLesson {
     this.audioPlaying = false;
     useSpeechStore.setState({ isSpeaking: false });
     if (state === "cleared") {
+      teacherVideo.skip();
       this.captions.reset();
       return;
     }
@@ -407,7 +521,7 @@ class LiveLesson {
       useSessionStore.getState().setError("The teacher could not respond.");
       return;
     }
-    if (!this.audioPlaying) this.teacherFinished();
+    if (!this.isTeacherAudible()) this.teacherFinished();
   }
 
   private showOnPage(call: LiveToolCall): void {
@@ -429,7 +543,7 @@ class LiveLesson {
 
   private endWhenSpoken(spoke: boolean): void {
     useChatStore.setState({ isStreaming: false });
-    if (!spoke && !this.audioPlaying) {
+    if (!spoke && !this.isTeacherAudible()) {
       this.finishLesson();
       return;
     }

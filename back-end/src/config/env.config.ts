@@ -22,6 +22,8 @@ export type EnvConfig = {
   OPENAI_REALTIME_MODEL: string;
   OPENAI_REALTIME_TRANSCRIBE_MODEL: string;
   LIVE_LESSON_ONLY: boolean;
+  SIMLI_API_KEY: string;
+  SIMLI_FACE_ID: string;
   TUTOR_LOG_VERBOSE: boolean;
   DEFAULT_PAGE_EXTRACTION_BATCH_SIZE: number;
   MAX_PAGE_EXTRACTION_ATTEMPTS: number;
@@ -124,6 +126,8 @@ export const ENV_CONFIG: Readonly<EnvConfig> = Object.freeze({
   OPENAI_REALTIME_MODEL: (getEnv("OPENAI_REALTIME_MODEL") || "").trim(),
   OPENAI_REALTIME_TRANSCRIBE_MODEL: (getEnv("OPENAI_REALTIME_TRANSCRIBE_MODEL") || "").trim(),
   LIVE_LESSON_ONLY: bool(getEnv("LIVE_LESSON_ONLY"), false),
+  SIMLI_API_KEY: (getEnv("SIMLI_API_KEY") || "").trim(),
+  SIMLI_FACE_ID: (getEnv("SIMLI_FACE_ID") || "").trim(),
 
   TUTOR_LOG_VERBOSE: bool(
     getEnv("TUTOR_LOG_VERBOSE"),

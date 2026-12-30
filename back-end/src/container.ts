@@ -19,6 +19,7 @@ import { StreamChatUseCase } from "@/application/use-cases/chat/stream-chat.use-
 import { RecordLiveHealthUseCase } from "@/application/use-cases/live/record-live-health.use-case";
 import { RecordLiveUsageUseCase } from "@/application/use-cases/live/record-live-usage.use-case";
 import { ResolveLiveHighlightUseCase } from "@/application/use-cases/live/resolve-live-highlight.use-case";
+import { StartAvatarSessionUseCase } from "@/application/use-cases/live/start-avatar-session.use-case";
 import { StartLiveLessonUseCase } from "@/application/use-cases/live/start-live-lesson.use-case";
 import { TranscribeAudioUseCase } from "@/application/use-cases/transcription/transcribe-audio.use-case";
 import { CostTracker } from "@/application/services/cost-tracker";
@@ -79,6 +80,7 @@ import { DocumentsController } from "@/infrastructure/http/controllers/documents
 import { ChatController } from "@/infrastructure/http/controllers/chat.controller";
 import { LiveController } from "@/infrastructure/http/controllers/live.controller";
 import { OpenAiLiveSessionService } from "@/infrastructure/services/ai/openai-live-session.service";
+import { SimliAvatarSessionService } from "@/infrastructure/services/ai/simli-avatar-session.service";
 import { TranscriptionController } from "@/infrastructure/http/controllers/transcription.controller";
 import { AuthController } from "@/infrastructure/http/controllers/auth.controller";
 import { InternalController } from "@/infrastructure/http/controllers/internal.controller";
@@ -291,6 +293,8 @@ export async function buildContainer(): Promise<Container> {
   );
   const recordLiveUsage = new RecordLiveUsageUseCase(liveSessionService, costTracker);
   const recordLiveHealth = new RecordLiveHealthUseCase(logger);
+  const avatarSessionService = new SimliAvatarSessionService(ENV_CONFIG);
+  const startAvatarSession = new StartAvatarSessionUseCase(avatarSessionService, liveSessionService, logger);
   const transcribeAudio = new TranscribeAudioUseCase(
     transcriptionService,
     costTracker,
@@ -323,11 +327,16 @@ export async function buildContainer(): Promise<Container> {
     ),
     chat: new ChatController(streamChat),
     live: new LiveController(
-      { enabled: liveSessionService.enabled, only: ENV_CONFIG.LIVE_LESSON_ONLY },
+      {
+        enabled: liveSessionService.enabled,
+        only: ENV_CONFIG.LIVE_LESSON_ONLY,
+        avatar: liveSessionService.enabled && avatarSessionService.enabled
+      },
       startLiveLesson,
       resolveLiveHighlight,
       recordLiveUsage,
-      recordLiveHealth
+      recordLiveHealth,
+      startAvatarSession
     ),
     transcription: new TranscriptionController(transcribeAudio),
     auth: new AuthController(

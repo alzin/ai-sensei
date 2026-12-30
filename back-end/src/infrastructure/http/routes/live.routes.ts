@@ -13,6 +13,7 @@ export function buildLiveRoutes(controller: LiveController): Router {
 
   router.get("/live/config", asyncHandler(controller.config));
   router.post("/live/session", liveSessionValidation, asyncHandler(controller.session));
+  router.post("/live/avatar", asyncHandler(controller.avatar));
   router.post("/live/highlight", liveHighlightValidation, asyncHandler(controller.highlight));
   router.post("/live/usage", liveUsageValidation, asyncHandler(controller.usage));
   router.post("/live/health", liveHealthValidation, asyncHandler(controller.health));

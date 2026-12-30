@@ -1,4 +1,4 @@
-import type { LessonMode, SpeechLanguage, TeacherLook } from "@/types";
+import type { LessonMode, SpeechLanguage, TeacherLook, TeacherVideoStatus } from "@/types";
 
 export interface UiSlice {
   error: string | null;
@@ -6,6 +6,9 @@ export interface UiSlice {
   showTranscript: boolean;
   showCaption: boolean;
   teacherLook: TeacherLook;
+  teacherOnVideo: boolean;
+  videoTeacherAvailable: boolean;
+  teacherVideo: TeacherVideoStatus;
   lessonMode: LessonMode;
   liveAvailable: boolean;
   liveOnly: boolean;
@@ -17,7 +20,7 @@ export interface UiSlice {
   toggleTranscript: () => void;
   setTranscript: (open: boolean) => void;
   toggleCaption: () => void;
-  setTeacherLook: (look: TeacherLook) => void;
+  setTeacherLook: (look: TeacherLook, onVideo?: boolean) => void;
   setLessonMode: (mode: LessonMode) => void;
   loadLiveAvailability: () => Promise<void>;
   setSpeechLanguage: (speechLanguage: SpeechLanguage) => void;

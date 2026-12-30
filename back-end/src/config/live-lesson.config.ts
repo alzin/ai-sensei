@@ -1,5 +1,9 @@
 export const LIVE_CLIENT_SECRET_TTL_SECONDS = 60;
 
+export const AVATAR_MAX_SESSION_SECONDS = 3600;
+export const AVATAR_MAX_IDLE_SECONDS = 300;
+export const AVATAR_TOKEN_TIMEOUT_MS = 10_000;
+
 export const LIVE_TOOL_SHOW_ON_PAGE = "show_on_page";
 export const LIVE_TOOL_END_LESSON = "end_lesson";
 

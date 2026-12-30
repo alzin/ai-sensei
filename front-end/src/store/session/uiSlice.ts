@@ -8,6 +8,9 @@ export const createUiSlice: StateCreator<SessionStore, [], [], UiSlice> = (set, 
   showTranscript: false,
   showCaption: true,
   teacherLook: "human",
+  teacherOnVideo: false,
+  videoTeacherAvailable: false,
+  teacherVideo: "off",
   lessonMode: "classic",
   liveAvailable: false,
   liveOnly: false,
@@ -24,15 +27,20 @@ export const createUiSlice: StateCreator<SessionStore, [], [], UiSlice> = (set, 
   toggleTranscript: () => set((s) => ({ showTranscript: !s.showTranscript })),
   setTranscript: (showTranscript) => set({ showTranscript }),
   toggleCaption: () => set((s) => ({ showCaption: !s.showCaption })),
-  setTeacherLook: (teacherLook) => set({ teacherLook }),
+  setTeacherLook: (teacherLook, teacherOnVideo = false) => set({ teacherLook, teacherOnVideo }),
   setLessonMode: (lessonMode) => set({ lessonMode }),
   loadLiveAvailability: async () => {
     const config = await fetchLiveConfig();
     if (!config) {
-      set({ liveAvailable: false });
+      set({ liveAvailable: false, videoTeacherAvailable: false });
       return;
     }
-    set({ liveAvailable: config.enabled, liveOnly: config.only, liveConfigKnown: true });
+    set({
+      liveAvailable: config.enabled,
+      liveOnly: config.only,
+      liveConfigKnown: true,
+      videoTeacherAvailable: config.videoTeacher
+    });
   },
   setSpeechLanguage: (speechLanguage) => set({ speechLanguage })
 });

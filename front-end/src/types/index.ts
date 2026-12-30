@@ -5,6 +5,7 @@ export type MessageRole = "user" | "assistant";
 export type CaptionSpeaker = "teacher" | "user";
 export type TeacherLook = "classic" | "human";
 export type LessonMode = "classic" | "live";
+export type TeacherVideoStatus = "off" | "starting" | "on";
 export type AvatarState = "idle" | "idle-call" | "listening" | "thinking" | "speaking";
 
 export interface DocumentRecord {

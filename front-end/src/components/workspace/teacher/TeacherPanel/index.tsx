@@ -3,6 +3,7 @@ import { MicPermissionDialog } from "../MicPermissionDialog";
 import { PagePreparingDialog } from "../PagePreparingDialog";
 import { PageSelectionDialog } from "../PageSelectionDialog";
 import { TeacherAvatar } from "../TeacherAvatar";
+import { TeacherVideoFrame } from "../TeacherAvatar/TeacherVideoFrame";
 import { QuickReplies } from "../QuickReplies";
 import { usePointingCue } from "@/hooks/usePointingCue";
 import { SessionControlBar } from "@/components/workspace/controls/SessionControlBar";
@@ -14,6 +15,7 @@ import { TutorRestingState } from "../TutorRestingState";
 import { deriveOrbState, deriveStatusLabelKey } from "./status";
 import { useMicDialog } from "@/hooks/teacher/useMicDialog";
 import { useThinkingCue } from "@/hooks/teacher/useThinkingCue";
+import { useSessionStore } from "@/store/sessionStore";
 import { useSpeechStore } from "@/store/speechStore";
 import { useVoiceStore } from "@/store/voiceStore";
 import { useTranslation } from "react-i18next";
@@ -68,6 +70,7 @@ export function TeacherPanel({
   const isPaused = useSpeechStore((s) => s.agentPaused);
   const isPreparing = useSpeechStore((s) => s.speechPending);
   const hearingTrouble = useVoiceStore((s) => s.hearingTrouble);
+  const teacherOnScreen = useSessionStore((s) => s.teacherVideo === "on");
 
   const status = {
     isStreaming,
@@ -86,7 +89,11 @@ export function TeacherPanel({
 
   return (
     <div className="relative grid h-full min-h-0 w-full flex-1 grid-rows-[auto_auto_minmax(0,1fr)_auto] place-items-center gap-[clamp(14px,2.2vh,26px)] px-3 pb-1 pt-[clamp(60px,8vh,72px)]">
-      <TeacherAvatar state={orbState} hands pointing={isPointing} />
+      {teacherOnScreen ? (
+        <TeacherVideoFrame state={orbState} />
+      ) : (
+        <TeacherAvatar state={orbState} hands pointing={isPointing} />
+      )}
 
       <div className="text-center">
         <h2 className="m-0 text-[1.15rem] font-bold tracking-[0.01em]">{t("teacher.title")}</h2>
