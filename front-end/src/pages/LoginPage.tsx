@@ -19,6 +19,7 @@ import { BrandLockup } from "@/components/common/BrandMark";
 import { LanguageSwitcher } from "@/components/common/LanguageSwitcher";
 import { GoogleMark } from "./login/GoogleMark";
 import { LessonDemo } from "./login/LessonDemo";
+import { PrivateTeacherSection } from "./login/PrivateTeacherSection";
 import { useAuthErrorUrlCleanup } from "./login/useAuthErrorUrlCleanup";
 
 const artFrame =
@@ -158,6 +159,8 @@ export function LoginPage() {
             ))}
           </ol>
         </section>
+
+        <PrivateTeacherSection className={cx(container, "py-10 sm:py-14")} titleClassName={sectionTitle} />
 
         <section className={cx(container, "py-10 sm:py-14")} aria-labelledby="why-title">
           <h2 id="why-title" className={sectionTitle}>{t("landing.whyTitle")}</h2>
