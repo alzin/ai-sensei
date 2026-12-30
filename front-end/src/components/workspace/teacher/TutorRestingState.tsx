@@ -1,6 +1,8 @@
 import { TriangleAlert, Mail } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cx } from "@/lib/uiClasses";
+import { liveLesson } from "@/store/liveLesson";
+import { useSessionStore } from "@/store/sessionStore";
 import {
   alertIcon,
   cardBase,
@@ -21,6 +23,8 @@ interface TutorRestingStateProps {
 
 export function TutorRestingState({ variant = "panel", className }: TutorRestingStateProps) {
   const { t } = useTranslation();
+  const liveOnly = useSessionStore((s) => s.liveOnly);
+  const browserCannotRunLive = liveOnly && !liveLesson.isSupported();
 
   return (
     <div
@@ -28,14 +32,18 @@ export function TutorRestingState({ variant = "panel", className }: TutorResting
       aria-live="polite"
       className={cx(cardBase, variant === "overlay" ? cardOverlay : cardPanel, className)}
     >
-      <span className={status}>
-        <span className={statusDot} />
-        {t("teacher.unavailable.status")}
-      </span>
+      {browserCannotRunLive ? null : (
+        <span className={status}>
+          <span className={statusDot} />
+          {t("teacher.unavailable.status")}
+        </span>
+      )}
 
       <div className="flex flex-col items-center gap-1.5">
         <TriangleAlert className={alertIcon} aria-hidden="true" />
-        <p className={message}>{t("teacher.unavailable.message")}</p>
+        <p className={message}>
+          {t(browserCannotRunLive ? "dialogs.pages.liveUnsupported" : "teacher.unavailable.message")}
+        </p>
       </div>
 
       <a

@@ -6,6 +6,7 @@ import {
   PRESENCE_CHECK_AFTER_ROUNDS,
   PRESENCE_PROMPT
 } from "@/lib/constants";
+import i18n from "@/i18n";
 import { prepareLessonPages } from "@/services/documentsApi";
 import { useChatStore } from "../chatStore";
 import { useDocumentStore } from "../documentStore";
@@ -16,15 +17,26 @@ import { haltCall } from "./teardown";
 import type { CallSlice, SessionStore } from "./types";
 
 export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (set, get) => {
+  let liveConfigLoad: Promise<void> = Promise.resolve();
+
+  const liveReady = (): boolean => get().liveAvailable && liveLesson.isSupported();
 
   const prefersLive = (): boolean =>
-    get().lessonMode === "live" && get().liveAvailable && liveLesson.isSupported();
+    (get().liveOnly || get().lessonMode === "live") && liveReady();
+
+  const startBlocker = (): string | null => {
+    if (!get().liveConfigKnown) return i18n.t("dialogs.pages.liveUnavailable");
+    if (!get().liveOnly || liveReady()) return null;
+    return liveLesson.isSupported()
+      ? i18n.t("dialogs.pages.liveUnavailable")
+      : i18n.t("dialogs.pages.liveUnsupported");
+  };
 
   const prewarmListening = (): void => {
-    void get()
+    liveConfigLoad = get()
       .loadLiveAvailability()
       .then(() => {
-        if (!get().pageDialogOpen || get().callMode || prefersLive()) return;
+        if (!get().pageDialogOpen || get().callMode || get().liveOnly || prefersLive()) return;
         void useVoiceStore.getState().prewarm();
       });
   };
@@ -52,7 +64,6 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
     }
 
     if (updating) {
-      useSpeechStore.getState().resumeThinkingCue();
       if (get().liveCall) liveLesson.restart("pages");
       return;
     }
@@ -215,9 +226,17 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
       set({ selectedPages: cleaned, pageDialogOpen: false, prepareError: null });
 
       if (!updating) {
-        set({ liveCall: prefersLive() });
         useSpeechStore.getState().unlockAudio();
-        if (get().liveCall) liveLesson.unlock();
+        liveLesson.unlock();
+        const documentId = useDocumentStore.getState().loadedDocument?.document.id;
+        await liveConfigLoad;
+        if (useDocumentStore.getState().loadedDocument?.document.id !== documentId) return;
+        const blocker = startBlocker();
+        if (blocker) {
+          set({ error: blocker });
+          return;
+        }
+        set({ liveCall: prefersLive() });
         const granted = await useVoiceStore.getState().requestPermission();
         if (!granted) return;
       }

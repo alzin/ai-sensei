@@ -88,7 +88,6 @@ export const useChatStore = create<ChatStore>((set, get) => {
       const session = useSessionStore.getState();
       session.setError(null);
       session.setPendingQuestion(null);
-      useSpeechStore.getState().resumeThinkingCue();
       set({ isStreaming: true, turnId: get().turnId + 1 });
 
       const userMessage: ChatMessage = {
@@ -129,7 +128,6 @@ export const useChatStore = create<ChatStore>((set, get) => {
           if (attempt > 0) {
             useSpeechStore.getState().stopSpeaking();
             patchAssistant(assistantId, { content: "", reference: null });
-            useSpeechStore.getState().resumeThinkingCue();
           }
 
           try {

@@ -7,17 +7,21 @@ import { useSessionStore } from "@/store/sessionStore";
 import { toGuideLanguage } from "@/voice-guide/commands";
 import { playGuideLine, stopGuideAudio } from "@/voice-guide/guideAudio";
 import { HUMAN_ONLY_LINES, type GuideLine } from "@/voice-guide/lines";
+import type { TeacherLook } from "@/types";
 
 interface TeacherCompanionProps {
   mode: "landing" | "library";
 }
+
+const LANDING_TEACHER: TeacherLook = "human";
 
 const bubble =
   "relative mb-3 max-w-[min(300px,calc(100vw-128px))] rounded-2xl rounded-ee-md border-2 border-night bg-paper-strong px-3.5 py-2.5 shadow-[0_4px_0_var(--color-night)]";
 
 export function TeacherCompanion({ mode }: TeacherCompanionProps) {
   const { t, i18n } = useTranslation();
-  const teacher = useSessionStore((s) => s.teacherLook);
+  const savedLook = useSessionStore((s) => s.teacherLook);
+  const teacher = mode === "landing" ? LANDING_TEACHER : savedLook;
   const enabled = useGuideStore((s) => s.enabled);
   const setEnabled = useGuideStore((s) => s.setEnabled);
   const line = useGuideStore((s) => s.line);

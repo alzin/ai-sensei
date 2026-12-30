@@ -152,7 +152,9 @@
       "modeClassic": "Abwechselnd",
       "modeClassicHint": "Du sprichst, dann antwortet der Lehrer",
       "modeLive": "Live-Gespräch",
-      "modeLiveHint": "Sprich natürlich und unterbrich jederzeit"
+      "modeLiveHint": "Sprich natürlich und unterbrich jederzeit",
+      "liveUnavailable": "Live-Lektionen können gerade nicht starten. Bitte versuche es in ein paar Minuten noch einmal.",
+      "liveUnsupported": "Dieser Browser unterstützt keine Live-Lektionen. Bitte öffne AI Sensei in einem aktuellen Chrome, Edge, Safari oder Firefox."
     },
     "preparing": {
       "startTitle": "Deine Lektion wird vorbereitet",

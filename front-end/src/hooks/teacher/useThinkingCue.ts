@@ -1,5 +1,4 @@
-import { useEffect, useState } from "react";
-import { thinkingSound } from "@/services/speech/thinkingSound";
+import { useState } from "react";
 import { useChatStore } from "@/store/chatStore";
 import type { CallStatus } from "@/types";
 
@@ -21,15 +20,5 @@ export function useThinkingCue(status: CallStatus): boolean {
     setSpoke(true);
   }
 
-  const isThinking =
-    callMode && !isPaused && working && !isSpeaking && !spoke;
-
-  useEffect(() => {
-    if (isThinking) thinkingSound.start();
-    else thinkingSound.stop();
-  }, [isThinking]);
-
-  useEffect(() => () => thinkingSound.stop(), []);
-
-  return isThinking;
+  return callMode && !isPaused && working && !isSpeaking && !spoke;
 }

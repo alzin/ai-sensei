@@ -1,6 +1,5 @@
 import { create } from "zustand";
 import { SpeechEngine } from "@/services/speech";
-import { thinkingSound } from "@/services/speech/thinkingSound";
 import type { SpeechCaption, SpeechSession } from "@/types";
 import { liveLesson } from "./liveLesson";
 
@@ -10,7 +9,6 @@ interface SpeechStore {
   agentPaused: boolean;
   caption: SpeechCaption | null;
   unlockAudio: () => void;
-  resumeThinkingCue: () => void;
   stopSpeaking: () => void;
   clearCaption: () => void;
   createSpeechSession: () => SpeechSession;
@@ -32,12 +30,7 @@ export const useSpeechStore = create<SpeechStore>((set, get) => {
     agentPaused: false,
     caption: null,
 
-    unlockAudio: () => {
-      engine.unlock();
-      thinkingSound.unlock();
-    },
-
-    resumeThinkingCue: () => thinkingSound.unlock(),
+    unlockAudio: () => engine.unlock(),
 
     stopSpeaking: () => engine.stopSpeaking(),
 

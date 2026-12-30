@@ -1,5 +1,5 @@
 import type { StateCreator } from "zustand";
-import { fetchLiveAvailability } from "@/services/liveApi";
+import { fetchLiveConfig } from "@/services/liveApi";
 import type { SessionStore, UiSlice } from "./types";
 
 export const createUiSlice: StateCreator<SessionStore, [], [], UiSlice> = (set, get) => ({
@@ -7,9 +7,11 @@ export const createUiSlice: StateCreator<SessionStore, [], [], UiSlice> = (set, 
   speechLanguage: "",
   showTranscript: false,
   showCaption: true,
-  teacherLook: "classic",
+  teacherLook: "human",
   lessonMode: "classic",
   liveAvailable: false,
+  liveOnly: false,
+  liveConfigKnown: false,
   pendingQuestion: null,
 
   setError: (error) => set({ error }),
@@ -25,7 +27,12 @@ export const createUiSlice: StateCreator<SessionStore, [], [], UiSlice> = (set, 
   setTeacherLook: (teacherLook) => set({ teacherLook }),
   setLessonMode: (lessonMode) => set({ lessonMode }),
   loadLiveAvailability: async () => {
-    set({ liveAvailable: await fetchLiveAvailability() });
+    const config = await fetchLiveConfig();
+    if (!config) {
+      set({ liveAvailable: false });
+      return;
+    }
+    set({ liveAvailable: config.enabled, liveOnly: config.only, liveConfigKnown: true });
   },
   setSpeechLanguage: (speechLanguage) => set({ speechLanguage })
 });
