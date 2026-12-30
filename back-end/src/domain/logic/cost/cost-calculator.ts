@@ -1,7 +1,13 @@
 import type { AiUsage } from "@/domain/services/ai-usage";
-import type { ModelRate } from "./model-rate";
+import type { ModelRate, TokenRate } from "./model-rate";
 import { DEFAULT_RATE } from "./model-rate";
 import type { Logger } from "@/domain/services/logger";
+
+interface TokenCounts {
+  readonly inputTokens: number;
+  readonly outputTokens: number;
+  readonly cachedInputTokens?: number;
+}
 
 export class CostCalculator {
   private readonly warnedModels = new Set<string>();
@@ -13,13 +19,19 @@ export class CostCalculator {
 
   usd(usage: AiUsage): number {
     const rate = this.pricing[usage.model] ?? this.fallback(usage.model);
-    const cached = Math.min(usage.cachedInputTokens ?? 0, usage.inputTokens);
-    const freshInput = usage.inputTokens - cached;
+    const text = CostCalculator.tokensUsd(usage, rate);
+    const audio = usage.audio ? CostCalculator.tokensUsd(usage.audio, rate.audio ?? rate) : 0;
+    return text + audio;
+  }
+
+  private static tokensUsd(counts: TokenCounts, rate: TokenRate): number {
+    const cached = Math.min(counts.cachedInputTokens ?? 0, counts.inputTokens);
+    const freshInput = counts.inputTokens - cached;
     const cachedRate = rate.cachedInputPer1M ?? rate.inputPer1M;
     return (
       (freshInput / 1_000_000) * rate.inputPer1M +
       (cached / 1_000_000) * cachedRate +
-      (usage.outputTokens / 1_000_000) * rate.outputPer1M
+      (counts.outputTokens / 1_000_000) * rate.outputPer1M
     );
   }
 

@@ -1,0 +1,76 @@
+import { buildLiveTutorInstructions } from "@/config/prompt.config";
+import { NotFoundError } from "@/domain/errors/app-error";
+import { buildLessonMaterial } from "@/domain/logic/lesson-material";
+import { normalizeLessonPages } from "@/domain/logic/lesson-page-selection";
+import type { DocumentRepository } from "@/domain/repositories/document-repository";
+import type {
+  LiveSessionCredentials,
+  LiveSessionService
+} from "@/domain/services/live-session-service";
+import type { Logger } from "@/domain/services/logger";
+import type { LoadLessonPagesUseCase } from "@/application/use-cases/documents/load-lesson-pages.use-case";
+
+export interface StartLiveLessonInput {
+  readonly userId: string;
+  readonly documentId: string;
+  readonly selectedPages: number[];
+  readonly language: string;
+  readonly teacherAsks?: boolean;
+  readonly teacher?: "classic" | "human";
+}
+
+export interface LiveVoices {
+  readonly default: string;
+  readonly female: string;
+}
+
+export class StartLiveLessonUseCase {
+  constructor(
+    private readonly repository: DocumentRepository,
+    private readonly loadLessonPages: Pick<LoadLessonPagesUseCase, "execute">,
+    private readonly sessions: LiveSessionService,
+    private readonly voices: LiveVoices,
+    private readonly logger: Logger
+  ) { }
+
+  async execute(input: StartLiveLessonInput): Promise<LiveSessionCredentials> {
+    const log = this.logger.scope("live");
+    if (!this.sessions.enabled) {
+      throw new NotFoundError("The live lesson is not available.");
+    }
+
+    const document = await this.repository.findById(input.documentId, input.userId);
+    if (!document) {
+      log.warn(`document ${input.documentId} not found`);
+      throw new NotFoundError("Document not found.");
+    }
+
+    const selectedPages = normalizeLessonPages(input.selectedPages, document.pageCount);
+    const pages = await this.loadLessonPages.execute({
+      userId: input.userId,
+      documentId: document.id,
+      storagePath: document.storagePath,
+      pageNumbers: selectedPages
+    });
+
+    const teacher = input.teacher ?? "classic";
+    const instructions = buildLiveTutorInstructions({
+      allowAsking: input.teacherAsks ?? true,
+      teacher,
+      language: input.language,
+      lessonMaterial: buildLessonMaterial(pages, selectedPages)
+    });
+
+    const credentials = await this.sessions.createSession({
+      instructions,
+      voice: teacher === "human" ? this.voices.female : this.voices.default,
+      language: input.language
+    });
+
+    log.info(
+      `live lesson on document ${document.id} · model=${credentials.model} · ` +
+      `pages=[${selectedPages.join(", ")}] · instructions=${instructions.length} chars`
+    );
+    return credentials;
+  }
+}

@@ -151,7 +151,12 @@
       "teacherClassic": "هيرو",
       "teacherClassicHint": "الشخصية الكرتونية المعتادة",
       "teacherHuman": "ميرا",
-      "teacherHumanHint": "معلّمة أقرب إلى الإنسان"
+      "teacherHumanHint": "معلّمة أقرب إلى الإنسان",
+      "modeTitle": "طريقة المحادثة",
+      "modeClassic": "بالتناوب",
+      "modeClassicHint": "تتكلم ثم يجيب المعلم",
+      "modeLive": "محادثة مباشرة",
+      "modeLiveHint": "تحدّث بشكل طبيعي وقاطع متى شئت"
     },
     "preparing": {
       "startTitle": "جارٍ تجهيز درسك",

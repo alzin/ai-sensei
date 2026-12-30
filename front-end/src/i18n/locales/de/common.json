@@ -147,7 +147,12 @@
       "teacherClassic": "Hiro",
       "teacherClassicHint": "Die bekannte Comicfigur",
       "teacherHuman": "Mira",
-      "teacherHumanHint": "Menschlichere Lehrerin"
+      "teacherHumanHint": "Menschlichere Lehrerin",
+      "modeTitle": "So sprichst du",
+      "modeClassic": "Abwechselnd",
+      "modeClassicHint": "Du sprichst, dann antwortet der Lehrer",
+      "modeLive": "Live-Gespräch",
+      "modeLiveHint": "Sprich natürlich und unterbrich jederzeit"
     },
     "preparing": {
       "startTitle": "Deine Lektion wird vorbereitet",

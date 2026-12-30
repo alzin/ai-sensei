@@ -19,6 +19,7 @@ export type EnvConfig = {
   OPENAI_SPEECH_MODEL: string;
   OPENAI_SPEECH_VOICE: string;
   OPENAI_SPEECH_VOICE_FEMALE: string;
+  OPENAI_REALTIME_MODEL: string;
   TUTOR_LOG_VERBOSE: boolean;
   DEFAULT_PAGE_EXTRACTION_BATCH_SIZE: number;
   MAX_PAGE_EXTRACTION_ATTEMPTS: number;
@@ -118,6 +119,7 @@ export const ENV_CONFIG: Readonly<EnvConfig> = Object.freeze({
   OPENAI_SPEECH_MODEL: getEnv("OPENAI_SPEECH_MODEL") || "gpt-4o-mini-tts",
   OPENAI_SPEECH_VOICE: getEnv("OPENAI_SPEECH_VOICE") || "alloy",
   OPENAI_SPEECH_VOICE_FEMALE: getEnv("OPENAI_SPEECH_VOICE_FEMALE") || "coral",
+  OPENAI_REALTIME_MODEL: (getEnv("OPENAI_REALTIME_MODEL") || "").trim(),
 
   TUTOR_LOG_VERBOSE: bool(
     getEnv("TUTOR_LOG_VERBOSE"),

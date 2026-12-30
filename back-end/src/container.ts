@@ -16,6 +16,9 @@ import { ExtractionLease } from "@/application/services/extraction-lease";
 import { PageExtractionDriver } from "@/application/services/page-extraction-driver";
 import { PageExtractionWatcher } from "@/application/services/page-extraction-watcher";
 import { StreamChatUseCase } from "@/application/use-cases/chat/stream-chat.use-case";
+import { RecordLiveUsageUseCase } from "@/application/use-cases/live/record-live-usage.use-case";
+import { ResolveLiveHighlightUseCase } from "@/application/use-cases/live/resolve-live-highlight.use-case";
+import { StartLiveLessonUseCase } from "@/application/use-cases/live/start-live-lesson.use-case";
 import { TranscribeAudioUseCase } from "@/application/use-cases/transcription/transcribe-audio.use-case";
 import { CostTracker } from "@/application/services/cost-tracker";
 import { GetGoogleAuthUrlUseCase } from "@/application/use-cases/auth/get-google-auth-url.use-case";
@@ -73,6 +76,8 @@ import { InProcessExtractionQueue } from "@/infrastructure/services/queue/in-pro
 
 import { DocumentsController } from "@/infrastructure/http/controllers/documents.controller";
 import { ChatController } from "@/infrastructure/http/controllers/chat.controller";
+import { LiveController } from "@/infrastructure/http/controllers/live.controller";
+import { OpenAiLiveSessionService } from "@/infrastructure/services/ai/openai-live-session.service";
 import { TranscriptionController } from "@/infrastructure/http/controllers/transcription.controller";
 import { AuthController } from "@/infrastructure/http/controllers/auth.controller";
 import { InternalController } from "@/infrastructure/http/controllers/internal.controller";
@@ -266,6 +271,24 @@ export async function buildContainer(): Promise<Container> {
     costTracker,
     logger
   );
+  const liveSessionService = new OpenAiLiveSessionService(ENV_CONFIG);
+  const startLiveLesson = new StartLiveLessonUseCase(
+    documentRepository,
+    loadLessonPages,
+    liveSessionService,
+    {
+      default: ENV_CONFIG.OPENAI_SPEECH_VOICE,
+      female: ENV_CONFIG.OPENAI_SPEECH_VOICE_FEMALE
+    },
+    logger
+  );
+  const resolveLiveHighlight = new ResolveLiveHighlightUseCase(
+    documentRepository,
+    loadLessonPages,
+    referenceSelector,
+    logger
+  );
+  const recordLiveUsage = new RecordLiveUsageUseCase(liveSessionService, costTracker);
   const transcribeAudio = new TranscribeAudioUseCase(
     transcriptionService,
     costTracker,
@@ -297,6 +320,12 @@ export async function buildContainer(): Promise<Container> {
       extractDocumentPages
     ),
     chat: new ChatController(streamChat),
+    live: new LiveController(
+      liveSessionService.enabled,
+      startLiveLesson,
+      resolveLiveHighlight,
+      recordLiveUsage
+    ),
     transcription: new TranscriptionController(transcribeAudio),
     auth: new AuthController(
       getGoogleAuthUrl,

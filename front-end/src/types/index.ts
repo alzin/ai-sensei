@@ -4,6 +4,7 @@ export type MicPermission = "unknown" | PermissionState;
 export type MessageRole = "user" | "assistant";
 export type CaptionSpeaker = "teacher" | "user";
 export type TeacherLook = "classic" | "human";
+export type LessonMode = "classic" | "live";
 export type AvatarState = "idle" | "idle-call" | "listening" | "thinking" | "speaking";
 
 export interface DocumentRecord {

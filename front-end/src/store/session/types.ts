@@ -1,4 +1,4 @@
-import type { SpeechLanguage, TeacherLook } from "@/types";
+import type { LessonMode, SpeechLanguage, TeacherLook } from "@/types";
 
 export interface UiSlice {
   error: string | null;
@@ -6,6 +6,8 @@ export interface UiSlice {
   showTranscript: boolean;
   showCaption: boolean;
   teacherLook: TeacherLook;
+  lessonMode: LessonMode;
+  liveAvailable: boolean;
   pendingQuestion: string | null;
   setError: (error: string | null) => void;
   setPendingQuestion: (question: string | null) => void;
@@ -14,11 +16,14 @@ export interface UiSlice {
   setTranscript: (open: boolean) => void;
   toggleCaption: () => void;
   setTeacherLook: (look: TeacherLook) => void;
+  setLessonMode: (mode: LessonMode) => void;
+  loadLiveAvailability: () => Promise<void>;
   setSpeechLanguage: (speechLanguage: SpeechLanguage) => void;
 }
 
 export interface CallSlice {
   callMode: boolean;
+  liveCall: boolean;
   hasIntroduced: boolean;
   selectedPages: number[];
   pageDialogOpen: boolean;

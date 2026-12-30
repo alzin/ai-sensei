@@ -19,5 +19,18 @@ export const MODEL_PRICING: Readonly<Record<string, ModelRate>> = Object.freeze(
   "tts-1-hd": { inputPer1M: 120.0, outputPer1M: 0 },
 
   "gpt-4o-mini-transcribe": { inputPer1M: 1.25, outputPer1M: 5.0 },
-  "gpt-4o-transcribe": { inputPer1M: 2.5, outputPer1M: 10.0 }
+  "gpt-4o-transcribe": { inputPer1M: 2.5, outputPer1M: 10.0 },
+
+  "gpt-realtime-2.1-mini": {
+    inputPer1M: 0.6,
+    outputPer1M: 2.4,
+    cachedInputPer1M: 0.06,
+    audio: { inputPer1M: 10.0, outputPer1M: 20.0, cachedInputPer1M: 0.3 }
+  },
+  "gpt-realtime-2.1": {
+    inputPer1M: 4.0,
+    outputPer1M: 24.0,
+    cachedInputPer1M: 0.4,
+    audio: { inputPer1M: 32.0, outputPer1M: 64.0, cachedInputPer1M: 0.4 }
+  }
 });

@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { SpeechEngine } from "@/services/speech";
 import { thinkingSound } from "@/services/speech/thinkingSound";
 import type { SpeechCaption, SpeechSession } from "@/types";
+import { liveLesson } from "./liveLesson";
 
 interface SpeechStore {
   isSpeaking: boolean;
@@ -50,6 +51,7 @@ export const useSpeechStore = create<SpeechStore>((set, get) => {
       const next = !get().agentPaused;
       engine.setPaused(next);
       set({ agentPaused: next });
+      liveLesson.setPaused(next);
     },
 
     resetPaused: () => {
