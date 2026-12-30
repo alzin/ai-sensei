@@ -45,6 +45,7 @@ export interface CallSlice {
   handleCallToggle: () => Promise<void>;
   openPageDialog: () => void;
   closePageDialog: () => void;
+  warmTeacherVideoForDialog: () => void;
   submitPageSelection: (pages: number[]) => Promise<void>;
   retryPreparePages: () => Promise<void>;
   cancelPreparePages: () => void;

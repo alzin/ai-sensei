@@ -7,6 +7,7 @@ import {
   PRESENCE_PROMPT
 } from "@/lib/constants";
 import i18n from "@/i18n";
+import { videoTeacherChosen } from "@/lib/teacherVideo";
 import { prepareLessonPages } from "@/services/documentsApi";
 import { useChatStore } from "../chatStore";
 import { useDocumentStore } from "../documentStore";
@@ -32,10 +33,17 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
       : i18n.t("dialogs.pages.liveUnsupported");
   };
 
+  const warmTeacherVideoForDialog = (): void => {
+    if (!get().pageDialogOpen || get().callMode) return;
+    if (prefersLive() && videoTeacherChosen(get())) liveLesson.warmUpTeacherVideo();
+    else liveLesson.releaseTeacherVideo();
+  };
+
   const prewarmListening = (): void => {
     liveConfigLoad = get()
       .loadLiveAvailability()
       .then(() => {
+        warmTeacherVideoForDialog();
         if (!get().pageDialogOpen || get().callMode || get().liveOnly || prefersLive()) return;
         void useVoiceStore.getState().prewarm();
       });
@@ -219,7 +227,13 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
       prewarmListening();
     },
 
-    closePageDialog: () => set({ pageDialogOpen: false }),
+    closePageDialog: () => {
+      if (!get().pageDialogOpen) return;
+      set({ pageDialogOpen: false });
+      if (!get().callMode) liveLesson.releaseTeacherVideo();
+    },
+
+    warmTeacherVideoForDialog,
 
     submitPageSelection: async (pages) => {
       const cleaned = pages.length > 0 ? pages : [1];
@@ -234,12 +248,16 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
         if (useDocumentStore.getState().loadedDocument?.document.id !== documentId) return;
         const blocker = startBlocker();
         if (blocker) {
+          liveLesson.releaseTeacherVideo();
           set({ error: blocker });
           return;
         }
         set({ liveCall: prefersLive() });
         const granted = await useVoiceStore.getState().requestPermission();
-        if (!granted) return;
+        if (!granted) {
+          liveLesson.releaseTeacherVideo();
+          return;
+        }
         if (get().liveCall) liveLesson.warmUpTeacherVideo();
       }
 

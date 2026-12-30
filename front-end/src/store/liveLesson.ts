@@ -5,14 +5,14 @@ import {
   LIVE_FAREWELL_GRACE_MS,
   LIVE_HEALTH_REPORT_LIMIT,
   LIVE_HEARING_HINT_MS,
-  LIVE_PAGES_CHANGED_PROMPT,
   LIVE_RESUME_PROMPT,
-  LIVE_SETTINGS_CHANGED_PROMPT,
   LIVE_TEACHER_VIDEO_LAG_MS,
   LIVE_TEACHER_VIDEO_START_MS,
+  LIVE_TEACHER_VIDEO_WARM_MS,
   PRESENCE_CHECK_AFTER_ROUNDS,
   PRESENCE_PROMPT
 } from "@/lib/constants";
+import { pagesChangedPrompt, settingsChangedPrompt } from "@/lib/liveRestartPrompt";
 import { videoTeacherChosen } from "@/lib/teacherVideo";
 import { LiveCaptionPacer } from "@/services/live/LiveCaptionPacer";
 import {
@@ -92,6 +92,7 @@ class LiveLesson {
   private videoRun = 0;
   private videoStarting: Promise<boolean> | null = null;
   private lateAudioTimers: number[] = [];
+  private warmLimit: number | null = null;
   private readonly captions = new LiveCaptionPacer((caption) =>
     useSpeechStore.setState({ caption })
   );
@@ -107,10 +108,13 @@ class LiveLesson {
 
   warmUpTeacherVideo(): void {
     if (!useDocumentStore.getState().loadedDocument) return;
+    this.clearWarmLimit();
+    this.warmLimit = window.setTimeout(() => this.releaseTeacherVideo(), LIVE_TEACHER_VIDEO_WARM_MS);
     void this.startTeacherVideo(videoTeacherChosen(useSessionStore.getState()));
   }
 
   releaseTeacherVideo(): void {
+    this.clearWarmLimit();
     this.videoRun += 1;
     this.videoStarting = null;
     teacherVideo.stop();
@@ -124,6 +128,7 @@ class LiveLesson {
     if (!loaded) return;
 
     this.teardown();
+    this.clearWarmLimit();
     const generation = this.generation;
     const session = useSessionStore.getState();
     session.setError(null);
@@ -178,13 +183,10 @@ class LiveLesson {
   restart(reason: "pages" | "settings"): void {
     useSpeechStore.getState().resetPaused();
     useVoiceStore.getState().setMicMuted(false);
-    const page = useDocumentStore.getState().highlight?.pageNumber;
+    const pages = useSessionStore.getState().selectedPages;
+    const currentPage = useDocumentStore.getState().highlight?.pageNumber ?? null;
     const prompt =
-      reason === "pages"
-        ? LIVE_PAGES_CHANGED_PROMPT
-        : page
-          ? `${LIVE_SETTINGS_CHANGED_PROMPT} We were on page ${page}.`
-          : LIVE_SETTINGS_CHANGED_PROMPT;
+      reason === "pages" ? pagesChangedPrompt(pages) : settingsChangedPrompt(pages, currentPage);
     void this.start(prompt);
   }
 
@@ -257,6 +259,7 @@ class LiveLesson {
     this.healthReports = 0;
     this.connection?.close();
     this.connection = null;
+    teacherVideo.skip();
     this.assistantId = null;
     this.audioPlaying = false;
     this.endAfterAudio = false;
@@ -329,6 +332,11 @@ class LiveLesson {
     } catch {
       return false;
     }
+  }
+
+  private clearWarmLimit(): void {
+    if (this.warmLimit !== null) window.clearTimeout(this.warmLimit);
+    this.warmLimit = null;
   }
 
   private teacherVideoLost(): void {

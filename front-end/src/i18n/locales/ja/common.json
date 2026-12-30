@@ -233,6 +233,7 @@
     "micBlocked": "マイクが<strong>ブロック</strong>されています。再びオンにする手順はこちらをタップ。",
     "avatarLabel": "AI講師 — ドラッグして移動",
     "dragTitle": "ドラッグして講師を移動",
+    "videoJoining": "ミラが参加しています…",
     "status": {
       "paused": "一時停止中",
       "listeningNow": "聞いています — 今すぐ話してください",

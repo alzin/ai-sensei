@@ -234,6 +234,7 @@
     "micBlocked": "Das Mikrofon ist <strong>blockiert</strong>. Tippe hier für Schritte, um es wieder einzuschalten.",
     "avatarLabel": "KI-Lehrer – zum Verschieben ziehen",
     "dragTitle": "Ziehen, um den Lehrer zu verschieben",
+    "videoJoining": "Mira kommt dazu …",
     "status": {
       "paused": "Pausiert",
       "listeningNow": "Hört zu – sprich jetzt",

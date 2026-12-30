@@ -70,7 +70,8 @@ export function TeacherPanel({
   const isPaused = useSpeechStore((s) => s.agentPaused);
   const isPreparing = useSpeechStore((s) => s.speechPending);
   const hearingTrouble = useVoiceStore((s) => s.hearingTrouble);
-  const teacherOnScreen = useSessionStore((s) => s.teacherVideo === "on");
+  const teacherVideo = useSessionStore((s) => s.teacherVideo);
+  const teacherJoining = teacherVideo === "starting";
 
   const status = {
     isStreaming,
@@ -83,14 +84,16 @@ export function TeacherPanel({
     hearingTrouble
   };
   const orbState = deriveOrbState(status);
-  const statusLabel = t(deriveStatusLabelKey(status, messages.length));
+  const statusLabel = teacherJoining
+    ? t("teacher.videoJoining")
+    : t(deriveStatusLabelKey(status, messages.length));
   const isThinking = useThinkingCue(status);
   const isPointing = usePointingCue();
 
   return (
     <div className="relative grid h-full min-h-0 w-full flex-1 grid-rows-[auto_auto_minmax(0,1fr)_auto] place-items-center gap-[clamp(14px,2.2vh,26px)] px-3 pb-1 pt-[clamp(60px,8vh,72px)]">
-      {teacherOnScreen ? (
-        <TeacherVideoFrame state={orbState} />
+      {teacherVideo !== "off" ? (
+        <TeacherVideoFrame state={orbState} joining={teacherJoining} />
       ) : (
         <TeacherAvatar state={orbState} hands pointing={isPointing} />
       )}

@@ -27,8 +27,14 @@ export const createUiSlice: StateCreator<SessionStore, [], [], UiSlice> = (set, 
   toggleTranscript: () => set((s) => ({ showTranscript: !s.showTranscript })),
   setTranscript: (showTranscript) => set({ showTranscript }),
   toggleCaption: () => set((s) => ({ showCaption: !s.showCaption })),
-  setTeacherLook: (teacherLook, teacherOnVideo = false) => set({ teacherLook, teacherOnVideo }),
-  setLessonMode: (lessonMode) => set({ lessonMode }),
+  setTeacherLook: (teacherLook, teacherOnVideo = false) => {
+    set({ teacherLook, teacherOnVideo });
+    get().warmTeacherVideoForDialog();
+  },
+  setLessonMode: (lessonMode) => {
+    set({ lessonMode });
+    get().warmTeacherVideoForDialog();
+  },
   loadLiveAvailability: async () => {
     const config = await fetchLiveConfig();
     if (!config) {
