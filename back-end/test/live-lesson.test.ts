@@ -368,12 +368,26 @@ test("a video teacher session is capped in length and in idle time", () => {
 
 test("a video teacher session is refused while the video teacher is switched off", async () => {
   const off = { enabled: false, createSession: async () => ({ sessionToken: "never" }) };
-  const useCase = new StartAvatarSessionUseCase(off, silent);
+  const useCase = new StartAvatarSessionUseCase(off, { enabled: true }, silent);
   await assert.rejects(() => useCase.execute({ userId: "user-1" }), NotFoundError);
+});
+
+test("a video teacher session is refused while live lessons are switched off", async () => {
+  let created = 0;
+  const on = {
+    enabled: true,
+    createSession: async () => {
+      created += 1;
+      return { sessionToken: "never" };
+    }
+  };
+  const useCase = new StartAvatarSessionUseCase(on, { enabled: false }, silent);
+  await assert.rejects(() => useCase.execute({ userId: "user-1" }), NotFoundError);
+  assert.equal(created, 0);
 });
 
 test("a video teacher session hands the page its token", async () => {
   const on = { enabled: true, createSession: async () => ({ sessionToken: "token-1" }) };
-  const useCase = new StartAvatarSessionUseCase(on, silent);
+  const useCase = new StartAvatarSessionUseCase(on, { enabled: true }, silent);
   assert.deepEqual(await useCase.execute({ userId: "user-1" }), { sessionToken: "token-1" });
 });

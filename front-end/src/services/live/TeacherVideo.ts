@@ -1,18 +1,7 @@
 import type { SimliClient } from "simli-client";
-import {
-  LIVE_TEACHER_VIDEO_FROZEN_CHECKS,
-  LIVE_TEACHER_VIDEO_START_MS,
-  LIVE_TEACHER_VIDEO_WATCH_MS
-} from "@/lib/constants";
+import { LIVE_TEACHER_VIDEO_FROZEN_CHECKS, LIVE_TEACHER_VIDEO_WATCH_MS } from "@/lib/constants";
 import { unlockAudioPlayback } from "@/services/speech/audioUnlock";
 import { TeacherVoiceTap } from "./TeacherVoiceTap";
-
-function startedInTime(starting: Promise<void>): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const timer = window.setTimeout(() => reject(new Error("timeout")), LIVE_TEACHER_VIDEO_START_MS);
-    starting.then(resolve, reject).finally(() => window.clearTimeout(timer));
-  });
-}
 
 function release(client: SimliClient): void {
   void client.stop().catch(() => { });
@@ -29,6 +18,7 @@ export class TeacherVideo {
   private speakerElement: HTMLAudioElement | null = null;
   private backstageElement: HTMLDivElement | null = null;
   private client: SimliClient | null = null;
+  private connecting: SimliClient | null = null;
   private tap: TeacherVoiceTap | null = null;
   private watchdog: number | null = null;
   private attempt = 0;
@@ -62,7 +52,9 @@ export class TeacherVideo {
       if (attempt !== this.attempt) return false;
       if (!this.screen().isConnected) this.sendBackstage();
       client = new Client(sessionToken, this.screen(), this.speaker(), null, LogLevel.ERROR);
-      await startedInTime(client.start());
+      this.connecting = client;
+      await client.start();
+      if (attempt !== this.attempt) throw new Error("stopped while connecting");
       const started = client;
       tap = new TeacherVoiceTap((pcm) => started.sendAudioData(pcm));
       await tap.start();
@@ -70,6 +62,8 @@ export class TeacherVideo {
       tap?.close();
       if (client) release(client);
       return false;
+    } finally {
+      if (this.connecting === client) this.connecting = null;
     }
     if (!client || !tap) return false;
     if (attempt !== this.attempt) {
@@ -106,10 +100,13 @@ export class TeacherVideo {
   stop(): void {
     this.attempt += 1;
     const client = this.client;
+    const connecting = this.connecting;
     this.client = null;
+    this.connecting = null;
     this.tap?.close();
     this.tap = null;
     if (client) release(client);
+    if (connecting) release(connecting);
     this.speakerElement?.pause();
     if (this.watchdog !== null) window.clearInterval(this.watchdog);
     this.watchdog = null;

@@ -294,7 +294,7 @@ export async function buildContainer(): Promise<Container> {
   const recordLiveUsage = new RecordLiveUsageUseCase(liveSessionService, costTracker);
   const recordLiveHealth = new RecordLiveHealthUseCase(logger);
   const avatarSessionService = new SimliAvatarSessionService(ENV_CONFIG);
-  const startAvatarSession = new StartAvatarSessionUseCase(avatarSessionService, logger);
+  const startAvatarSession = new StartAvatarSessionUseCase(avatarSessionService, liveSessionService, logger);
   const transcribeAudio = new TranscribeAudioUseCase(
     transcriptionService,
     costTracker,

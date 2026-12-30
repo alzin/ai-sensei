@@ -9,6 +9,7 @@ import {
   LIVE_RESUME_PROMPT,
   LIVE_SETTINGS_CHANGED_PROMPT,
   LIVE_TEACHER_VIDEO_LAG_MS,
+  LIVE_TEACHER_VIDEO_START_MS,
   PRESENCE_CHECK_AFTER_ROUNDS,
   PRESENCE_PROMPT
 } from "@/lib/constants";
@@ -66,6 +67,12 @@ function parseShowOnPage(call: LiveToolCall): { pageNumber: number; quote: strin
   }
 }
 
+function tooLate(): Promise<false> {
+  return new Promise((resolve) => {
+    window.setTimeout(() => resolve(false), LIVE_TEACHER_VIDEO_START_MS);
+  });
+}
+
 class LiveLesson {
   private output: HTMLAudioElement | null = null;
   private connection: LiveConnection | null = null;
@@ -99,11 +106,13 @@ class LiveLesson {
   }
 
   warmUpTeacherVideo(): void {
+    if (!useDocumentStore.getState().loadedDocument) return;
     void this.startTeacherVideo(videoTeacherChosen(useSessionStore.getState()));
   }
 
   releaseTeacherVideo(): void {
     this.videoRun += 1;
+    this.videoStarting = null;
     teacherVideo.stop();
     if (useSessionStore.getState().teacherVideo !== "off") {
       useSessionStore.setState({ teacherVideo: "off" });
@@ -291,23 +300,35 @@ class LiveLesson {
       return Promise.resolve(false);
     }
     if (teacherVideo.isOn()) return Promise.resolve(true);
-    this.videoStarting ??= this.openTeacherVideo().finally(() => {
-      this.videoStarting = null;
+    if (this.videoStarting) return this.videoStarting;
+    const starting = this.openTeacherVideo().finally(() => {
+      if (this.videoStarting === starting) this.videoStarting = null;
     });
-    return this.videoStarting;
+    this.videoStarting = starting;
+    return starting;
   }
 
   private async openTeacherVideo(): Promise<boolean> {
     const run = this.videoRun;
     useSessionStore.setState({ teacherVideo: "starting" });
-    const sessionToken = await createTeacherVideoSession();
-    const on =
-      sessionToken !== null &&
-      run === this.videoRun &&
-      (await teacherVideo.start(sessionToken, () => this.teacherVideoLost()));
+    const on = await Promise.race([this.connectTeacherVideo(run), tooLate()]);
     if (run !== this.videoRun) return false;
-    useSessionStore.setState({ teacherVideo: on ? "on" : "off" });
-    return on;
+    if (!on) {
+      this.releaseTeacherVideo();
+      return false;
+    }
+    useSessionStore.setState({ teacherVideo: "on" });
+    return true;
+  }
+
+  private async connectTeacherVideo(run: number): Promise<boolean> {
+    try {
+      const sessionToken = await createTeacherVideoSession();
+      if (sessionToken === null || run !== this.videoRun) return false;
+      return await teacherVideo.start(sessionToken, () => this.teacherVideoLost());
+    } catch {
+      return false;
+    }
   }
 
   private teacherVideoLost(): void {
