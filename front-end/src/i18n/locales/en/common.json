@@ -152,7 +152,9 @@
       "modeClassic": "Take turns",
       "modeClassicHint": "You speak, then the teacher answers",
       "modeLive": "Live conversation",
-      "modeLiveHint": "Talk naturally and interrupt anytime"
+      "modeLiveHint": "Talk naturally and interrupt anytime",
+      "liveUnavailable": "Live lessons can't start right now. Please try again in a few minutes.",
+      "liveUnsupported": "This browser can't run live lessons. Please open AI Sensei in an up-to-date Chrome, Edge, Safari or Firefox."
     },
     "preparing": {
       "startTitle": "Preparing your lesson",

@@ -8,6 +8,7 @@ export interface UiSlice {
   teacherLook: TeacherLook;
   lessonMode: LessonMode;
   liveAvailable: boolean;
+  liveOnly: boolean;
   pendingQuestion: string | null;
   setError: (error: string | null) => void;
   setPendingQuestion: (question: string | null) => void;

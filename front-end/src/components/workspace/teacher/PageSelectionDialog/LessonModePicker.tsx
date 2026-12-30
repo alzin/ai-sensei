@@ -19,10 +19,11 @@ const MODES: {
 export function LessonModePicker() {
   const { t } = useTranslation();
   const liveAvailable = useSessionStore((s) => s.liveAvailable);
+  const liveOnly = useSessionStore((s) => s.liveOnly);
   const lessonMode = useSessionStore((s) => s.lessonMode);
   const setLessonMode = useSessionStore((s) => s.setLessonMode);
 
-  if (!liveAvailable || !liveLesson.isSupported()) return null;
+  if (liveOnly || !liveAvailable || !liveLesson.isSupported()) return null;
 
   return (
     <div role="radiogroup" aria-labelledby="mode-pick-title" className="flex flex-col gap-1.5">

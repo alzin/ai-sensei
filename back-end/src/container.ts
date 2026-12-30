@@ -323,7 +323,7 @@ export async function buildContainer(): Promise<Container> {
     ),
     chat: new ChatController(streamChat),
     live: new LiveController(
-      liveSessionService.enabled,
+      { enabled: liveSessionService.enabled, only: ENV_CONFIG.LIVE_LESSON_ONLY },
       startLiveLesson,
       resolveLiveHighlight,
       recordLiveUsage,

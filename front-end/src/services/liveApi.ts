@@ -46,12 +46,17 @@ export interface LiveHealthReport {
   unheard: number;
 }
 
-export async function fetchLiveAvailability(): Promise<boolean> {
+export interface LiveConfig {
+  enabled: boolean;
+  only: boolean;
+}
+
+export async function fetchLiveConfig(): Promise<LiveConfig | null> {
   try {
-    const { data } = await api.get<{ enabled?: boolean }>("/api/live/config");
-    return data.enabled === true;
+    const { data } = await api.get<{ enabled?: boolean; only?: boolean }>("/api/live/config");
+    return { enabled: data.enabled === true, only: data.only === true };
   } catch {
-    return false;
+    return null;
   }
 }
 

@@ -5,9 +5,14 @@ import type { RecordLiveUsageUseCase } from "@/application/use-cases/live/record
 import type { ResolveLiveHighlightUseCase } from "@/application/use-cases/live/resolve-live-highlight.use-case";
 import type { StartLiveLessonUseCase } from "@/application/use-cases/live/start-live-lesson.use-case";
 
+export interface LiveAvailability {
+  readonly enabled: boolean;
+  readonly only: boolean;
+}
+
 export class LiveController {
   constructor(
-    private readonly enabled: boolean,
+    private readonly availability: LiveAvailability,
     private readonly startLiveLesson: StartLiveLessonUseCase,
     private readonly resolveLiveHighlight: ResolveLiveHighlightUseCase,
     private readonly recordLiveUsage: RecordLiveUsageUseCase,
@@ -15,7 +20,7 @@ export class LiveController {
   ) { }
 
   config = async (_req: Request, res: Response): Promise<void> => {
-    res.json({ enabled: this.enabled });
+    res.json(this.availability);
   };
 
   session = async (req: Request, res: Response): Promise<void> => {

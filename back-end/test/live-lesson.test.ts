@@ -24,6 +24,7 @@ import type { DocumentRepository } from "@/domain/repositories/document-reposito
 import type { AiUsage } from "@/domain/services/ai-usage";
 import type { LiveSessionRequest, LiveSessionService } from "@/domain/services/live-session-service";
 import type { Logger } from "@/domain/services/logger";
+import { LiveController } from "@/infrastructure/http/controllers/live.controller";
 
 const silent: Logger = {
   info: () => undefined,
@@ -328,4 +329,12 @@ test("hearing problems are logged as warnings and lesson summaries as informatio
       ["info", "live"]
     ]
   );
+});
+
+test("the live config tells the page when live lessons are the only mode", async () => {
+  const unused = null as never;
+  const controller = new LiveController({ enabled: true, only: true }, unused, unused, unused, unused);
+  let sent: unknown;
+  await controller.config(unused, { json: (body: unknown) => void (sent = body) } as never);
+  assert.deepEqual(sent, { enabled: true, only: true });
 });

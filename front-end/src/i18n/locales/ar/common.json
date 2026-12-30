@@ -156,7 +156,9 @@
       "modeClassic": "بالتناوب",
       "modeClassicHint": "تتكلم ثم يجيب المعلم",
       "modeLive": "محادثة مباشرة",
-      "modeLiveHint": "تحدّث بشكل طبيعي وقاطع متى شئت"
+      "modeLiveHint": "تحدّث بشكل طبيعي وقاطع متى شئت",
+      "liveUnavailable": "تعذّر بدء الدرس المباشر الآن. يُرجى المحاولة مرة أخرى بعد بضع دقائق.",
+      "liveUnsupported": "هذا المتصفح لا يدعم الدروس المباشرة. يُرجى فتح AI Sensei في إصدار حديث من Chrome أو Edge أو Safari أو Firefox."
     },
     "preparing": {
       "startTitle": "جارٍ تجهيز درسك",
