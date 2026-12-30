@@ -10,6 +10,7 @@ interface VoiceStore {
   isTranscribing: boolean;
   isSupported: boolean;
   micMuted: boolean;
+  hearingTrouble: boolean;
   permission: MicPermission;
   init: () => void;
   requestPermission: () => Promise<boolean>;
@@ -39,6 +40,7 @@ export const useVoiceStore = create<VoiceStore>((set, get) => {
     isTranscribing: false,
     isSupported: true,
     micMuted: false,
+    hearingTrouble: false,
     permission: "unknown",
 
     init: () => {
@@ -51,15 +53,19 @@ export const useVoiceStore = create<VoiceStore>((set, get) => {
     prewarm: () => recorder.prewarm(),
     stop: () => recorder.stop(),
     cancel: () => {
-      set({ micMuted: false });
+      set({ micMuted: false, hearingTrouble: false });
       recorder.cancel();
     },
     toggleMicMuted: () => get().setMicMuted(!get().micMuted),
     setMicMuted: (value) => {
       if (get().micMuted === value) return;
       set({ micMuted: value });
+      if (useSessionStore.getState().liveCall) {
+        liveLesson.setMicMuted(value);
+        set({ isListening: !value, isUserSpeaking: false });
+        return;
+      }
       recorder.setUserMuted(value);
-      liveLesson.setMicMuted(value);
     }
   };
 });

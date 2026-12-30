@@ -16,6 +16,7 @@ import { ExtractionLease } from "@/application/services/extraction-lease";
 import { PageExtractionDriver } from "@/application/services/page-extraction-driver";
 import { PageExtractionWatcher } from "@/application/services/page-extraction-watcher";
 import { StreamChatUseCase } from "@/application/use-cases/chat/stream-chat.use-case";
+import { RecordLiveHealthUseCase } from "@/application/use-cases/live/record-live-health.use-case";
 import { RecordLiveUsageUseCase } from "@/application/use-cases/live/record-live-usage.use-case";
 import { ResolveLiveHighlightUseCase } from "@/application/use-cases/live/resolve-live-highlight.use-case";
 import { StartLiveLessonUseCase } from "@/application/use-cases/live/start-live-lesson.use-case";
@@ -289,6 +290,7 @@ export async function buildContainer(): Promise<Container> {
     logger
   );
   const recordLiveUsage = new RecordLiveUsageUseCase(liveSessionService, costTracker);
+  const recordLiveHealth = new RecordLiveHealthUseCase(logger);
   const transcribeAudio = new TranscribeAudioUseCase(
     transcriptionService,
     costTracker,
@@ -324,7 +326,8 @@ export async function buildContainer(): Promise<Container> {
       liveSessionService.enabled,
       startLiveLesson,
       resolveLiveHighlight,
-      recordLiveUsage
+      recordLiveUsage,
+      recordLiveHealth
     ),
     transcription: new TranscriptionController(transcribeAudio),
     auth: new AuthController(

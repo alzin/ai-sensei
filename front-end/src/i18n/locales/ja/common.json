@@ -232,6 +232,7 @@
     "status": {
       "paused": "一時停止中",
       "listeningNow": "聞いています — 今すぐ話してください",
+      "cantHear": "声がよく聞こえません — マイクに近づくか、返事ボタンを押してください",
       "transcribing": "文字起こし中…",
       "thinkingDoc": "資料をもとに考えています…",
       "speaking": "話しています",

@@ -3,6 +3,8 @@ import {
   CONTINUE_PROMPT,
   GREETING_PROMPT,
   LIVE_FAREWELL_GRACE_MS,
+  LIVE_HEALTH_REPORT_LIMIT,
+  LIVE_HEARING_HINT_MS,
   LIVE_PAGES_CHANGED_PROMPT,
   LIVE_RESUME_PROMPT,
   LIVE_SETTINGS_CHANGED_PROMPT,
@@ -13,10 +15,18 @@ import { LiveCaptionPacer } from "@/services/live/LiveCaptionPacer";
 import {
   LiveConnection,
   type LiveAudioState,
+  type LiveCloseReason,
+  type LiveMicIssue,
   type LiveToolCall,
   type LiveTurn
 } from "@/services/live/LiveConnection";
-import { createLiveSession, reportLiveUsage, resolveLiveHighlight } from "@/services/liveApi";
+import {
+  createLiveSession,
+  reportLiveHealth,
+  reportLiveUsage,
+  resolveLiveHighlight,
+  type LiveHealthKind
+} from "@/services/liveApi";
 import { unlockAudioPlayback } from "@/services/speech/audioUnlock";
 import type { ChatMessage } from "@/types";
 import { useChatStore } from "./chatStore";
@@ -30,6 +40,11 @@ const TOOL_END_LESSON = "end_lesson";
 const TOOL_ACKNOWLEDGED = "shown";
 const FAREWELL_INSTRUCTIONS =
   'The learner is leaving. Say exactly one short, warm goodbye sentence, like "Great work today, talk soon!", in the language you have been speaking. Say nothing else.';
+
+const CLOSED_MESSAGES: Record<LiveCloseReason, string> = {
+  connection: "The live lesson was disconnected. Start it again to continue.",
+  microphone: "Your microphone stopped working. Check it, then start the lesson again."
+};
 
 interface SendOptions {
   hidden?: boolean;
@@ -61,6 +76,8 @@ class LiveLesson {
   private resumeOnUnpause = false;
   private continueTimer: number | null = null;
   private farewellTimer: number | null = null;
+  private hearingTimer: number | null = null;
+  private healthReports = 0;
   private readonly captions = new LiveCaptionPacer((caption) =>
     useSpeechStore.setState({ caption })
   );
@@ -91,7 +108,9 @@ class LiveLesson {
       onTeacherWords: (delta) => this.teacherWords(delta),
       onTeacherAudio: (state) => this.teacherAudio(state),
       onTeacherTurn: (turn) => this.teacherTurn(turn),
-      onClosed: () => this.fail("The live lesson was disconnected. Start it again to continue.")
+      onMicIssue: (issue) => this.micIssue(issue),
+      onServerError: (code) => this.report("error", code),
+      onClosed: (reason) => this.fail(CLOSED_MESSAGES[reason])
     });
 
     try {
@@ -197,6 +216,9 @@ class LiveLesson {
     this.generation += 1;
     this.clearContinueTimer();
     this.clearFarewellTimer();
+    this.clearHearingTrouble();
+    this.report("summary");
+    this.healthReports = 0;
     this.connection?.close();
     this.connection = null;
     this.assistantId = null;
@@ -239,9 +261,46 @@ class LiveLesson {
     useSpeechStore.setState({ isSpeaking: false });
   }
 
+  private micIssue(issue: LiveMicIssue): void {
+    this.report(issue);
+    if (issue === "restored") {
+      this.clearHearingTrouble();
+      return;
+    }
+    if (issue === "silent") return;
+    this.clearHearingTrouble();
+    useVoiceStore.setState({ hearingTrouble: true });
+    if (issue === "muted") return;
+    this.hearingTimer = window.setTimeout(() => this.clearHearingTrouble(), LIVE_HEARING_HINT_MS);
+  }
+
+  private clearHearingTrouble(): void {
+    if (this.hearingTimer !== null) {
+      window.clearTimeout(this.hearingTimer);
+      this.hearingTimer = null;
+    }
+    if (useVoiceStore.getState().hearingTrouble) useVoiceStore.setState({ hearingTrouble: false });
+  }
+
+  private report(kind: LiveHealthKind, detail = ""): void {
+    const connection = this.connection;
+    if (!connection) return;
+    if (kind !== "summary") {
+      if (this.healthReports >= LIVE_HEALTH_REPORT_LIMIT) return;
+      this.healthReports += 1;
+    }
+    void reportLiveHealth({
+      kind,
+      detail,
+      gainControl: connection.gainControl(),
+      ...connection.micSummary()
+    });
+  }
+
   private learnerSpeaking(speaking: boolean): void {
     useVoiceStore.setState({ isUserSpeaking: speaking });
     if (!speaking) return;
+    this.clearHearingTrouble();
     this.clearContinueTimer();
     const session = useSessionStore.getState();
     if (session.silentRounds !== 0 || session.awaitingPresence) {

@@ -5,6 +5,11 @@ import { handleValidationErrors } from "./handle-validation-errors";
 
 const MAX_QUOTE_LENGTH = 600;
 const MAX_REPORTED_TOKENS = 2_000_000;
+const MAX_REPORTED_SECONDS = 4000;
+const MAX_REPORTED_TURNS = 10_000;
+const MAX_HEALTH_DETAIL_LENGTH = 80;
+const HEALTH_KINDS = ["summary", "unheard", "silent", "muted", "restored", "error"];
+const GAIN_CONTROL_STATES = ["on", "off", "unknown"];
 
 const documentId: ValidationChain = body("documentId")
   .isString()
@@ -31,6 +36,22 @@ function tokenCount(field: string): ValidationChain {
     .isInt({ min: 0, max: MAX_REPORTED_TOKENS })
     .withMessage(`${field} must be a token count.`)
     .toInt();
+}
+
+function boundedCount(field: string, max: number): ValidationChain {
+  return body(field)
+    .customSanitizer((value) => (value === undefined ? 0 : value))
+    .isInt({ min: 0, max })
+    .withMessage(`${field} must be a count.`)
+    .toInt();
+}
+
+function audioLevel(field: string): ValidationChain {
+  return body(field)
+    .customSanitizer((value) => (value === undefined ? 0 : value))
+    .isFloat({ min: 0, max: 1 })
+    .withMessage(`${field} must be a level between 0 and 1.`)
+    .toFloat();
 }
 
 export const liveSessionValidation: RequestHandler[] = [
@@ -79,5 +100,28 @@ export const liveUsageValidation: RequestHandler[] = [
   tokenCount("audioInputTokens"),
   tokenCount("cachedAudioInputTokens"),
   tokenCount("audioOutputTokens"),
+  handleValidationErrors
+];
+
+export const liveHealthValidation: RequestHandler[] = [
+  body("kind").isIn(HEALTH_KINDS).withMessage("kind must be a known health report."),
+  body("detail")
+    .customSanitizer((value) => (value === undefined ? "" : value))
+    .isString()
+    .withMessage("detail must be text.")
+    .trim()
+    .isLength({ max: MAX_HEALTH_DETAIL_LENGTH })
+    .withMessage(`detail must be at most ${MAX_HEALTH_DETAIL_LENGTH} characters.`),
+  body("gainControl")
+    .customSanitizer((value) => (value === undefined ? "unknown" : value))
+    .isIn(GAIN_CONTROL_STATES)
+    .withMessage("gainControl must be on, off or unknown."),
+  boundedCount("listenedSeconds", MAX_REPORTED_SECONDS),
+  boundedCount("audibleSeconds", MAX_REPORTED_SECONDS),
+  boundedCount("silentSeconds", MAX_REPORTED_SECONDS),
+  boundedCount("heardTurns", MAX_REPORTED_TURNS),
+  boundedCount("unheard", MAX_REPORTED_TURNS),
+  audioLevel("peakLevel"),
+  audioLevel("speechLevel"),
   handleValidationErrors
 ];

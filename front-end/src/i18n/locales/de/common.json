@@ -233,6 +233,7 @@
     "status": {
       "paused": "Pausiert",
       "listeningNow": "Hört zu – sprich jetzt",
+      "cantHear": "Ich höre dich schlecht – geh näher ans Mikrofon oder tippe auf eine Antwort",
       "transcribing": "Wird transkribiert …",
       "thinkingDoc": "Denkt anhand des Dokuments nach …",
       "speaking": "Spricht",
