@@ -195,11 +195,16 @@ function clean(value: unknown, limit: number): string {
   return String(value).replace(/\s+/g, " ").trim().slice(0, limit);
 }
 
+const DANGLING_WORD = /\s+(?:and|or|to|of|the|a|an|in|on|for|with|from|by|into|that)$/i;
+
 function wholeWords(text: string, limit: number): string {
   if (text.length <= limit) return text;
   const cut = text.slice(0, limit + 1);
   const lastSpace = cut.lastIndexOf(" ");
-  return lastSpace > 0 ? cut.slice(0, lastSpace) : text.slice(0, limit);
+  if (lastSpace <= 0) return text.slice(0, limit);
+  let kept = cut.slice(0, lastSpace);
+  while (DANGLING_WORD.test(kept)) kept = kept.replace(DANGLING_WORD, "");
+  return kept;
 }
 
 function cleanList(value: unknown, kept: number, limit: number): string[] {
