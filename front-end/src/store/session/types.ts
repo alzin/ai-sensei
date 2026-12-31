@@ -1,7 +1,8 @@
-import type { LessonMode, SpeechLanguage, TeacherLook, TeacherVideoStatus } from "@/types";
+import type { LessonMode, MicProblem, SpeechLanguage, TeacherLook, TeacherVideoStatus } from "@/types";
 
 export interface UiSlice {
   error: string | null;
+  micProblem: MicProblem | null;
   speechLanguage: SpeechLanguage;
   showTranscript: boolean;
   showCaption: boolean;
@@ -15,6 +16,7 @@ export interface UiSlice {
   liveConfigKnown: boolean;
   pendingQuestion: string | null;
   setError: (error: string | null) => void;
+  setMicProblem: (problem: MicProblem | null) => void;
   setPendingQuestion: (question: string | null) => void;
   dismissQuestion: () => void;
   toggleTranscript: () => void;

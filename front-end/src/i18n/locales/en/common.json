@@ -258,6 +258,21 @@
     "thinking": "Thinking",
     "micUnsupported": "Microphone is not supported in this browser.",
     "micBlocked": "Microphone is <strong>blocked</strong>. Tap here for steps to turn it back on.",
+    "micProblem": {
+      "missing": {
+        "title": "No microphone found",
+        "body": "Connect a microphone or headset, then try again."
+      },
+      "unavailable": {
+        "title": "Your microphone didn't open",
+        "body": "Another app may be using it, or it may be unplugged. Close other apps that use the microphone, check that it is connected, then try again."
+      },
+      "stopped": {
+        "title": "Your microphone stopped working",
+        "body": "Check that it is still connected, then start the lesson again."
+      },
+      "retry": "Try again"
+    },
     "avatarLabel": "AI teacher — drag to reposition",
     "dragTitle": "Drag to move the teacher",
     "videoJoining": "Emi is joining…",

@@ -1,6 +1,7 @@
 export type UploadState = "idle" | "processing";
 export type SpeechLanguage = "ja" | "en" | "ar" | "";
 export type MicPermission = "unknown" | PermissionState;
+export type MicProblem = "missing" | "unavailable" | "stopped";
 export type MessageRole = "user" | "assistant";
 export type CaptionSpeaker = "teacher" | "user";
 export type TeacherLook = "classic" | "human";

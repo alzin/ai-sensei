@@ -4,6 +4,7 @@ import type { SessionStore, UiSlice } from "./types";
 
 export const createUiSlice: StateCreator<SessionStore, [], [], UiSlice> = (set, get) => ({
   error: null,
+  micProblem: null,
   speechLanguage: "",
   showTranscript: false,
   showCaption: true,
@@ -18,6 +19,7 @@ export const createUiSlice: StateCreator<SessionStore, [], [], UiSlice> = (set, 
   pendingQuestion: null,
 
   setError: (error) => set({ error }),
+  setMicProblem: (micProblem) => set({ micProblem }),
 
   setPendingQuestion: (question) => {
     set({ pendingQuestion: get().callMode ? question : null });

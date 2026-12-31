@@ -3,6 +3,7 @@ import type { ChatMessage, ExtractionState, SpeechCaption } from "@/types";
 import { SessionControlBar } from "@/components/workspace/controls/SessionControlBar";
 import { FloatingTutor } from "./FloatingTutor";
 import { MicPermissionDialog } from "./MicPermissionDialog";
+import { MicProblemCard } from "./MicProblemCard";
 import { PagePreparingDialog } from "./PagePreparingDialog";
 import { PageSelectionDialog } from "./PageSelectionDialog";
 import { TranscriptDrawer } from "./TranscriptDrawer";
@@ -93,6 +94,8 @@ export function CallOverlay({
 
       <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex flex-col items-center gap-2 px-3 pb-[calc(env(safe-area-inset-bottom)+12px)]">
         {error ? <TutorRestingState variant="overlay" /> : null}
+
+        <MicProblemCard variant="overlay" />
 
         {(!micSupported || micBlocked) ? (
           <div className="pointer-events-auto">

@@ -1,5 +1,6 @@
 import { LIVE_AUDIO_CONSTRAINTS, LIVE_RECONNECT_GRACE_MS } from "@/lib/constants";
 import type { LiveUsageReport } from "@/services/liveApi";
+import { MicrophoneError, openMicrophone } from "@/services/voice/microphoneAccess";
 import { LiveMicMeter } from "./LiveMicMeter";
 import { LiveMicWatch, type MicFinding, type MicSummary } from "./LiveMicWatch";
 
@@ -77,12 +78,10 @@ export class LiveConnection {
       peer.ontrack = (event) => this.playRemote(event.streams[0] ?? null);
       peer.onconnectionstatechange = () => this.connectionChanged(peer.connectionState);
 
-      const microphone = await navigator.mediaDevices.getUserMedia({
-        audio: LIVE_AUDIO_CONSTRAINTS
-      });
+      const microphone = await openMicrophone(LIVE_AUDIO_CONSTRAINTS);
       this.microphone = microphone;
       const track = microphone.getAudioTracks()[0];
-      if (!track) throw new Error("No microphone was found.");
+      if (!track) throw new MicrophoneError("missing");
       const sender = peer.addTrack(track, microphone);
       this.sender = sender;
       this.watchTrack(track);

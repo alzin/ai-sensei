@@ -10,7 +10,8 @@ import {
   VAD_REDEMPTION_MS,
   VOICE_AUDIO_CONSTRAINTS
 } from "@/lib/constants";
-import type { SpeechLanguage, VoiceRecorderState } from "@/types";
+import type { MicProblem, SpeechLanguage, VoiceRecorderState } from "@/types";
+import { micFailure, openMicrophone } from "./microphoneAccess";
 import { isPermissionDenied } from "./recorderErrors";
 
 const NOT_SUPPORTED_MESSAGE = "Microphone recording is not supported in this browser.";
@@ -26,6 +27,7 @@ export class VoiceRecorder {
 
   onTranscript: (text: string) => void = () => { };
   onError: (message: string) => void = () => { };
+  onMicProblem: (problem: MicProblem) => void = () => { };
   getLanguage: () => SpeechLanguage | undefined = () => undefined;
   onState: (patch: Partial<VoiceRecorderState>) => void = () => { };
   isSupportedNow(): boolean {
@@ -54,18 +56,14 @@ export class VoiceRecorder {
       return false;
     }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: VOICE_AUDIO_CONSTRAINTS
-      });
+      const stream = await openMicrophone(VOICE_AUDIO_CONSTRAINTS);
       stream.getTracks().forEach((track) => track.stop());
       this.onState({ permission: "granted" });
       return true;
     } catch (error) {
-      if (isPermissionDenied(error)) {
-        this.onState({ permission: "denied" });
-        return false;
-      }
-      this.onError(error instanceof Error ? error.message : "Microphone error.");
+      const failure = micFailure(error);
+      if (failure === "blocked") this.onState({ permission: "denied" });
+      else this.onMicProblem(failure);
       return false;
     }
   }
