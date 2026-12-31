@@ -62,6 +62,14 @@ describe("board blocks from the teacher's tool calls", () => {
     ]);
   });
 
+  it("does not leave an arrow label ending on a joining word", () => {
+    const { block } = draft(BOARD_TOOL_DIAGRAM, {
+      nodes: ["Rain", "River"],
+      links: [{ from: 1, to: 2, label: "runs over the land and into the wide river" }]
+    });
+    assert.equal(block?.kind === "diagram" && block.links[0]?.label, "runs over the land");
+  });
+
   it("needs two nodes for a diagram", () => {
     assert.ok(draft(BOARD_TOOL_DIAGRAM, { nodes: ["Tide"] }).problem);
   });
@@ -154,6 +162,38 @@ describe("diagram layout", () => {
     const layout = layoutDiagram(4, ring, 680);
     assert.ok(layout.boxes[0]!.y < layout.boxes[2]!.y);
     assert.ok(layout.boxes[3]!.x < layout.boxes[1]!.x);
+  });
+
+  it("keeps the labels of a fan of arrows off the boxes and off each other", () => {
+    const fan = [
+      { from: 0, to: 1, label: "carries the water" },
+      { from: 1, to: 2, label: "feeds the upper fields" },
+      { from: 1, to: 3, label: "fills the tank" },
+      { from: 1, to: 4, label: "drains to the river" },
+      { from: 4, to: 0, label: "returns as rain" }
+    ];
+    const layout = layoutDiagram(5, fan, 680);
+    const labels = layout.arrows.map((arrow) => ({
+      x: arrow.labelX - 20,
+      y: arrow.labelY - 8,
+      width: 40,
+      height: 16
+    }));
+    labels.forEach((label, index) => {
+      layout.boxes.forEach((box) => assert.equal(overlaps(label, box), false, `label ${index} sits on a box`));
+      labels.slice(index + 1).forEach((other) => assert.equal(overlaps(label, other), false));
+    });
+  });
+
+  it("keeps a lone label on the middle of its arrow", () => {
+    const layout = layoutDiagram(2, [{ from: 0, to: 1, label: "flows to" }], 300);
+    const arrow = layout.arrows[0]!;
+    assert.equal(arrow.labelX, (arrow.x1 + arrow.x2) / 2);
+    assert.equal(arrow.labelY, (arrow.y1 + arrow.y2) / 2);
+  });
+
+  it("writes narrower labels on a narrow board", () => {
+    assert.ok(layoutDiagram(3, chain, 300).labelWidth < layoutDiagram(3, chain, 680).labelWidth);
   });
 
   for (const width of [300, 420, 680]) {

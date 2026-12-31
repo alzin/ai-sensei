@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useBoardPieces } from "@/hooks/useBoardPieces";
 import { useElementWidth } from "@/hooks/useElementWidth";
 import type { DiagramBlock } from "@/lib/board/blocks";
-import { layoutDiagram, type DiagramArrow } from "@/lib/board/diagramLayout";
+import { layoutDiagram } from "@/lib/board/diagramLayout";
 import { seedFrom, sketchArrow, sketchBox } from "@/lib/board/handDrawn";
 import { cx } from "@/lib/uiClasses";
 import { arrowLabel, diagram, diagramLabel, diagramMarked, handEdge } from "@/styles/components/workspace/board";
@@ -13,13 +13,6 @@ const NODE_MS = 900;
 const ARROW_AFTER_BOX_MS = 260;
 const WIDEST = 680;
 const NARROWEST = 280;
-const FLAT_ARROW_RISE = 12;
-const FLAT_ARROW_LABEL_LIFT = 26;
-
-function labelLift(arrow: DiagramArrow): number {
-  const flat = Math.abs(arrow.y2 - arrow.y1) < FLAT_ARROW_RISE;
-  return flat ? FLAT_ARROW_LABEL_LIFT : 0;
-}
 
 export function BoardDiagram({ block }: { block: DiagramBlock }) {
   const [ref, measured] = useElementWidth<HTMLDivElement>();
@@ -62,7 +55,7 @@ export function BoardDiagram({ block }: { block: DiagramBlock }) {
                   {arrow.label ? (
                     <span
                       className={arrowLabel}
-                      style={{ left: (arrow.x1 + arrow.x2) / 2, top: (arrow.y1 + arrow.y2) / 2 - labelLift(arrow) }}
+                      style={{ left: arrow.labelX, top: arrow.labelY, maxWidth: layout.labelWidth }}
                     >
                       <Written text={arrow.label} delayMs={delay + 200} />
                     </span>
