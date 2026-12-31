@@ -13,7 +13,7 @@ export const createDocumentSessionSlice: StateCreator<
   clearChat: () => {
     useChatStore.getState().resetMessages();
     useDocumentStore.getState().applyReference(null);
-    set({ hasIntroduced: false, error: null, pendingQuestion: null });
+    set({ hasIntroduced: false, error: null, micProblem: null, pendingQuestion: null });
     haltCall(set, get);
   },
 
@@ -47,6 +47,7 @@ export const createDocumentSessionSlice: StateCreator<
       selectedPages: [1],
       pageDialogOpen: false,
       error: null,
+      micProblem: null,
       pendingQuestion: null
     });
     useDocumentStore.getState().closeDocument();

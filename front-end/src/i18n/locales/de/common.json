@@ -258,6 +258,21 @@
     "thinking": "Denkt nach",
     "micUnsupported": "Das Mikrofon wird in diesem Browser nicht unterstützt.",
     "micBlocked": "Das Mikrofon ist <strong>blockiert</strong>. Tippe hier für Schritte, um es wieder einzuschalten.",
+    "micProblem": {
+      "missing": {
+        "title": "Kein Mikrofon gefunden",
+        "body": "Schließe ein Mikrofon oder Headset an und versuche es dann erneut."
+      },
+      "unavailable": {
+        "title": "Dein Mikrofon ließ sich nicht öffnen",
+        "body": "Vielleicht nutzt es gerade eine andere App, oder es ist nicht angeschlossen. Schließe andere Apps, die das Mikrofon verwenden, prüfe die Verbindung und versuche es dann erneut."
+      },
+      "stopped": {
+        "title": "Dein Mikrofon funktioniert nicht mehr",
+        "body": "Prüfe, ob es noch angeschlossen ist, und starte die Lektion dann erneut."
+      },
+      "retry": "Erneut versuchen"
+    },
     "avatarLabel": "KI-Lehrer – zum Verschieben ziehen",
     "dragTitle": "Ziehen, um den Lehrer zu verschieben",
     "videoJoining": "Emi kommt dazu …",

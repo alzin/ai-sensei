@@ -12,6 +12,8 @@ export const statusDot = "h-2 w-2 rounded-full bg-[oklch(0.78_0.14_75)] motion-s
 
 export const alertIcon = "h-6 w-6 text-[oklch(0.78_0.14_75)]";
 
+export const title = "m-0 text-[1rem] font-bold text-[oklch(0.96_0.02_277)]";
+
 export const message = "m-0 text-[0.92rem] leading-relaxed text-[oklch(0.9_0.02_277)]";
 
 export const contactLink =

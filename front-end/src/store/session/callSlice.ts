@@ -243,7 +243,7 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
     submitPageSelection: async (pages) => {
       const cleaned = pages.length > 0 ? pages : [1];
       const updating = get().callMode;
-      set({ selectedPages: cleaned, pageDialogOpen: false, prepareError: null });
+      set({ selectedPages: cleaned, pageDialogOpen: false, prepareError: null, micProblem: null });
 
       if (!updating) {
         useSpeechStore.getState().unlockAudio();

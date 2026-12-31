@@ -47,7 +47,8 @@ import {
   type LiveHealthKind
 } from "@/services/liveApi";
 import { unlockAudioPlayback } from "@/services/speech/audioUnlock";
-import type { ChatMessage } from "@/types";
+import { MicrophoneError, type MicFailure } from "@/services/voice/microphoneAccess";
+import type { ChatMessage, MicProblem } from "@/types";
 import { settleCodeOutput } from "./boardCode";
 import { useBoardStore } from "./boardStore";
 import { useChatStore } from "./chatStore";
@@ -66,10 +67,7 @@ const STOPPED_BY_FILTER = "content_filter";
 const ERROR_DETAIL_CHARS = 240;
 const ERROR_WORDS_KEPT = 18;
 
-const CLOSED_MESSAGES: Record<LiveCloseReason, string> = {
-  connection: "The live lesson was disconnected. Start it again to continue.",
-  microphone: "Your microphone stopped working. Check it, then start the lesson again."
-};
+const DISCONNECTED_MESSAGE = "The live lesson was disconnected. Start it again to continue.";
 
 interface SendOptions {
   hidden?: boolean;
@@ -161,6 +159,7 @@ class LiveLesson {
     const generation = this.generation;
     const session = useSessionStore.getState();
     session.setError(null);
+    session.setMicProblem(null);
     if (openingPrompt === GREETING_PROMPT) {
       useBoardStore.getState().clear();
       this.reconnects = 0;
@@ -201,7 +200,8 @@ class LiveLesson {
       connection.close();
       if (generation !== this.generation) return;
       this.connection = null;
-      this.fail(error instanceof Error ? error.message : "The live lesson could not start.");
+      if (error instanceof MicrophoneError) this.failMicrophone(error.failure);
+      else this.fail(error instanceof Error ? error.message : "The live lesson could not start.");
       return;
     }
 
@@ -315,6 +315,21 @@ class LiveLesson {
     session.setError(message);
   }
 
+  private failMicrophone(failure: MicFailure): void {
+    if (failure !== "blocked") {
+      this.showMicProblem(failure);
+      return;
+    }
+    useSessionStore.getState().endCall();
+    useVoiceStore.setState({ permission: "denied" });
+  }
+
+  private showMicProblem(problem: MicProblem): void {
+    const session = useSessionStore.getState();
+    session.endCall();
+    session.setMicProblem(problem);
+  }
+
   private serverError(code: string): void {
     this.lastServerError = code;
     const drawing = this.lastTool ? ` after ${this.lastTool}` : "";
@@ -325,8 +340,12 @@ class LiveLesson {
   }
 
   private connectionClosed(reason: LiveCloseReason): void {
-    if (reason !== "connection" || !this.canReconnect()) {
-      this.fail(CLOSED_MESSAGES[reason]);
+    if (reason === "microphone") {
+      this.showMicProblem("stopped");
+      return;
+    }
+    if (!this.canReconnect()) {
+      this.fail(DISCONNECTED_MESSAGE);
       return;
     }
     const cause = this.lastServerError || "connection closed";

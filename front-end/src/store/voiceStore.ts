@@ -32,6 +32,7 @@ export const useVoiceStore = create<VoiceStore>((set, get) => {
   recorder.onTranscript = (text) =>
     useSessionStore.getState().handleVoiceTranscript(text);
   recorder.onError = (message) => useSessionStore.getState().setError(message);
+  recorder.onMicProblem = (problem) => useSessionStore.getState().setMicProblem(problem);
   recorder.getLanguage = () => useSessionStore.getState().speechLanguage || undefined;
 
   return {

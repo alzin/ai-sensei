@@ -12,6 +12,7 @@ import { ThinkingDots } from "./ThinkingDots";
 import { MicStatusBanner } from "./MicStatusBanner";
 import { TranscriptLog } from "./TranscriptLog";
 import { TutorRestingState } from "../TutorRestingState";
+import { MicProblemCard } from "../MicProblemCard";
 import { deriveOrbState, deriveStatusLabelKey } from "./status";
 import { useMicDialog } from "@/hooks/teacher/useMicDialog";
 import { useThinkingCue } from "@/hooks/teacher/useThinkingCue";
@@ -113,6 +114,8 @@ export function TeacherPanel({
 
       <div className="col-start-1 row-start-3 flex h-full min-h-0 w-full max-w-[520px] flex-col items-center justify-center gap-2.5">
         {error ? <TutorRestingState variant="panel" /> : null}
+
+        <MicProblemCard variant="panel" />
 
         {showTranscript ? (
           <TranscriptLog messages={messages} />
