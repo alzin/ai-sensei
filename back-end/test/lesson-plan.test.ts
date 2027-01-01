@@ -10,6 +10,8 @@ import {
   LESSON_OUTLINE_SCHEMA,
   PLANNED_BOARD_TOOL_DEFINITIONS,
   lessonDrawingInstructions,
+  lessonHintInput,
+  lessonHintInstructions,
   lessonLanguage,
   lessonOutlineInstructions,
   lessonStepInstructions
@@ -17,9 +19,11 @@ import {
 import { LIVE_LESSON_TOOLS } from "@/config/live-lesson.config";
 import type { LessonOutline, LessonStep } from "@/domain/entities/lesson-plan";
 import { NotFoundError, ValidationError } from "@/domain/errors/app-error";
+import { givesTheAnswerAway, tellingWords, withSafeHint } from "@/domain/logic/lesson-check";
 import type { AiUsage } from "@/domain/services/ai-usage";
 import type {
   LessonDrawingRequest,
+  LessonHintRequest,
   LessonOutlineRequest,
   LessonStepRequest
 } from "@/domain/services/lesson-planner";
@@ -54,7 +58,11 @@ const riverOutline: LessonOutline = {
 const bendStep: LessonStep = {
   board: { tool: "board_diagram", args: { heading: "A river bend" } },
   script: ["Fast water cuts the outer bank."],
-  check: { question: "Which bank is cut away?", answer: "The outer bank" },
+  check: {
+    question: "Which bank is cut away?",
+    answer: "The outer bank",
+    hint: "Think about where the water runs fastest."
+  },
   quote: null
 };
 
@@ -68,6 +76,10 @@ function tracker() {
   const tracked: AiUsage[] = [];
   return { tracked, track: async (_userId: string, spent: AiUsage) => void tracked.push(spent) };
 }
+
+const noSecondHint = async (): Promise<never> => {
+  throw new Error("no second hint was expected");
+};
 
 function pause(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -157,6 +169,55 @@ test("a plan is written in the chosen language, or else in the language of the p
   assert.match(lessonDrawingInstructions(""), /the language the pages explain things in/);
 });
 
+test("a test question is about the idea and comes with a hint that keeps the answer back", () => {
+  const instructions = lessonStepInstructions("", true);
+  assert.match(instructions, /It is about the idea, never about the drawing itself/);
+  assert.match(instructions, /hint: one spoken sentence for a learner who answered wrong or does not know/);
+  assert.match(instructions, /never has the answer or any word of the answer in it, never offers choices/);
+  assert.doesNotMatch(lessonStepInstructions("", false), /hint: one spoken sentence/);
+});
+
+test("the prepared words use what is written on the board as ordinary words", () => {
+  for (const instructions of [lessonStepInstructions("", false), lessonDrawingInstructions("")]) {
+    assert.match(instructions, /never the name of a piece/);
+    assert.match(instructions, /do not describe the drawing/);
+    assert.match(instructions, /written the way you will say it inside a sentence/);
+  }
+});
+
+test("a sketch is planned without decoration, crossings or repeated names", () => {
+  const instructions = lessonStepInstructions("", false);
+  assert.match(instructions, /never a shape that only decorates/);
+  assert.match(instructions, /no arrow runs through a shape on its way/);
+  assert.match(instructions, /Write every name once/);
+});
+
+test("a hint gives the answer away when it says the answer or one of its telling words", () => {
+  const bank = { question: "Which bank is cut away?", answer: "The outer bank" };
+  assert.equal(givesTheAnswerAway("Look at the outer bank again.", bank), true);
+  assert.equal(givesTheAnswerAway("It is the outer one.", bank), true);
+  assert.equal(givesTheAnswerAway("Think about where the water runs fastest.", bank), false);
+  assert.equal(givesTheAnswerAway("Look at each bank in the bend.", bank), false);
+
+  const mist = { question: "What happens to the pond in the morning sun?", answer: "It evaporates" };
+  assert.equal(givesTheAnswerAway("Remember what evaporation means.", mist), true);
+  assert.equal(givesTheAnswerAway("Look at what rises from the pond.", mist), false);
+
+  const pebbles = { question: "How many pebbles are left?", answer: "12" };
+  assert.equal(givesTheAnswerAway("Take 3 away from 15, which leaves 12.", pebbles), true);
+  assert.equal(givesTheAnswerAway("Take the 3 away from the 15.", pebbles), false);
+
+  const tide = { question: "\u6f6e\u306f\u3044\u3064\u5f15\u304d\u307e\u3059\u304b\uff1f", answer: "\u6708\u304c\u9060\u3044\u3068\u304d" };
+  assert.equal(givesTheAnswerAway("\u7b54\u3048\u306f\u6708\u304c\u9060\u3044\u3068\u304d\u3067\u3059\u3002", tide), true);
+  assert.equal(givesTheAnswerAway("\u56f3\u306e\u77e2\u5370\u3092\u898b\u3066\u304f\u3060\u3055\u3044\u3002", tide), false);
+});
+
+test("a check keeps a safe hint and loses one that tells", () => {
+  assert.deepEqual(withSafeHint(bendStep.check!), bendStep.check);
+  assert.equal(withSafeHint({ ...bendStep.check!, hint: " Look at the outer bank. " }).hint, "");
+  assert.equal(withSafeHint({ question: "Why?", answer: "Because" } as never).hint, "");
+});
+
 test("a step is planned with a test question only when the outline asks for one", () => {
   assert.match(lessonStepInstructions("", true), /It asks for ONE thing/);
   assert.match(lessonStepInstructions("", false), /check: null\. This step does not end with a question\./);
@@ -171,8 +232,8 @@ test("a planned step keeps to the pages, while a requested drawing may use a sma
 });
 
 test("the planner explains the drawing and does not read it out", () => {
-  assert.match(lessonStepInstructions("", false), /Teach the idea, do not read the drawing out/);
-  assert.match(lessonStepInstructions("", false), /uses the exact words written on that piece/);
+  assert.match(lessonStepInstructions("", false), /Teach the idea, do not describe the drawing/);
+  assert.match(lessonStepInstructions("", false), /has the exact words written on them in it/);
 });
 
 test("free sketches and laid-out pictures are drawn by the planner, not by the live teacher", () => {
@@ -270,7 +331,8 @@ test("a prepared step keeps its question only where the plan has one", async () 
     step: async (stepRequest: LessonStepRequest) => {
       asked.push(stepRequest);
       return { value: bendStep, usage };
-    }
+    },
+    hint: noSecondHint
   };
   const useCase = new PrepareLessonStepUseCase(true, materials(), planner, tracker(), silent);
 
@@ -281,6 +343,65 @@ test("a prepared step keeps its question only where the plan has one", async () 
   assert.equal(asked[0]!.step, 2);
   assert.deepEqual(tested.check, bendStep.check);
   assert.equal(untested.check, null);
+});
+
+const tellingStep = { ...bendStep, check: { ...bendStep.check!, hint: "Look at the outer bank in the bend." } };
+
+test("a hint that gives the answer away is written a second time", async () => {
+  const asked: LessonHintRequest[] = [];
+  const planner = {
+    step: async () => ({ value: tellingStep, usage }),
+    hint: async (hintRequest: LessonHintRequest) => {
+      asked.push(hintRequest);
+      return { value: "Think about where the water runs fastest.", usage };
+    }
+  };
+  const costs = tracker();
+  const useCase = new PrepareLessonStepUseCase(true, materials(), planner, costs, silent);
+
+  const prepared = await useCase.execute({ ...request, language: "ja", outline: riverOutline, step: 2 });
+
+  assert.deepEqual(prepared.check, bendStep.check);
+  assert.deepEqual(asked, [
+    {
+      language: "ja",
+      planLanguage: "English",
+      script: bendStep.script,
+      question: "Which bank is cut away?",
+      answer: "The outer bank",
+      avoid: ["outer"]
+    }
+  ]);
+  assert.equal(costs.tracked.length, 2);
+});
+
+test("a step goes without a hint when the second one tells too, or cannot be written", async () => {
+  const tellsAgain = { step: async () => ({ value: tellingStep, usage }), hint: async () => ({ value: "It is the outer one.", usage }) };
+  const fails = { step: async () => ({ value: tellingStep, usage }), hint: noSecondHint };
+
+  for (const planner of [tellsAgain, fails]) {
+    const useCase = new PrepareLessonStepUseCase(true, materials(), planner, tracker(), silent);
+    const prepared = await useCase.execute({ ...request, language: "", outline: riverOutline, step: 2 });
+    assert.deepEqual(prepared.check, { ...bendStep.check, hint: "" });
+  }
+});
+
+test("a second hint is asked for with the words it must not use", () => {
+  assert.deepEqual(tellingWords({ question: "What falls from the mist?", answer: "Small drops, drops of water" }), [
+    "small",
+    "drops",
+    "water"
+  ]);
+  const input = lessonHintInput({
+    script: ["Mist is made of small drops.", "They hang in the air."],
+    question: "What falls from the mist?",
+    answer: "Small drops",
+    avoid: ["small", "drops"]
+  });
+  assert.match(input, /^WHAT YOU SAID\nMist is made of small drops\. They hang in the air\./);
+  assert.match(input, /THE RIGHT ANSWER\nSmall drops\n\nWORDS THE HINT MUST NOT USE\nsmall, drops$/);
+  assert.match(lessonHintInstructions("Japanese"), /none of the words it must not use/);
+  assert.match(lessonHintInstructions("Japanese"), /Write everything in Japanese\./);
 });
 
 test("a drawing made on request is written in the language of the plan", async () => {
