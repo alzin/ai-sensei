@@ -1,0 +1,207 @@
+import OpenAI from "openai";
+import type { EnvConfig } from "@/config/env.config";
+import {
+  LESSON_OUTLINE_MAX_OUTPUT_TOKENS,
+  LESSON_OUTLINE_SCHEMA,
+  LESSON_PLAN_MAX_STEPS,
+  LESSON_OUTLINE_REASONING_EFFORT,
+  LESSON_PLAN_SECOND_TRY_AFTER_MS,
+  LESSON_PLAN_TIMEOUT_MS,
+  LESSON_STEP_MAX_OUTPUT_TOKENS,
+  LESSON_STEP_REASONING_EFFORT,
+  PLANNED_BOARD_TOOL_DEFINITIONS,
+  lessonDrawingInstructions,
+  lessonLanguage,
+  lessonOutlineInstructions,
+  lessonStepInstructions
+} from "@/config/lesson-plan.config";
+import type { LessonOutline, LessonStep } from "@/domain/entities/lesson-plan";
+import { UpstreamError } from "@/domain/errors/app-error";
+import type { AiUsage } from "@/domain/services/ai-usage";
+import type {
+  LessonDrawingRequest,
+  LessonOutlineRequest,
+  LessonPlanner,
+  LessonStepRequest,
+  Planned
+} from "@/domain/services/lesson-planner";
+import { firstToAnswer } from "./first-to-answer";
+import { strictSchema, withoutNulls } from "./strict-json-schema";
+
+interface StructuredRequest {
+  readonly name: string;
+  readonly instructions: string;
+  readonly input: string;
+  readonly schema: Record<string, unknown>;
+  readonly maxOutputTokens: number;
+  readonly reasoningEffort: string;
+}
+
+interface ChatUsage {
+  prompt_tokens?: number;
+  completion_tokens?: number;
+  prompt_tokens_details?: { cached_tokens?: number };
+}
+
+interface ChatReply {
+  choices: { message?: { content?: string | null } }[];
+  usage?: ChatUsage;
+}
+
+function spoken(sentence: string): string {
+  return sentence.replace(/\*\*|`/g, "").trim();
+}
+
+function boardSchema(): Record<string, unknown> {
+  return {
+    anyOf: PLANNED_BOARD_TOOL_DEFINITIONS.map((tool) => ({
+      type: "object",
+      description: tool.description,
+      properties: {
+        tool: { type: "string", enum: [tool.name] },
+        args: tool.parameters
+      },
+      required: ["tool", "args"]
+    }))
+  };
+}
+
+const STEP_SCHEMA: Record<string, unknown> = {
+  type: "object",
+  properties: {
+    board: boardSchema(),
+    script: { type: "array", items: { type: "string" } },
+    check: {
+      anyOf: [
+        {
+          type: "object",
+          properties: { question: { type: "string" }, answer: { type: "string" } },
+          required: ["question", "answer"]
+        },
+        { type: "null" }
+      ]
+    },
+    quote: { type: ["string", "null"] }
+  },
+  required: ["board", "script", "check", "quote"]
+};
+
+function strictUnion(schema: Record<string, unknown>): Record<string, unknown> {
+  const strict = strictSchema(schema);
+  const properties = strict.properties as Record<string, Record<string, unknown>>;
+  for (const property of Object.values(properties)) {
+    if (!Array.isArray(property.anyOf)) continue;
+    property.anyOf = (property.anyOf as Record<string, unknown>[]).map(strictSchema);
+  }
+  return strict;
+}
+
+export class OpenAiLessonPlannerService implements LessonPlanner {
+  private readonly client: OpenAI;
+  private readonly model: string;
+  private readonly stepSchema = strictUnion(STEP_SCHEMA);
+  private readonly outlineSchema = strictSchema(LESSON_OUTLINE_SCHEMA);
+
+  constructor(config: Pick<EnvConfig, "OPENAI_API_KEY" | "OPENAI_LESSON_PLAN_MODEL">) {
+    this.client = new OpenAI({ apiKey: config.OPENAI_API_KEY });
+    this.model = config.OPENAI_LESSON_PLAN_MODEL;
+  }
+
+  async outline(request: LessonOutlineRequest): Promise<Planned<LessonOutline>> {
+    const planned = await this.structured<LessonOutline>({
+      name: "lesson_outline",
+      instructions: lessonOutlineInstructions(lessonLanguage(request.language)),
+      input: request.material,
+      schema: this.outlineSchema,
+      maxOutputTokens: LESSON_OUTLINE_MAX_OUTPUT_TOKENS,
+      reasoningEffort: LESSON_OUTLINE_REASONING_EFFORT
+    });
+    const steps = planned.value.steps.slice(0, LESSON_PLAN_MAX_STEPS);
+    if (steps.length === 0) throw new UpstreamError("The lesson could not be planned.");
+    const language = lessonLanguage(request.language, planned.value.language);
+    return { value: { language, topic: planned.value.topic, steps }, usage: planned.usage };
+  }
+
+  async step(request: LessonStepRequest): Promise<Planned<LessonStep>> {
+    const plan = request.outline.steps
+      .map((step, index) => `${index + 1}. ${step.title} (page ${step.page}): ${step.idea} Drawing: ${step.visual}`)
+      .join("\n");
+    const endsWithCheck = request.outline.steps[request.step - 1]?.check ?? false;
+    return this.prepared(
+      lessonStepInstructions(lessonLanguage(request.language, request.outline.language), endsWithCheck),
+      `${request.material}\n\nTHE PLAN OF THE LESSON\n${plan}\n\nPrepare step ${request.step}.`
+    );
+  }
+
+  async drawing(request: LessonDrawingRequest): Promise<Planned<LessonStep>> {
+    const planned = await this.prepared(
+      lessonDrawingInstructions(lessonLanguage(request.language, request.planLanguage)),
+      `${request.material}\n\nWHAT THE LEARNER SHOULD UNDERSTAND\n${request.idea}\n\nWHAT THE DRAWING SHOULD SHOW\n${request.show}`
+    );
+    return { value: { ...planned.value, check: null, quote: null }, usage: planned.usage };
+  }
+
+  private async prepared(instructions: string, input: string): Promise<Planned<LessonStep>> {
+    const planned = await this.structured<LessonStep>({
+      name: "lesson_step",
+      instructions,
+      input,
+      schema: this.stepSchema,
+      maxOutputTokens: LESSON_STEP_MAX_OUTPUT_TOKENS,
+      reasoningEffort: LESSON_STEP_REASONING_EFFORT
+    });
+    const { board, script, check, quote } = planned.value;
+    return {
+      value: {
+        board: { tool: board.tool, args: withoutNulls(board.args) as Record<string, unknown> },
+        script: script.map(spoken).filter(Boolean),
+        check,
+        quote
+      },
+      usage: planned.usage
+    };
+  }
+
+  private async structured<T>(request: StructuredRequest): Promise<Planned<T>> {
+    const reply = await firstToAnswer((signal) => this.ask(request, signal), LESSON_PLAN_SECOND_TRY_AFTER_MS);
+    return { value: this.parse<T>(reply.choices[0]?.message?.content ?? ""), usage: this.usageOf(reply.usage) };
+  }
+
+  private async ask(request: StructuredRequest, signal: AbortSignal): Promise<ChatReply> {
+    const completion = await this.client.chat.completions.create(
+      {
+        model: this.model,
+        messages: [
+          { role: "developer", content: request.instructions },
+          { role: "user", content: request.input }
+        ],
+        reasoning_effort: request.reasoningEffort,
+        prompt_cache_key: `lesson-plan-${request.name}`,
+        max_completion_tokens: request.maxOutputTokens,
+        response_format: {
+          type: "json_schema",
+          json_schema: { name: request.name, schema: request.schema, strict: true }
+        }
+      } as never,
+      { timeout: LESSON_PLAN_TIMEOUT_MS, signal }
+    );
+    return completion as unknown as ChatReply;
+  }
+
+  private parse<T>(text: string): T {
+    try {
+      return JSON.parse(text) as T;
+    } catch {
+      throw new UpstreamError("The lesson could not be planned.");
+    }
+  }
+
+  private usageOf(usage: ChatUsage | undefined): AiUsage {
+    return {
+      model: this.model,
+      inputTokens: usage?.prompt_tokens ?? 0,
+      outputTokens: usage?.completion_tokens ?? 0,
+      cachedInputTokens: usage?.prompt_tokens_details?.cached_tokens ?? 0
+    };
+  }
+}

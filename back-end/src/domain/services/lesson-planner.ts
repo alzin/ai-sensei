@@ -1,0 +1,29 @@
+import type { LessonOutline, LessonStep } from "@/domain/entities/lesson-plan";
+import type { AiUsage } from "@/domain/services/ai-usage";
+
+export interface Planned<T> {
+  readonly value: T;
+  readonly usage: AiUsage;
+}
+
+export interface LessonOutlineRequest {
+  readonly material: string;
+  readonly language: string;
+}
+
+export interface LessonStepRequest extends LessonOutlineRequest {
+  readonly outline: LessonOutline;
+  readonly step: number;
+}
+
+export interface LessonDrawingRequest extends LessonOutlineRequest {
+  readonly planLanguage: string;
+  readonly idea: string;
+  readonly show: string;
+}
+
+export interface LessonPlanner {
+  outline(request: LessonOutlineRequest): Promise<Planned<LessonOutline>>;
+  step(request: LessonStepRequest): Promise<Planned<LessonStep>>;
+  drawing(request: LessonDrawingRequest): Promise<Planned<LessonStep>>;
+}

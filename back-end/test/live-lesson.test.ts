@@ -10,7 +10,7 @@ import { RecordLiveUsageUseCase } from "@/application/use-cases/live/record-live
 import { ResolveLiveHighlightUseCase } from "@/application/use-cases/live/resolve-live-highlight.use-case";
 import { StartAvatarSessionUseCase } from "@/application/use-cases/live/start-avatar-session.use-case";
 import { StartLiveLessonUseCase } from "@/application/use-cases/live/start-live-lesson.use-case";
-import { LIVE_LESSON_TOOLS } from "@/config/live-lesson.config";
+import { BOARD_SKETCH_TOOL, LIVE_LESSON_TOOLS } from "@/config/live-lesson.config";
 import { MODEL_PRICING } from "@/config/pricing.config";
 import { buildLiveTutorInstructions, buildTutorInstructions } from "@/config/prompt.config";
 import type { DocumentPage, DocumentRecord } from "@/domain/entities/document";
@@ -133,11 +133,14 @@ test("the live prompt teaches with the board and a predict, show, try loop", () 
     "board_table",
     "board_math",
     "board_graph",
-    "board_sketch"
+    "teach_step",
+    "draw_idea"
   ]) {
     assert.match(live, new RegExp(tool));
   }
-  assert.match(live, /A NEW IDEA/);
+  assert.doesNotMatch(live, /board_sketch/);
+  assert.match(live, /THE NEXT STEP/);
+  assert.match(live, /Give ONE hint/);
   assert.ok(live.indexOf("BEFORE EVERY TURN") > live.indexOf("===== PAGE 3 ====="));
   assert.match(live, /never read the page aloud/i);
   assert.match(live, /\[Board\]/);
@@ -161,6 +164,8 @@ test("a learner who only listens gets no question cards", () => {
 test("every live tool the page can draw is offered to the teacher", () => {
   const names = LIVE_LESSON_TOOLS.map((tool) => tool.name);
   assert.deepEqual(names, [
+    "teach_step",
+    "draw_idea",
     "show_on_page",
     "board_write",
     "board_diagram",
@@ -170,7 +175,6 @@ test("every live tool the page can draw is offered to the teacher", () => {
     "board_table",
     "board_math",
     "board_graph",
-    "board_sketch",
     "end_lesson"
   ]);
 });
@@ -189,10 +193,11 @@ test("the teacher is told to mark sparingly and to speak in the order she drew",
 
 test("every board tool with a list names its parts in the order they are explained", () => {
   const described = JSON.stringify(LIVE_LESSON_TOOLS);
-  for (const name of ["board_table", "board_math", "board_sketch"]) {
+  for (const name of ["board_table", "board_math"]) {
     const tool = LIVE_LESSON_TOOLS.find((candidate) => candidate.name === name);
     assert.match(JSON.stringify(tool), /in the order you will explain them/);
   }
+  assert.match(JSON.stringify(BOARD_SKETCH_TOOL), /in the order you will explain them/);
   assert.match(described, /counting from 1/);
 });
 

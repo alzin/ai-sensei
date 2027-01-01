@@ -129,6 +129,20 @@ describe("tables", () => {
     assert.deepEqual(block?.kind === "table" && block.rows[1], ["443", "pages sent through a locked tunnel that nobody"]);
   });
 
+  it("drops a bracket that lost its partner and keeps a whole pair", () => {
+    const { block } = draft(BOARD_TOOL_TABLE, {
+      columns: ["Bank", "Water", "Result"],
+      rows: [
+        { c1: "Outer bank", c2: "Fast (deep", c3: "Cut away)" },
+        { c1: "Inner bank", c2: "Slow (shallow)", c3: "Sand drops" }
+      ]
+    });
+    assert.deepEqual(block?.kind === "table" && block.rows, [
+      ["Outer bank", "Fast deep", "Cut away"],
+      ["Inner bank", "Slow (shallow)", "Sand drops"]
+    ]);
+  });
+
   it("tells the teacher what is missing", () => {
     assert.match(draft(BOARD_TOOL_TABLE, { columns: ["Only one"], rows: [["a"]] }).problem ?? "", /two columns/);
     assert.match(draft(BOARD_TOOL_TABLE, { columns: ["A", "B"], rows: [] }).problem ?? "", /rows/);

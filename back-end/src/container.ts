@@ -21,6 +21,10 @@ import { RecordLiveUsageUseCase } from "@/application/use-cases/live/record-live
 import { ResolveLiveHighlightUseCase } from "@/application/use-cases/live/resolve-live-highlight.use-case";
 import { StartAvatarSessionUseCase } from "@/application/use-cases/live/start-avatar-session.use-case";
 import { StartLiveLessonUseCase } from "@/application/use-cases/live/start-live-lesson.use-case";
+import { DrawLessonIdeaUseCase } from "@/application/use-cases/live/draw-lesson-idea.use-case";
+import { PlanLiveLessonUseCase } from "@/application/use-cases/live/plan-live-lesson.use-case";
+import { PrepareLessonStepUseCase } from "@/application/use-cases/live/prepare-lesson-step.use-case";
+import { LessonMaterialLoader } from "@/application/services/lesson-material-loader";
 import { TranscribeAudioUseCase } from "@/application/use-cases/transcription/transcribe-audio.use-case";
 import { CostTracker } from "@/application/services/cost-tracker";
 import { GetGoogleAuthUrlUseCase } from "@/application/use-cases/auth/get-google-auth-url.use-case";
@@ -70,6 +74,7 @@ import { RemoteOcrTextExtractor } from "@/infrastructure/services/documents/remo
 
 import { StoragePageCache } from "@/infrastructure/services/cache/storage-page-cache";
 import { OpenAiTutorService } from "@/infrastructure/services/ai/openai-tutor.service";
+import { OpenAiLessonPlannerService } from "@/infrastructure/services/ai/openai-lesson-planner.service";
 import { OpenAiTextToSpeechService } from "@/infrastructure/services/ai/openai-text-to-speech.service";
 import { OpenAiSpeechToTextService } from "@/infrastructure/services/ai/openai-speech-to-text.service";
 import { ConsoleLogger } from "@/infrastructure/logging/console-logger";
@@ -283,8 +288,31 @@ export async function buildContainer(): Promise<Container> {
     liveSessionService,
     {
       default: ENV_CONFIG.OPENAI_SPEECH_VOICE,
-      female: ENV_CONFIG.OPENAI_SPEECH_VOICE_FEMALE
+      female: ENV_CONFIG.OPENAI_REALTIME_VOICE_FEMALE
     },
+    logger
+  );
+  const lessonMaterials = new LessonMaterialLoader(documentRepository, loadLessonPages);
+  const lessonPlanner = new OpenAiLessonPlannerService(ENV_CONFIG);
+  const planLiveLesson = new PlanLiveLessonUseCase(
+    ENV_CONFIG.LIVE_LESSON_PLAN,
+    lessonMaterials,
+    lessonPlanner,
+    costTracker,
+    logger
+  );
+  const drawLessonIdea = new DrawLessonIdeaUseCase(
+    ENV_CONFIG.LIVE_LESSON_PLAN,
+    lessonMaterials,
+    lessonPlanner,
+    costTracker,
+    logger
+  );
+  const prepareLessonStep = new PrepareLessonStepUseCase(
+    ENV_CONFIG.LIVE_LESSON_PLAN,
+    lessonMaterials,
+    lessonPlanner,
+    costTracker,
     logger
   );
   const resolveLiveHighlight = new ResolveLiveHighlightUseCase(
@@ -338,7 +366,10 @@ export async function buildContainer(): Promise<Container> {
       resolveLiveHighlight,
       recordLiveUsage,
       recordLiveHealth,
-      startAvatarSession
+      startAvatarSession,
+      planLiveLesson,
+      prepareLessonStep,
+      drawLessonIdea
     ),
     transcription: new TranscriptionController(transcribeAudio),
     auth: new AuthController(

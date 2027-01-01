@@ -16,6 +16,8 @@ export const LIVE_TOOL_BOARD_TABLE = "board_table";
 export const LIVE_TOOL_BOARD_MATH = "board_math";
 export const LIVE_TOOL_BOARD_GRAPH = "board_graph";
 export const LIVE_TOOL_BOARD_SKETCH = "board_sketch";
+export const LIVE_TOOL_TEACH_STEP = "teach_step";
+export const LIVE_TOOL_DRAW_IDEA = "draw_idea";
 
 const BOARD_HEADING = { type: "string", description: "A title of a few words." };
 const SKETCH_TONE = {
@@ -24,7 +26,163 @@ const SKETCH_TONE = {
   description: "important for the one shape the idea is about, faint for helper lines."
 };
 
+export const BOARD_SKETCH_TOOL: Readonly<Record<string, unknown>> = Object.freeze({
+  type: "function",
+  name: LIVE_TOOL_BOARD_SKETCH,
+  description:
+    "Draw your own picture from simple shapes when no other board tool fits: a triangle with its sides named, " +
+    "forces on an object, a network of computers, layers, a map. The board is 100 wide and 60 high; " +
+    "x grows to the right and y grows downward. Call it first, before you speak about it.",
+  parameters: {
+    type: "object",
+    properties: {
+      heading: BOARD_HEADING,
+      shapes: {
+        type: "array",
+        description:
+          "Two to twenty shapes in the order you will explain them. Keep everything between 5 and 95 across, 5 and 55 down, " +
+          "and leave room so labels do not overlap. A box may hold smaller boxes: its label is then written on its top edge.",
+        items: {
+          type: "object",
+          properties: {
+            shape: { type: "string", enum: ["box", "circle", "line", "arrow", "polygon", "text"] },
+            x: { type: "number", description: "Left edge of a box, centre of a circle or text, start of a line or arrow." },
+            y: { type: "number", description: "Top edge of a box, centre of a circle or text, start of a line or arrow." },
+            x2: { type: "number", description: "End of a line or arrow." },
+            y2: { type: "number", description: "End of a line or arrow." },
+            width: { type: "number", description: "Width of a box." },
+            height: { type: "number", description: "Height of a box." },
+            radius: { type: "number", description: "Radius of a circle." },
+            points: {
+              type: "array",
+              items: { type: "number" },
+              description: "Corners of a polygon as x, y, x, y and so on."
+            },
+            text: {
+              type: "string",
+              description: "One to three words: the label of a box or circle, the label on a line or arrow, or the text itself."
+            },
+            tone: SKETCH_TONE
+          },
+          required: ["shape"]
+        }
+      }
+    },
+    required: ["shapes"]
+  }
+});
+
+export const BOARD_LAYOUT_TOOL: Readonly<Record<string, unknown>> = Object.freeze({
+  type: "function",
+  name: "board_layout",
+  description:
+    "A picture of things that sit inside named areas, such as values in the stack and the heap, machines on two networks, " +
+    "parts of a cell or layers of a system. It is laid out for you: give no positions.",
+  parameters: {
+    type: "object",
+    properties: {
+      heading: BOARD_HEADING,
+      caption: {
+        type: "string",
+        description:
+          "Optional. The one line of code or the few words from the page that this picture shows, at most 40 characters."
+      },
+      regions: {
+        type: "array",
+        description: "One to three areas, drawn side by side, in the order you explain them.",
+        items: {
+          type: "object",
+          properties: {
+            title: { type: "string", description: "The area's name, one to three words." },
+            holds: {
+              type: "array",
+              description: "The things inside this area, top to bottom, in the order you explain them. At most four.",
+              items: {
+                type: "object",
+                properties: {
+                  text: {
+                    type: "string",
+                    description: "The thing's name, one to three words. Leave it empty for a bare row of cells."
+                  },
+                  parts: {
+                    type: "array",
+                    items: { type: "string" },
+                    description:
+                      "Optional. Its own fields or parts, each one or two words, at most five. Leave it out for a plain box."
+                  },
+                  across: {
+                    type: "boolean",
+                    description:
+                      "true sets the parts side by side as a row of cells, such as the letters of a text or the slots of an array. Otherwise they are stacked."
+                  }
+                },
+                required: ["text"]
+              }
+            }
+          },
+          required: ["title", "holds"]
+        }
+      },
+      arrows: {
+        type: "array",
+        description:
+          "Optional. Arrows between things, such as a pointer to what it points at. Name each end by the exact text of a thing, a part or an area; a bare row of cells is named by its cells joined together.",
+        items: {
+          type: "object",
+          properties: {
+            from: { type: "string" },
+            to: { type: "string" },
+            label: { type: "string", description: "Optional, one or two words." }
+          },
+          required: ["from", "to"]
+        }
+      },
+      important: { type: "string", description: "Optional. The exact text of the one thing the idea is about." }
+    },
+    required: ["heading", "regions"]
+  }
+});
+
 export const LIVE_LESSON_TOOLS: ReadonlyArray<Record<string, unknown>> = Object.freeze([
+  {
+    type: "function",
+    name: LIVE_TOOL_TEACH_STEP,
+    description:
+      "Start one step of the LESSON PLAN. It puts the drawing prepared for that step on the board and returns your notes: " +
+      "what the learner now sees and what to say about it. Call it before you explain the step.",
+    parameters: {
+      type: "object",
+      properties: {
+        step: { type: "integer", description: "The number of the step in the LESSON PLAN, counting from 1." }
+      },
+      required: ["step"]
+    }
+  },
+  {
+    type: "function",
+    name: LIVE_TOOL_DRAW_IDEA,
+    description:
+      "Have a clear picture drawn for something that is not a step of the LESSON PLAN: the learner asks to see something, " +
+      "asks for an example, or did not understand and a different picture would help. It puts the drawing on the board and " +
+      "returns your notes: what the learner now sees and what to say about it. It takes a few seconds, so say one short " +
+      "sentence first, such as \"Sure, let me show you.\"",
+    parameters: {
+      type: "object",
+      properties: {
+        idea: {
+          type: "string",
+          description: "What the learner should understand from the picture, in one or two sentences."
+        },
+        show: {
+          type: "string",
+          description:
+            "What to draw, in a few words, and what kind of picture it is: for example \"the page's code that creates the String\", " +
+            "\"a table that compares the two\", \"a small example in code\". Describe it; never write the code or the table yourself."
+        }
+      },
+      required: ["idea", "show"]
+    }
+  },
   {
     type: "function",
     name: LIVE_TOOL_SHOW_ON_PAGE,
@@ -297,48 +455,6 @@ export const LIVE_LESSON_TOOLS: ReadonlyArray<Record<string, unknown>> = Object.
         }
       },
       required: ["kind"]
-    }
-  },
-  {
-    type: "function",
-    name: LIVE_TOOL_BOARD_SKETCH,
-    description:
-      "Draw your own picture from simple shapes when no other board tool fits: a triangle with its sides named, " +
-      "forces on an object, a network of computers, layers, a map. The board is 100 wide and 60 high; " +
-      "x grows to the right and y grows downward. Call it first, before you speak about it.",
-    parameters: {
-      type: "object",
-      properties: {
-        heading: BOARD_HEADING,
-        shapes: {
-          type: "array",
-          description:
-            "Two to twenty shapes in the order you will explain them. Keep everything between 5 and 95 across, 5 and 55 down, " +
-            "and leave room so labels do not overlap.",
-          items: {
-            type: "object",
-            properties: {
-              shape: { type: "string", enum: ["box", "circle", "line", "arrow", "polygon", "text"] },
-              x: { type: "number", description: "Left edge of a box, centre of a circle or text, start of a line or arrow." },
-              y: { type: "number", description: "Top edge of a box, centre of a circle or text, start of a line or arrow." },
-              x2: { type: "number", description: "End of a line or arrow." },
-              y2: { type: "number", description: "End of a line or arrow." },
-              width: { type: "number", description: "Width of a box." },
-              height: { type: "number", description: "Height of a box." },
-              radius: { type: "number", description: "Radius of a circle." },
-              points: {
-                type: "array",
-                items: { type: "number" },
-                description: "Corners of a polygon as x, y, x, y and so on."
-              },
-              text: { type: "string", description: "One to three words: the label inside a box or circle, or the text itself." },
-              tone: SKETCH_TONE
-            },
-            required: ["shape"]
-          }
-        }
-      },
-      required: ["shapes"]
     }
   },
   {
