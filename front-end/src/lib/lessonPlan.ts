@@ -23,6 +23,7 @@ export interface LessonOutline {
 export interface LessonCheck {
   question: string;
   answer: string;
+  hint?: string;
 }
 
 export interface LessonStep {
@@ -83,7 +84,7 @@ function nextMove(opening: LessonOpening, progress: PlanProgress, steps: number)
     return `You were in the middle of step ${started}: call teach_step for step ${started} again and teach it from its start.`;
   }
   if (unanswered) {
-    return `You have finished step ${started} and asked the learner: "${unanswered.question}" The right answer, which you keep to yourself: "${unanswered.answer}". They have not answered yet: ask it again in a few words and wait for their answer.`;
+    return `You have finished step ${started} and asked the learner: "${unanswered.question}" The right answer, which you keep to yourself: "${unanswered.answer}". They have not answered yet: ask it again in a few words and wait for their answer.${hintFor(unanswered)}`;
   }
   if (started >= steps) return "You have taught every step. Call teach_step again only when the learner asks to see a step again.";
   return `You have finished step ${started}. Step ${started + 1} is next: call teach_step for it when it is time to go on.`;
@@ -165,13 +166,21 @@ function drawingOf(block: BoardBlock): string {
   return `${DRAWING_NAMES[block.kind]}${title}. Its parts appear one by one as you name them: ${named}.`;
 }
 
+const HINT_THAT_FITS_ANY_DRAWING =
+  "Look at the drawing once more, piece by piece, and think about what each piece does.";
+
+function hintFor(check: LessonCheck): string {
+  const hint = check.hint?.trim() || HINT_THAT_FITS_ANY_DRAWING;
+  return ` Only later, when they have replied and the reply is not right or they do not know, keep the answer to yourself and say this hint: "${hint}" Then ask the same question again in the same words. Never say the hint before they have replied.`;
+}
+
 function endingOf(check: LessonCheck | null, teacherAsks: boolean, isLast: boolean): string {
   const finished = isLast
     ? " This is the last step: once it is understood, tell the learner these pages are done and that they can open the pages menu to add more."
     : "";
   if (!teacherAsks) return `Then stop. Do not ask anything.${finished}`;
   if (check) {
-    return `Then ask this and stop: "${check.question}" The right answer, which you keep to yourself: "${check.answer}". Any reply with that meaning is right, also when it is hesitant or in other words.${finished}`;
+    return `Then ask this and stop: "${check.question}" The right answer, which you keep to yourself: "${check.answer}". Any reply with that meaning is right, also when it is hesitant or in other words.${hintFor(check)}${finished}`;
   }
   return `Then end with ONE short yes-or-no question of your own that only asks whether that makes sense or whether to go on. Say nothing else after the prepared words, and never end with a question about the content: no test question yet, and no question you asked before.${finished}`;
 }

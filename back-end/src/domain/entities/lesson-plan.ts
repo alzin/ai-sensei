@@ -20,6 +20,7 @@ export interface LessonBoard {
 export interface LessonCheck {
   readonly question: string;
   readonly answer: string;
+  readonly hint: string;
 }
 
 export interface LessonStep {

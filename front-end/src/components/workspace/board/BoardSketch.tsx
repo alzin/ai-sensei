@@ -37,8 +37,8 @@ export function BoardSketch({ block }: { block: SketchBlock }) {
   const [ref, measured] = useElementWidth<HTMLDivElement>();
   const width = Math.max(NARROWEST, Math.min(WIDEST, measured));
   const unit = width / SKETCH_WIDTH;
-  const band = useMemo(() => sketchBand(block.shapes), [block.shapes]);
-  const labels = useMemo(() => sketchLabels(block.shapes), [block.shapes]);
+  const labels = useMemo(() => sketchLabels(block.shapes, unit), [block.shapes, unit]);
+  const band = useMemo(() => sketchBand(block.shapes, labels), [block.shapes, labels]);
   const height = band.height * unit;
   const start = block.heading ? HEADING_MS : 0;
   const shown = useBoardPieces(block.id, block.shapes.length, SHAPE_MS, start);

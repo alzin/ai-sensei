@@ -17,7 +17,9 @@ export const LESSON_OUTLINE_MAX_OUTPUT_TOKENS = 1600;
 export const LESSON_STEP_MAX_OUTPUT_TOKENS = 1800;
 export const LESSON_OUTLINE_REASONING_EFFORT = "low";
 export const LESSON_STEP_REASONING_EFFORT = "low";
+export const LESSON_HINT_MAX_OUTPUT_TOKENS = 400;
 export const LESSON_PLAN_TIMEOUT_MS = 20000;
+export const LESSON_HINT_TIMEOUT_MS = 8000;
 // A planner call sometimes hangs until its timeout while a second call answers in seconds.
 export const LESSON_PLAN_SECOND_TRY_AFTER_MS = 6000;
 
@@ -80,9 +82,11 @@ ${languageLine(writtenIn)}
 
 const STEP_WITH_CHECK = `
 check, one question to ask after the explanation:
-- A question the learner has to think about, using what you just explained: predict what the code prints, find the line that breaks, or say which of the things on the board fits a new case. Never "is this clear?".
+- A question the learner has to think about, using what you just explained: predict what the code prints, find the line that breaks, say what happens in a new case, or say why something happens. Never "is this clear?", and rather "why" or "what happens next" than a sentence of the script to say back.
+- It is about the idea, never about the drawing itself: never "which label", "which arrow" or "what does the board show".
 - It asks for ONE thing, which the learner can say in a few words. Never a question with two parts, and never one whose answer the script has just said in the same words.
-- answer: the right answer in a few words, using the words on the board.`;
+- answer: the right answer in a few words, using the words on the board.
+- hint: one spoken sentence for a learner who answered wrong or does not know. It sends their eyes to the piece of the drawing to think about, or reminds them of the idea behind the answer, so that they can find the answer themselves. It never has the answer or any word of the answer in it, never offers choices, and is not a question. For "Which bank of a bend does the river cut away?" with the answer "the outer bank", a good hint is "Think about where the water in the bend runs fastest.", and a bad one is "Look at the outer side."`;
 
 const STEP_WITHOUT_CHECK = `
 check: null. This step does not end with a question.`;
@@ -104,24 +108,25 @@ board, the drawing:
   - two or more things compared, such as languages, methods, kinds, before and after: board_table, one row per thing and one column per difference
   - an equation, a calculation or a worked solution: board_math with every step
   - amounts to compare, a change over time, or the curve of a formula: board_graph
-  - a picture about shape, direction or distance, such as a triangle, forces on a body or a path: board_sketch. Keep it to a few shapes with clear space between them, never let two shapes cross, and point every arrow the way the thing really moves, from where it starts to where it ends up.
+  - a picture about shape, direction or distance, such as a triangle, forces on a body or a path: board_sketch. Every shape is one thing you will name, or one line or arrow between two of them: never a shape that only decorates, such as extra circles to make a cloud look soft. Keep it to a few shapes with clear space between them: no shape overlaps another, and no arrow runs through a shape on its way. Write every name once: when several arrows show the same thing, only one of them carries the label. Point every arrow the way the thing really moves, from where it starts to where it ends up.
   - key terms or short steps, only when nothing above fits: board_write. A worked example, a comparison or a chain of causes is never key terms.
   - when the pages teach a human language such as English or Japanese: a sentence pattern or grammar rule is board_pattern, with the page's own example sentences, and new words are a board_table with the columns word, reading, meaning. For every other subject, never use board_pattern.
 ${facts}
 - Make the idea visible with the page's own example: its code, its values, its names. Never draw a list of abstract statements when the example itself can be drawn.
 - Give the pieces in the order you will explain them.
-- Few words on the board: a label is one to three words. The explanation is spoken, not written.
+- Few words on the board: a label is one to three words, written the way you will say it inside a sentence. A thing is named by what it is, such as "river"; an arrow by what happens along it, such as "soaks in". The explanation is spoken, not written.
 - When this continues a picture the learner has already seen, draw the new state of that picture.`;
 
 const SCRIPT_RULES = `
 script, what you say while the drawing appears:
 - Three to six short spoken sentences, 50 to 80 words in all.
-- Walk through the drawing in order. Each sentence is about the next piece and uses the exact words written on that piece, so the learner's eyes can follow your voice.
-- Teach the idea, do not read the drawing out: say what each piece means or does, never only where it sits or what it says, such as "the first row says".
+- Walk through the drawing in order. Each sentence is about the next piece, or the next two when they belong together, and has the exact words written on them in it, so the learner's eyes can follow your voice.
+- The words on a piece are ordinary words of your sentence, never the name of a piece. Say "some of the rain soaks in, down into the soil", never "the arrow soaks in shows", "another part is soaks in", "the label soil" or "the word heavy". Every sentence is complete, true and correct grammar, one a teacher would really say to a learner: "heat from the sun turns water in the lake into vapour", never "heat from the sun turns water in the lake".
+- Teach the idea, do not describe the drawing: say what each thing is or does, never where a piece sits, how many arrows there are, which way one points or what it says, such as "the first row says" or "the three arrows point upward".
 - Plain everyday words. Explain a new term the moment you use it. At most one everyday comparison.
 - When the page says why it matters or what goes wrong without it, say so.
 - Spoken words only: no stars, backticks, brackets or other marks, even around a word that is marked on the board.
-- Point only at what is there: everything the script points at is written on the board in those very words, and every piece on the board is named in the script, in the same order.
+- Speak only of what is there: everything the script says is on the board is written there in those very words, and the words of every piece on the board are said in the script, in the same order.
 - No greeting, no "in this step", no "as you can see", no "imagine", no question, and never read the page aloud.`;
 
 export function lessonStepInstructions(writtenIn: string, endsWithCheck: boolean): string {
@@ -153,6 +158,39 @@ quote: null.
 ${languageLine(writtenIn)}
 `.trim();
 }
+
+export function lessonHintInstructions(writtenIn: string): string {
+  return `
+You are an expert teacher on a one-to-one video call. You explained one idea with a drawing and asked the learner a question. They answered wrong, or do not know.
+You are given what you said, the question, its right answer, and the words your hint must not use. Write the ONE sentence you say now so that they can find the answer themselves.
+- It sends their eyes to something you said or drew that leads to the answer, or reminds them of the idea behind it.
+- It never has the answer in it, and none of the words it must not use, in any form.
+- It never offers choices, and it is not a question.
+- Plain everyday spoken words, at most twenty.
+
+${languageLine(writtenIn)}
+`.trim();
+}
+
+export function lessonHintInput(request: {
+  script: ReadonlyArray<string>;
+  question: string;
+  answer: string;
+  avoid: ReadonlyArray<string>;
+}): string {
+  return [
+    `WHAT YOU SAID\n${request.script.join(" ")}`,
+    `THE QUESTION\n${request.question}`,
+    `THE RIGHT ANSWER\n${request.answer}`,
+    `WORDS THE HINT MUST NOT USE\n${request.avoid.join(", ")}`
+  ].join("\n\n");
+}
+
+export const LESSON_HINT_SCHEMA: Record<string, unknown> = Object.freeze({
+  type: "object",
+  properties: { hint: { type: "string" } },
+  required: ["hint"]
+});
 
 export const LESSON_OUTLINE_SCHEMA: Record<string, unknown> = Object.freeze({
   type: "object",

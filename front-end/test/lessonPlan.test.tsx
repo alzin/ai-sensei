@@ -113,7 +113,8 @@ describe("picking a planned lesson up again", () => {
     const brief = resume(2, 2, bendCheck);
     assert.match(brief, /asked the learner: "Which bank is cut away\?"/);
     assert.match(brief, /"The outer bank"/);
-    assert.match(brief, /ask it again in a few words and wait for their answer\.$/);
+    assert.match(brief, /ask it again in a few words and wait for their answer\. Only later, when they have replied/);
+    assert.match(brief, /Never say the hint before they have replied\.$/);
     assert.doesNotMatch(brief, /Step 3 is next/);
   });
 
@@ -136,6 +137,21 @@ describe("the teacher's notes for a prepared step", () => {
     assert.equal(words, `"${bendStep.script.join(" ")}"`);
     assert.match(ending!, /^Then ask this and stop: "Which bank is cut away\?"/);
     assert.match(ending!, /"The outer bank"\. Any reply with that meaning is right/);
+  });
+
+  it("keeps a prepared hint for a wrong reply, after the same question", () => {
+    const hinted = { ...bendStep, check: { ...bendCheck, hint: " Think about where the water runs fastest. " } };
+    const ending = notes({ step: hinted }).split("\n").at(-1)!;
+    assert.match(ending, /^Then ask this and stop: "Which bank is cut away\?"/);
+    assert.match(ending, /say this hint: "Think about where the water runs fastest\." Then ask the same question again/);
+    assert.match(ending, /Never say the hint before they have replied\.$/);
+  });
+
+  it("gives a hint that tells nothing when none was prepared", () => {
+    for (const check of [bendCheck, { ...bendCheck, hint: " " }]) {
+      const ending = notes({ step: { ...bendStep, check } }).split("\n").at(-1)!;
+      assert.match(ending, /say this hint: "Look at the drawing once more, piece by piece, and think about what each piece does\."/);
+    }
   });
 
   it("never numbers the step, so the teacher cannot say it aloud", () => {

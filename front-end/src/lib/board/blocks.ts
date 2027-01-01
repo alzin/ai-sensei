@@ -1,4 +1,5 @@
 import { compileFormula } from "./expression";
+import { tidySketch } from "./sketchTidy";
 
 export const BOARD_TOOL_WRITE = "board_write";
 export const BOARD_TOOL_DIAGRAM = "board_diagram";
@@ -491,7 +492,8 @@ function shapeFrom(raw: unknown): SketchShape | null {
   if (input.shape === "box") {
     const width = Math.min(finite(input.width, 0), SKETCH_WIDTH - x);
     const height = Math.min(finite(input.height, 0), SKETCH_HEIGHT - y);
-    return width > 0 && height > 0 ? { shape: "box", x, y, width, height, text, tone } : null;
+    if (width > 0 && height > 0) return { shape: "box", x, y, width, height, text, tone };
+    return text ? { shape: "text", x, y, text, tone } : null;
   }
   if (input.shape === "circle") {
     const radius = finite(input.radius, 0);
@@ -502,10 +504,11 @@ function shapeFrom(raw: unknown): SketchShape | null {
 }
 
 function sketchFrom(id: string, input: Fields): BoardDraft {
-  const shapes = (Array.isArray(input.shapes) ? input.shapes : [])
+  const drawn = (Array.isArray(input.shapes) ? input.shapes : [])
     .map(shapeFrom)
     .filter((shape): shape is SketchShape => shape !== null)
     .slice(0, SHAPES_KEPT);
+  const shapes = tidySketch(drawn);
   if (shapes.length < 2) {
     return {
       problem:

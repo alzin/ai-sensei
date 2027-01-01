@@ -40,8 +40,11 @@ export const BOARD_SKETCH_TOOL: Readonly<Record<string, unknown>> = Object.freez
       shapes: {
         type: "array",
         description:
-          "Two to twenty shapes in the order you will explain them. Keep everything between 5 and 95 across, 5 and 55 down, " +
-          "and leave room so labels do not overlap. A box may hold smaller boxes: its label is then written on its top edge.",
+          "Two to twenty shapes in the order you will explain them, as few as the idea needs. Every shape is one thing you name, " +
+          "or one line or arrow between two of them: nothing only for decoration. Keep everything between 5 and 95 across, " +
+          "5 and 55 down, with clear space between the shapes: they do not overlap, a line or arrow starts and ends at the edge " +
+          "of the shapes it joins, and none runs through a shape on its way. Leave room so labels do not overlap. " +
+          "A box may hold smaller boxes: its label is then written on its top edge.",
         items: {
           type: "object",
           properties: {
@@ -60,7 +63,10 @@ export const BOARD_SKETCH_TOOL: Readonly<Record<string, unknown>> = Object.freez
             },
             text: {
               type: "string",
-              description: "One to three words: the label of a box or circle, the label on a line or arrow, or the text itself."
+              description:
+                "One to three words: the label of a box or circle, the label on a line or arrow, or the text itself. " +
+                "Write each name once in the sketch. A box or circle with a name is big enough to hold it: " +
+                "a box at least 14 wide and 8 high, a circle of radius 7 or more."
             },
             tone: SKETCH_TONE
           },

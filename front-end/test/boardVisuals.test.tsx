@@ -15,7 +15,7 @@ import { withSparingEmphasis } from "@/lib/board/emphasis";
 import { compileFormula, writtenFormula } from "@/lib/board/expression";
 import { curveSegments, heightsWorthShowing, niceScale, sampleFormula } from "@/lib/board/graphLayout";
 import { inkParts, plainInk } from "@/lib/board/ink";
-import { sketchBand } from "@/lib/board/sketchLayout";
+import { sketchBand, sketchLabels } from "@/lib/board/sketchLayout";
 import { firstWords, pieceCues, piecesHeard, pieceTexts, spokenWordCount } from "@/lib/board/pieces";
 import { BOARD_SHOWN, mathShownNote } from "@/lib/board/teacherNotes";
 
@@ -294,6 +294,151 @@ describe("free sketches", () => {
       ]
     });
     assert.deepEqual(block?.kind === "sketch" && sketchBand(block.shapes), { top: 14, height: 43 });
+  });
+
+  it("drops shapes that only decorate a named one, and text that repeats a label", () => {
+    const { block } = draft(BOARD_TOOL_SKETCH, {
+      shapes: [
+        { shape: "circle", x: 36, y: 16, radius: 9, text: "pond" },
+        { shape: "circle", x: 30, y: 14, radius: 7, tone: "faint" },
+        { shape: "circle", x: 43, y: 13, radius: 7, tone: "faint" },
+        { shape: "arrow", x: 36, y: 26, x2: 36, y2: 44, text: "overflow" },
+        { shape: "text", x: 36, y: 50, text: "Overflow" },
+        { shape: "circle", x: 80, y: 40, radius: 5 }
+      ]
+    });
+    assert.deepEqual(
+      block?.kind === "sketch" && block.shapes.map((shape) => [shape.shape, "text" in shape ? shape.text : ""]),
+      [
+        ["circle", "pond"],
+        ["arrow", "overflow"],
+        ["circle", ""]
+      ]
+    );
+  });
+
+  it("keeps unnamed shapes that cross each other, such as two sets that share a part", () => {
+    const { block } = draft(BOARD_TOOL_SKETCH, {
+      shapes: [
+        { shape: "circle", x: 40, y: 30, radius: 12 },
+        { shape: "circle", x: 56, y: 30, radius: 12 },
+        { shape: "text", x: 48, y: 30, text: "both" }
+      ]
+    });
+    assert.equal(block?.kind === "sketch" && block.shapes.length, 3);
+  });
+
+  it("keeps the name of a box that was given no size", () => {
+    const { block } = draft(BOARD_TOOL_SKETCH, {
+      shapes: [
+        { shape: "box", x: 20, y: 44, width: 0, height: 0, text: "silt" },
+        { shape: "arrow", x: 20, y: 20, x2: 20, y2: 40, text: "settles" }
+      ]
+    });
+    assert.deepEqual(block?.kind === "sketch" && block.shapes[0], { shape: "text", x: 20, y: 44, text: "silt", tone: "normal" });
+  });
+
+  it("stops an arrow at the edge of the named shapes it joins", () => {
+    const { block } = draft(BOARD_TOOL_SKETCH, {
+      shapes: [
+        { shape: "box", x: 10, y: 20, width: 20, height: 10, text: "mill" },
+        { shape: "circle", x: 70, y: 25, radius: 8, text: "pond" },
+        { shape: "arrow", x: 20, y: 25, x2: 70, y2: 25, text: "feeds" }
+      ]
+    });
+    const arrow = block?.kind === "sketch" ? block.shapes[2] : null;
+    assert.deepEqual(arrow?.shape === "arrow" && [arrow.x, arrow.y, arrow.x2, arrow.y2], [30, 25, 62, 25]);
+  });
+
+  it("leaves an arrow alone inside an area that holds other things", () => {
+    const { block } = draft(BOARD_TOOL_SKETCH, {
+      shapes: [
+        { shape: "box", x: 10, y: 10, width: 40, height: 40, text: "harbour" },
+        { shape: "text", x: 20, y: 30, text: "boat" },
+        { shape: "arrow", x: 24, y: 30, x2: 70, y2: 30, text: "sails" }
+      ]
+    });
+    const arrow = block?.kind === "sketch" ? block.shapes[2] : null;
+    assert.deepEqual(arrow?.shape === "arrow" && [arrow.x, arrow.x2], [24, 70]);
+  });
+
+  it("drops an unnamed line drawn inside a named shape", () => {
+    const { block } = draft(BOARD_TOOL_SKETCH, {
+      shapes: [
+        { shape: "box", x: 46, y: 42, width: 8, height: 10, text: "weir" },
+        { shape: "line", x: 50, y: 44, x2: 50, y2: 52 },
+        { shape: "arrow", x: 20, y: 47, x2: 44, y2: 47, text: "flow" }
+      ]
+    });
+    assert.deepEqual(
+      block?.kind === "sketch" && block.shapes.map((shape) => shape.shape),
+      ["box", "arrow"]
+    );
+  });
+
+  it("writes a name beside a shape that is too small to hold it", () => {
+    const [small, large] = sketchLabels([
+      { shape: "circle", x: 20, y: 20, radius: 2, text: "pebble", tone: "normal" },
+      { shape: "circle", x: 60, y: 20, radius: 9, text: "Wheel", tone: "normal" }
+    ]);
+    assert.equal(small?.onPaper, true);
+    assert.ok((small?.y ?? 0) > 22);
+    assert.deepEqual(large, { x: 60, y: 20, text: "Wheel", onPaper: false });
+  });
+
+  it("writes a label once when its twin would sit on top of it", () => {
+    const labels = sketchLabels([
+      { shape: "text", x: 30, y: 30, text: "mist", tone: "normal" },
+      { shape: "text", x: 31, y: 30, text: "Mist", tone: "normal" },
+      { shape: "text", x: 70, y: 30, text: "mist", tone: "normal" }
+    ]);
+    assert.deepEqual(
+      labels.map((label) => label?.text ?? null),
+      ["mist", null, "mist"]
+    );
+  });
+
+  it("moves a label clear of a different one, and further on a narrow screen", () => {
+    const shapes = [
+      { shape: "text", x: 30, y: 30, text: "rain", tone: "normal" },
+      { shape: "text", x: 31, y: 30, text: "snow", tone: "normal" }
+    ] as const;
+    const [rain, snow] = sketchLabels([...shapes]);
+    assert.equal(rain?.y, 30);
+    assert.ok((snow?.y ?? 0) - 30 > 3);
+    const [, onAPhone] = sketchLabels([...shapes], 3);
+    assert.ok((onAPhone?.y ?? 0) > (snow?.y ?? 0));
+  });
+
+  it("keeps an arrow's label off the arrow next to it", () => {
+    const [rain, snow] = sketchLabels([
+      { shape: "arrow", x: 30, y: 20, x2: 30, y2: 40, text: "rain", tone: "normal" },
+      { shape: "arrow", x: 34, y: 20, x2: 34, y2: 40, text: "snow", tone: "normal" }
+    ]);
+    assert.ok((rain?.x ?? 99) < 30);
+    assert.ok((snow?.x ?? 0) > 34);
+  });
+
+  it("writes a box's name on its top edge when a line runs through the middle", () => {
+    const [crossed] = sketchLabels([
+      { shape: "box", x: 40, y: 14, width: 20, height: 30, text: "reed", tone: "normal" },
+      { shape: "arrow", x: 50, y: 44, x2: 50, y2: 20, text: "", tone: "normal" }
+    ]);
+    const [untouched] = sketchLabels([
+      { shape: "box", x: 40, y: 14, width: 20, height: 30, text: "reed", tone: "normal" },
+      { shape: "arrow", x: 10, y: 29, x2: 40, y2: 29, text: "", tone: "normal" }
+    ]);
+    assert.deepEqual([crossed?.y, crossed?.onPaper], [14, true]);
+    assert.deepEqual([untouched?.y, untouched?.onPaper], [29, false]);
+  });
+
+  it("makes room for a label that was moved below the shapes", () => {
+    const shapes = [
+      { shape: "circle", x: 20, y: 40, radius: 2, text: "pebble", tone: "normal" },
+      { shape: "arrow", x: 40, y: 20, x2: 60, y2: 20, text: "", tone: "normal" }
+    ] as const;
+    const labels = sketchLabels([...shapes]);
+    assert.ok(sketchBand([...shapes], labels).height > sketchBand([...shapes]).height);
   });
 
   it("tells the teacher when nothing could be drawn", () => {

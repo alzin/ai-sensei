@@ -1,6 +1,9 @@
 import OpenAI from "openai";
 import type { EnvConfig } from "@/config/env.config";
 import {
+  LESSON_HINT_MAX_OUTPUT_TOKENS,
+  LESSON_HINT_SCHEMA,
+  LESSON_HINT_TIMEOUT_MS,
   LESSON_OUTLINE_MAX_OUTPUT_TOKENS,
   LESSON_OUTLINE_SCHEMA,
   LESSON_PLAN_MAX_STEPS,
@@ -11,6 +14,8 @@ import {
   LESSON_STEP_REASONING_EFFORT,
   PLANNED_BOARD_TOOL_DEFINITIONS,
   lessonDrawingInstructions,
+  lessonHintInput,
+  lessonHintInstructions,
   lessonLanguage,
   lessonOutlineInstructions,
   lessonStepInstructions
@@ -20,6 +25,7 @@ import { UpstreamError } from "@/domain/errors/app-error";
 import type { AiUsage } from "@/domain/services/ai-usage";
 import type {
   LessonDrawingRequest,
+  LessonHintRequest,
   LessonOutlineRequest,
   LessonPlanner,
   LessonStepRequest,
@@ -35,6 +41,7 @@ interface StructuredRequest {
   readonly schema: Record<string, unknown>;
   readonly maxOutputTokens: number;
   readonly reasoningEffort: string;
+  readonly timeoutMs?: number;
 }
 
 interface ChatUsage {
@@ -75,8 +82,8 @@ const STEP_SCHEMA: Record<string, unknown> = {
       anyOf: [
         {
           type: "object",
-          properties: { question: { type: "string" }, answer: { type: "string" } },
-          required: ["question", "answer"]
+          properties: { question: { type: "string" }, answer: { type: "string" }, hint: { type: "string" } },
+          required: ["question", "answer", "hint"]
         },
         { type: "null" }
       ]
@@ -101,6 +108,7 @@ export class OpenAiLessonPlannerService implements LessonPlanner {
   private readonly model: string;
   private readonly stepSchema = strictUnion(STEP_SCHEMA);
   private readonly outlineSchema = strictSchema(LESSON_OUTLINE_SCHEMA);
+  private readonly hintSchema = strictSchema(LESSON_HINT_SCHEMA);
 
   constructor(config: Pick<EnvConfig, "OPENAI_API_KEY" | "OPENAI_LESSON_PLAN_MODEL">) {
     this.client = new OpenAI({ apiKey: config.OPENAI_API_KEY });
@@ -139,6 +147,19 @@ export class OpenAiLessonPlannerService implements LessonPlanner {
       `${request.material}\n\nWHAT THE LEARNER SHOULD UNDERSTAND\n${request.idea}\n\nWHAT THE DRAWING SHOULD SHOW\n${request.show}`
     );
     return { value: { ...planned.value, check: null, quote: null }, usage: planned.usage };
+  }
+
+  async hint(request: LessonHintRequest): Promise<Planned<string>> {
+    const planned = await this.structured<{ hint?: string }>({
+      name: "lesson_hint",
+      instructions: lessonHintInstructions(lessonLanguage(request.language, request.planLanguage)),
+      input: lessonHintInput(request),
+      schema: this.hintSchema,
+      maxOutputTokens: LESSON_HINT_MAX_OUTPUT_TOKENS,
+      reasoningEffort: LESSON_STEP_REASONING_EFFORT,
+      timeoutMs: LESSON_HINT_TIMEOUT_MS
+    });
+    return { value: spoken(planned.value.hint ?? ""), usage: planned.usage };
   }
 
   private async prepared(instructions: string, input: string): Promise<Planned<LessonStep>> {
@@ -183,7 +204,7 @@ export class OpenAiLessonPlannerService implements LessonPlanner {
           json_schema: { name: request.name, schema: request.schema, strict: true }
         }
       } as never,
-      { timeout: LESSON_PLAN_TIMEOUT_MS, signal }
+      { timeout: request.timeoutMs ?? LESSON_PLAN_TIMEOUT_MS, signal }
     );
     return completion as unknown as ChatReply;
   }

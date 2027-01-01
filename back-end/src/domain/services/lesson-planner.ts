@@ -22,8 +22,18 @@ export interface LessonDrawingRequest extends LessonOutlineRequest {
   readonly show: string;
 }
 
+export interface LessonHintRequest {
+  readonly language: string;
+  readonly planLanguage: string;
+  readonly script: ReadonlyArray<string>;
+  readonly question: string;
+  readonly answer: string;
+  readonly avoid: ReadonlyArray<string>;
+}
+
 export interface LessonPlanner {
   outline(request: LessonOutlineRequest): Promise<Planned<LessonOutline>>;
   step(request: LessonStepRequest): Promise<Planned<LessonStep>>;
   drawing(request: LessonDrawingRequest): Promise<Planned<LessonStep>>;
+  hint(request: LessonHintRequest): Promise<Planned<string>>;
 }
