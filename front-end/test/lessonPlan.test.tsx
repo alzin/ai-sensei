@@ -6,6 +6,7 @@ import {
   BEGIN_PROMPT,
   NOT_STARTED,
   WELCOME_PROMPT,
+  afterTheHint,
   deliveryInstructions,
   drawingNotes,
   greetingPrompt,
@@ -144,7 +145,16 @@ describe("the teacher's notes for a prepared step", () => {
     const ending = notes({ step: hinted }).split("\n").at(-1)!;
     assert.match(ending, /^Then ask this and stop: "Which bank is cut away\?"/);
     assert.match(ending, /say this hint: "Think about where the water runs fastest\." Then ask the same question again/);
+    assert.match(ending, /Say the hint that one time only: when they miss again after it, tell them the right answer kindly/);
     assert.match(ending, /Never say the hint before they have replied\.$/);
+  });
+
+  it("notes for the teacher that the hint is used and what a second miss gets", () => {
+    const note = afterTheHint(bendCheck);
+    assert.match(note, /^\[Teacher's note\] About your question "Which bank is cut away\?"/);
+    assert.match(note, /do not say the hint again/);
+    assert.match(note, /tell them the right answer kindly, "The outer bank", say why in one or two sentences/);
+    assert.match(note, /When their next reply is right, go on as usual\.$/);
   });
 
   it("gives a hint that tells nothing when none was prepared", () => {
@@ -203,6 +213,13 @@ describe("drawings the learner asked for", () => {
     assert.match(lines[0]!, /^The drawing is on the board now\. The learner sees a table/);
     assert.equal(lines[2], `"${bendStep.script.join(" ")}"`);
     assert.match(lines[3]!, /whether that helps, and go back to the lesson/);
+  });
+
+  it("goes back to an open question after an extra drawing, without its answer", () => {
+    const lines = drawingNotes({ ...bendStep, check: null }, blockOf(bendStep), bendCheck).split("\n");
+    assert.match(lines[3]!, /keep its answer, "The outer bank", to yourself/);
+    assert.match(lines[3]!, /ask it again in the same words and stop: "Which bank is cut away\?"$/);
+    assert.doesNotMatch(lines[3]!, /go back to the lesson/);
   });
 });
 
@@ -430,6 +447,34 @@ describe("the book that holds a lesson's plan", () => {
     assert.equal(book.feedbackOwedOn(), bendCheck);
     book.teacherSpoke();
     assert.equal(book.feedbackOwedOn(), null);
+  });
+
+  it("tells the teacher once that the hint is used, and closes the question after a second miss", async () => {
+    const { source } = planSource();
+    const book = new LessonPlanBook(source);
+    book.open(riverPages, true);
+    await book.outlineWithin(200);
+
+    book.ask(bendCheck);
+    assert.equal(book.repliedWithoutMovingOn(), null);
+    book.teacherSpoke();
+    assert.equal(book.stillAsked(), bendCheck);
+
+    book.learnerSpoke();
+    assert.equal(book.repliedWithoutMovingOn(), bendCheck);
+    book.teacherSpoke();
+    assert.equal(book.stillAsked(), bendCheck);
+
+    book.learnerSpoke();
+    assert.equal(book.repliedWithoutMovingOn(), null);
+    book.teacherSpoke();
+    assert.equal(book.stillAsked(), null);
+
+    book.ask(bendCheck);
+    assert.equal(book.stillAsked(), bendCheck);
+    book.ask(null);
+    book.learnerSpoke();
+    assert.equal(book.repliedWithoutMovingOn(), null);
   });
 
   it("still owes feedback on a second try after a hint", async () => {

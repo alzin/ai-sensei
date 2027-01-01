@@ -171,7 +171,11 @@ const HINT_THAT_FITS_ANY_DRAWING =
 
 function hintFor(check: LessonCheck): string {
   const hint = check.hint?.trim() || HINT_THAT_FITS_ANY_DRAWING;
-  return ` Only later, when they have replied and the reply is not right or they do not know, keep the answer to yourself and say this hint: "${hint}" Then ask the same question again in the same words. Never say the hint before they have replied.`;
+  return ` Only later, when they have replied and the reply is not right or they do not know, keep the answer to yourself and say this hint: "${hint}" Then ask the same question again in the same words. Say the hint that one time only: when they miss again after it, tell them the right answer kindly and say why in one or two sentences. Never say the hint before they have replied.`;
+}
+
+export function afterTheHint(asked: LessonCheck): string {
+  return `[Teacher's note] About your question "${asked.question}": if the learner has not answered it right yet, they have now had your hint once, so do not say the hint again. When their next reply is still not right, or they still do not know, tell them the right answer kindly, "${asked.answer}", say why in one or two sentences from the drawing on the board, call no tool, and ask whether to go on. When their next reply is right, go on as usual.`;
 }
 
 function endingOf(check: LessonCheck | null, teacherAsks: boolean, isLast: boolean): string {
@@ -219,12 +223,19 @@ export function stepNotes({ number, outline, step, block, teacherAsks, asked }: 
   ].join("\n");
 }
 
-export function drawingNotes(step: LessonStep, block: BoardBlock): string {
+const BACK_TO_THE_LESSON =
+  "Then ask in a few words of your own whether that helps, and go back to the lesson when the learner is ready.";
+
+function backToTheQuestion(unanswered: LessonCheck): string {
+  return `Your question is still waiting for the learner's answer, so keep its answer, "${unanswered.answer}", to yourself. Then ask it again in the same words and stop: "${unanswered.question}"`;
+}
+
+export function drawingNotes(step: LessonStep, block: BoardBlock, unanswered: LessonCheck | null = null): string {
   return [
     `The drawing is on the board now. The learner sees ${drawingOf(block)}`,
     TEACH_FROM_NOTES,
     `"${step.script.join(" ")}"`,
-    "Then ask in a few words of your own whether that helps, and go back to the lesson when the learner is ready."
+    unanswered ? backToTheQuestion(unanswered) : BACK_TO_THE_LESSON
   ].join("\n");
 }
 

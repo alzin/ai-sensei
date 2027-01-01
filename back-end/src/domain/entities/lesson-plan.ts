@@ -23,6 +23,8 @@ export interface LessonCheck {
   readonly hint: string;
 }
 
+export type AskedQuestion = Pick<LessonCheck, "question" | "answer">;
+
 export interface LessonStep {
   readonly board: LessonBoard;
   readonly script: ReadonlyArray<string>;

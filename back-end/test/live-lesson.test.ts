@@ -143,7 +143,9 @@ test("the live prompt teaches with the board and a predict, show, try loop", () 
   assert.match(live, /then the hint from your notes, word for word; then the same question again in the same words/);
   assert.match(live, /never explain towards it, and never offer it as one of several choices/);
   assert.match(live, /When your notes have no hint, do not make one up/);
-  assert.match(live, /After a second miss, tell them the right answer kindly/);
+  assert.match(live, /You say the hint once only\. When they miss again after it, do not repeat the hint: tell them the right answer kindly/);
+  assert.match(live, /keep its answer out of everything you say and out of what you ask draw_idea for/);
+  assert.match(live, /A later message that starts with \[Teacher's note\] also comes from the app/);
   assert.ok(live.indexOf("BEFORE EVERY TURN") > live.indexOf("===== PAGE 3 ====="));
   assert.match(live, /never read the page aloud/i);
   assert.match(live, /\[Board\]/);

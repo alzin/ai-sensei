@@ -33,6 +33,7 @@ import {
   TOOL_TEACH_STEP,
   NOT_STARTED,
   WELCOME_PROMPT,
+  afterTheHint,
   deliveryInstructions,
   drawingNotes,
   greetingPrompt,
@@ -722,7 +723,10 @@ class LiveLesson {
 
     const completed = turn.status === "completed";
     const spoke = turn.spokenText.trim().length > 0;
+    const drew = turn.toolCalls.some((call) => isBoardTool(call.name) || PREPARED_TOOLS.has(call.name));
+    const hinted = completed && spoke && !drew ? this.plan.repliedWithoutMovingOn() : null;
     if (spoke) this.plan.teacherSpoke();
+    if (hinted) connection.addLearnerText(afterTheHint(hinted));
     this.stepDelivered(completed && spoke);
     const shown = turn.toolCalls.filter((call) => call.name === TOOL_SHOW_ON_PAGE);
     shown.forEach((call) => {
@@ -858,18 +862,20 @@ class LiveLesson {
     const loaded = useDocumentStore.getState().loadedDocument;
     if (!wanted || !loaded) return DRAWING_NOT_READY;
     const session = useSessionStore.getState();
+    const unanswered = this.plan.stillAsked();
     const step = await fetchLessonDrawing({
       documentId: loaded.document.id,
       selectedPages: session.selectedPages,
       language: session.speechLanguage,
       planLanguage: this.plan.givenOutline()?.language ?? "",
+      unanswered: unanswered && { question: unanswered.question, answer: unanswered.answer },
       ...wanted
     });
     if (generation !== this.generation) return "";
     const block = step ? plannedBlock(step, call.callId, false).block : undefined;
     if (!step || !block) return DRAWING_NOT_READY;
     const shown = await this.showBlock(block);
-    const notes = drawingNotes(step, block);
+    const notes = drawingNotes(step, block, unanswered);
     return shown === BOARD_SHOWN ? notes : `${notes}\n${shown}`;
   }
 

@@ -1,4 +1,4 @@
-import type { LessonOutline, LessonStep } from "@/domain/entities/lesson-plan";
+import type { AskedQuestion, LessonOutline, LessonStep } from "@/domain/entities/lesson-plan";
 import type { AiUsage } from "@/domain/services/ai-usage";
 
 export interface Planned<T> {
@@ -20,6 +20,7 @@ export interface LessonDrawingRequest extends LessonOutlineRequest {
   readonly planLanguage: string;
   readonly idea: string;
   readonly show: string;
+  readonly unanswered: AskedQuestion | null;
 }
 
 export interface LessonHintRequest {

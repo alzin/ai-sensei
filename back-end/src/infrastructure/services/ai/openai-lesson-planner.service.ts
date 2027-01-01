@@ -13,6 +13,7 @@ import {
   LESSON_STEP_MAX_OUTPUT_TOKENS,
   LESSON_STEP_REASONING_EFFORT,
   PLANNED_BOARD_TOOL_DEFINITIONS,
+  lessonDrawingInput,
   lessonDrawingInstructions,
   lessonHintInput,
   lessonHintInstructions,
@@ -76,6 +77,7 @@ function boardSchema(): Record<string, unknown> {
 const STEP_SCHEMA: Record<string, unknown> = {
   type: "object",
   properties: {
+    explanation: { type: "string" },
     board: boardSchema(),
     script: { type: "array", items: { type: "string" } },
     check: {
@@ -90,7 +92,7 @@ const STEP_SCHEMA: Record<string, unknown> = {
     },
     quote: { type: ["string", "null"] }
   },
-  required: ["board", "script", "check", "quote"]
+  required: ["explanation", "board", "script", "check", "quote"]
 };
 
 function strictUnion(schema: Record<string, unknown>): Record<string, unknown> {
@@ -144,7 +146,7 @@ export class OpenAiLessonPlannerService implements LessonPlanner {
   async drawing(request: LessonDrawingRequest): Promise<Planned<LessonStep>> {
     const planned = await this.prepared(
       lessonDrawingInstructions(lessonLanguage(request.language, request.planLanguage)),
-      `${request.material}\n\nWHAT THE LEARNER SHOULD UNDERSTAND\n${request.idea}\n\nWHAT THE DRAWING SHOULD SHOW\n${request.show}`
+      lessonDrawingInput(request)
     );
     return { value: { ...planned.value, check: null, quote: null }, usage: planned.usage };
   }
