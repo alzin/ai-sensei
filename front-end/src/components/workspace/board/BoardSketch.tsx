@@ -11,7 +11,7 @@ import {
   sketchRect,
   type SketchStroke
 } from "@/lib/board/handDrawn";
-import { sketchBand } from "@/lib/board/sketchLayout";
+import { sketchBand, sketchLabels } from "@/lib/board/sketchLayout";
 import { cx } from "@/lib/uiClasses";
 import { sketchArea, sketchLabel, sketchTones } from "@/styles/components/workspace/board";
 import { BoardHeading, HEADING_MS } from "./BoardHeading";
@@ -33,19 +33,12 @@ function strokesFor(shape: SketchShape, unit: number, top: number, seed: number)
   return [];
 }
 
-function labelSpot(shape: SketchShape): { x: number; y: number; text: string } | null {
-  if (shape.shape === "text" || shape.shape === "circle") return shape.text ? shape : null;
-  if (shape.shape === "box" && shape.text) {
-    return { x: shape.x + shape.width / 2, y: shape.y + shape.height / 2, text: shape.text };
-  }
-  return null;
-}
-
 export function BoardSketch({ block }: { block: SketchBlock }) {
   const [ref, measured] = useElementWidth<HTMLDivElement>();
   const width = Math.max(NARROWEST, Math.min(WIDEST, measured));
   const unit = width / SKETCH_WIDTH;
   const band = useMemo(() => sketchBand(block.shapes), [block.shapes]);
+  const labels = useMemo(() => sketchLabels(block.shapes), [block.shapes]);
   const height = band.height * unit;
   const start = block.heading ? HEADING_MS : 0;
   const shown = useBoardPieces(block.id, block.shapes.length, SHAPE_MS, start);
@@ -68,7 +61,7 @@ export function BoardSketch({ block }: { block: SketchBlock }) {
               ))}
             </svg>
             {block.shapes.slice(0, shown).map((shape, index) => {
-              const label = labelSpot(shape);
+              const label = labels[index];
               if (!label) return null;
               return (
                 <span
@@ -76,7 +69,7 @@ export function BoardSketch({ block }: { block: SketchBlock }) {
                   className={cx(
                     sketchLabel,
                     sketchTones[shape.tone],
-                    shape.shape === "text" && "rounded-md bg-paper-strong/85 px-1"
+                    label.onPaper && "rounded-md bg-paper-strong/85 px-1"
                   )}
                   style={{ left: label.x * unit, top: (label.y - band.top) * unit }}
                 >

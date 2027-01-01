@@ -9,6 +9,7 @@ interface BoardState {
   view: BoardView;
   shown: Record<string, number>;
   add: (block: BoardBlock, paced?: boolean) => void;
+  remove: (blockId: string) => void;
   reveal: (blockId: string, pieces: number) => void;
   choose: (blockId: string, choice: number) => void;
   setOutput: (blockId: string, output: string, problem: RunProblem) => void;
@@ -26,6 +27,7 @@ export const useBoardStore = create<BoardState>((set) => ({
       view: "board",
       shown: paced ? { ...state.shown, [block.id]: 1 } : state.shown
     })),
+  remove: (blockId) => set((state) => ({ blocks: state.blocks.filter((block) => block.id !== blockId) })),
   reveal: (blockId, pieces) =>
     set((state) => {
       const current = state.shown[blockId];

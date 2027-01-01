@@ -13,6 +13,8 @@ export interface LiveToolCall {
   arguments: string;
 }
 
+const CALL_ID_RANDOM_LENGTH = 24;
+
 export interface LiveTurn {
   status: string;
   spokenText: string;
@@ -120,12 +122,26 @@ export class LiveConnection {
     }
   }
 
-  sendLearnerText(text: string): void {
+  sendLearnerText(text: string, spokenOnly = false): void {
+    this.addLearnerText(text);
+    if (spokenOnly) this.requestSpeech();
+    else this.requestResponse();
+  }
+
+  addLearnerText(text: string): void {
     this.send({
       type: "conversation.item.create",
       item: { type: "message", role: "user", content: [{ type: "input_text", text }] }
     });
-    this.requestResponse();
+  }
+
+  addAnsweredToolCall(name: string, toolArguments: string, output: string): void {
+    const callId = `call_${crypto.randomUUID().replaceAll("-", "").slice(0, CALL_ID_RANDOM_LENGTH)}`;
+    this.send({
+      type: "conversation.item.create",
+      item: { type: "function_call", call_id: callId, name, arguments: toolArguments }
+    });
+    this.answerToolCall(callId, output);
   }
 
   answerToolCall(callId: string, output: string): void {

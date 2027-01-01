@@ -1,0 +1,178 @@
+import {
+  BOARD_LAYOUT_TOOL,
+  BOARD_SKETCH_TOOL,
+  LIVE_LESSON_TOOLS,
+  LIVE_TOOL_BOARD_CODE,
+  LIVE_TOOL_BOARD_DIAGRAM,
+  LIVE_TOOL_BOARD_GRAPH,
+  LIVE_TOOL_BOARD_MATH,
+  LIVE_TOOL_BOARD_PATTERN,
+  LIVE_TOOL_BOARD_TABLE,
+  LIVE_TOOL_BOARD_WRITE
+} from "@/config/live-lesson.config";
+import { LANGUAGE_NAMES } from "@/config/prompt.config";
+
+export const LESSON_PLAN_MAX_STEPS = 12;
+export const LESSON_OUTLINE_MAX_OUTPUT_TOKENS = 1600;
+export const LESSON_STEP_MAX_OUTPUT_TOKENS = 1800;
+export const LESSON_OUTLINE_REASONING_EFFORT = "low";
+export const LESSON_STEP_REASONING_EFFORT = "low";
+export const LESSON_PLAN_TIMEOUT_MS = 20000;
+// A planner call sometimes hangs until its timeout while a second call answers in seconds.
+export const LESSON_PLAN_SECOND_TRY_AFTER_MS = 6000;
+
+const TEACHER_BOARD_TOOLS: ReadonlyArray<string> = Object.freeze([
+  LIVE_TOOL_BOARD_DIAGRAM,
+  LIVE_TOOL_BOARD_CODE,
+  LIVE_TOOL_BOARD_TABLE,
+  LIVE_TOOL_BOARD_MATH,
+  LIVE_TOOL_BOARD_GRAPH,
+  LIVE_TOOL_BOARD_PATTERN,
+  LIVE_TOOL_BOARD_WRITE
+]);
+
+export const PLANNED_BOARD_TOOL_DEFINITIONS: ReadonlyArray<Record<string, unknown>> = Object.freeze([
+  BOARD_LAYOUT_TOOL,
+  BOARD_SKETCH_TOOL,
+  ...TEACHER_BOARD_TOOLS.map((name) => LIVE_LESSON_TOOLS.find((tool) => tool.name === name)!)
+]);
+
+const LANGUAGE_OF_THE_PAGES =
+  "the language the pages explain things in (when they teach a foreign language, that is the language of their explanations, not of their examples)";
+
+export function lessonLanguage(picked: string, planned = ""): string {
+  return LANGUAGE_NAMES[picked.trim().toLowerCase()] ?? planned.trim();
+}
+
+function languageLine(writtenIn: string): string {
+  return (
+    `Write everything in ${writtenIn || LANGUAGE_OF_THE_PAGES}. ` +
+    "Code, and the names of tools, programming languages and companies, stay exactly as the page writes them."
+  );
+}
+
+export function lessonOutlineInstructions(writtenIn: string): string {
+  return `
+You are an expert teacher preparing a one-to-one lesson. You will teach it on a video call, with a whiteboard beside the learner's document, to a learner who is new to the topic.
+You are given the pages the learner chose. Break them into the steps of the lesson.
+
+The steps:
+- Follow the pages in their own order. Step 1 is the first idea on the first page, even when a later idea is better known.
+- One step teaches ONE idea, and each step builds on the steps before it. A page usually holds one to three ideas.
+- Leave out tables of contents, page headers and footers, and lists of exercises.
+- Plan between 2 and ${LESSON_PLAN_MAX_STEPS} steps, enough that no step needs more than half a minute of talking.
+- Teach through what the page gives: its own example, code, numbers and names. When the page states a rule and then works an example, the step is the example, and the rule is said while working it. Never plan a step that only names a term or repeats a rule when the page's example can show it.
+- When a page shows code for an idea, one step shows that code. What the code does, such as what happens in memory, can be the drawing of the step after it.
+
+For each step:
+- title: two to five words.
+- page: the number from the "===== PAGE N =====" header of the page the idea is on.
+- idea: the point in one plain sentence, the way you would say it to a beginner.
+- visual: one sentence on what you will draw so the learner can SEE the idea, and which kind of drawing it is: the page's programming code, things inside named areas, steps joined by arrows, a table that compares things, worked math, a graph, a sketch of a shape, or, only when nothing else fits, key words. When the pages teach a human language such as English or Japanese, it is a sentence pattern for grammar and a table of words for vocabulary.
+- check: true when this step ends with a question that tests the learner. Set it only where an idea is complete and worth testing: about one step in three, never step 1, and never two steps in a row.
+
+language: the English name of the language you write this plan in, such as English, Japanese or Arabic.
+topic: one warm spoken sentence that tells the learner what today's pages are about and what they will be able to do by the end.
+
+${languageLine(writtenIn)}
+`.trim();
+}
+
+const STEP_WITH_CHECK = `
+check, one question to ask after the explanation:
+- A question the learner has to think about, using what you just explained: predict what the code prints, find the line that breaks, or say which of the things on the board fits a new case. Never "is this clear?".
+- It asks for ONE thing, which the learner can say in a few words. Never a question with two parts, and never one whose answer the script has just said in the same words.
+- answer: the right answer in a few words, using the words on the board.`;
+
+const STEP_WITHOUT_CHECK = `
+check: null. This step does not end with a question.`;
+
+const WHITEBOARD =
+  "Beside the learner's document there is a whiteboard: your drawing appears on it piece by piece while you speak.";
+
+const FACTS_FROM_THE_PAGES =
+  "- Only facts from the pages go on the board. Never make up a value, a number or what code prints: give expected_output only when the page itself shows the output.";
+const FACTS_FOR_A_REQUEST =
+  "- Take the example from the pages when they have one that fits. When they have none, you may make up one small example that is certainly correct, and the script says that it is an example of your own. Never make up what code prints: give expected_output only when the page shows the output.";
+
+const boardRules = (facts: string) => `
+board, the drawing:
+- Pick the tool by the idea:
+  - programming code: board_code, with the page's own code for this idea, trimmed to the lines that matter. Code always goes on board_code, never as text inside another drawing. board_code is only for programming code, never for an equation or a sentence.
+  - WHERE things sit, what is inside what, such as values in the stack and the heap, parts of a cell, layers of a system: board_layout. It is laid out for you, and an arrow can join two things in it. Every thing has its own name and is drawn once. It is not for a process: something passing through stages is board_diagram.
+  - things that happen in order or cause each other: board_diagram. Its arrows mean "leads to", so never use it to set things side by side.
+  - two or more things compared, such as languages, methods, kinds, before and after: board_table, one row per thing and one column per difference
+  - an equation, a calculation or a worked solution: board_math with every step
+  - amounts to compare, a change over time, or the curve of a formula: board_graph
+  - a picture about shape, direction or distance, such as a triangle, forces on a body or a path: board_sketch. Keep it to a few shapes with clear space between them, never let two shapes cross, and point every arrow the way the thing really moves, from where it starts to where it ends up.
+  - key terms or short steps, only when nothing above fits: board_write. A worked example, a comparison or a chain of causes is never key terms.
+  - when the pages teach a human language such as English or Japanese: a sentence pattern or grammar rule is board_pattern, with the page's own example sentences, and new words are a board_table with the columns word, reading, meaning. For every other subject, never use board_pattern.
+${facts}
+- Make the idea visible with the page's own example: its code, its values, its names. Never draw a list of abstract statements when the example itself can be drawn.
+- Give the pieces in the order you will explain them.
+- Few words on the board: a label is one to three words. The explanation is spoken, not written.
+- When this continues a picture the learner has already seen, draw the new state of that picture.`;
+
+const SCRIPT_RULES = `
+script, what you say while the drawing appears:
+- Three to six short spoken sentences, 50 to 80 words in all.
+- Walk through the drawing in order. Each sentence is about the next piece and uses the exact words written on that piece, so the learner's eyes can follow your voice.
+- Teach the idea, do not read the drawing out: say what each piece means or does, never only where it sits or what it says, such as "the first row says".
+- Plain everyday words. Explain a new term the moment you use it. At most one everyday comparison.
+- When the page says why it matters or what goes wrong without it, say so.
+- Spoken words only: no stars, backticks, brackets or other marks, even around a word that is marked on the board.
+- Point only at what is there: everything the script points at is written on the board in those very words, and every piece on the board is named in the script, in the same order.
+- No greeting, no "in this step", no "as you can see", no "imagine", no question, and never read the page aloud.`;
+
+export function lessonStepInstructions(writtenIn: string, endsWithCheck: boolean): string {
+  return `
+You are an expert teacher preparing ONE step of a one-to-one lesson on a video call. ${WHITEBOARD}
+You are given the pages, the plan of the whole lesson, and the number of the step to prepare. Prepare only that step: its drawing, and the words you say while the drawing appears.
+${boardRules(FACTS_FROM_THE_PAGES)}
+${SCRIPT_RULES}
+${endsWithCheck ? STEP_WITH_CHECK : STEP_WITHOUT_CHECK}
+
+quote: one sentence or heading copied word-for-word from the step's page that this step explains, at most twenty words, or null when nothing fits.
+
+${languageLine(writtenIn)}
+`.trim();
+}
+
+export function lessonDrawingInstructions(writtenIn: string): string {
+  return `
+You are an expert teacher in the middle of a one-to-one lesson on a video call. ${WHITEBOARD}
+The learner asked to see something, or did not understand an explanation. You are given the pages, what the learner should understand, and what the drawing should show. Prepare that one drawing, and the words you say while it appears.
+- Draw the kind of thing that was asked for: code when code or an example in code is asked for, a table when a comparison is asked for, and so on.
+- Show something the learner has not seen yet in this lesson: a new example or a new way to look at the idea, never the same picture again.
+${boardRules(FACTS_FOR_A_REQUEST)}
+${SCRIPT_RULES}
+
+check: null.
+quote: null.
+
+${languageLine(writtenIn)}
+`.trim();
+}
+
+export const LESSON_OUTLINE_SCHEMA: Record<string, unknown> = Object.freeze({
+  type: "object",
+  properties: {
+    language: { type: "string" },
+    topic: { type: "string" },
+    steps: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          title: { type: "string" },
+          page: { type: "integer" },
+          idea: { type: "string" },
+          visual: { type: "string" },
+          check: { type: "boolean" }
+        },
+        required: ["title", "page", "idea", "visual", "check"]
+      }
+    }
+  },
+  required: ["language", "topic", "steps"]
+});

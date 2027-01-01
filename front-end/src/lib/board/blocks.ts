@@ -156,7 +156,7 @@ export interface GraphBlock {
 export type SketchTone = "normal" | "important" | "faint";
 
 export type SketchShape =
-  | { shape: "line" | "arrow"; x: number; y: number; x2: number; y2: number; tone: SketchTone }
+  | { shape: "line" | "arrow"; x: number; y: number; x2: number; y2: number; text: string; tone: SketchTone }
   | { shape: "box"; x: number; y: number; width: number; height: number; text: string; tone: SketchTone }
   | { shape: "circle"; x: number; y: number; radius: number; text: string; tone: SketchTone }
   | { shape: "polygon"; corners: Array<[number, number]>; tone: SketchTone }
@@ -205,6 +205,14 @@ function wholeWords(text: string, limit: number): string {
   let kept = cut.slice(0, lastSpace);
   while (DANGLING_WORD.test(kept)) kept = kept.replace(DANGLING_WORD, "");
   return kept;
+}
+
+function withoutStrayBracket(text: string): string {
+  const opened = text.split("(").length - 1;
+  const closed = text.split(")").length - 1;
+  if (opened > closed) return text.replace(/\(([^()]*)$/, "$1").replace(/\s+/g, " ").trim();
+  if (closed > opened) return text.replace(/^([^()]*)\)/, "$1").trim();
+  return text;
 }
 
 function cleanList(value: unknown, kept: number, limit: number): string[] {
@@ -349,7 +357,7 @@ function tableFrom(id: string, input: Fields): BoardDraft {
   if (titles.filter(Boolean).length < 2) return { problem: "A table needs at least two columns." };
   const filled = (Array.isArray(input.rows) ? input.rows : [])
     .map(cellsOf)
-    .map((row) => titles.map((_, column) => wholeWords(clean(row[column], 120), CELL_CHARS)))
+    .map((row) => titles.map((_, column) => withoutStrayBracket(wholeWords(clean(row[column], 120), CELL_CHARS))))
     .filter((row) => row.filter(Boolean).length >= 2)
     .slice(0, ROWS_KEPT);
   if (filled.length < 2) {
@@ -478,7 +486,7 @@ function shapeFrom(raw: unknown): SketchShape | null {
     const x2 = onGrid(input.x2, SKETCH_WIDTH);
     const y2 = onGrid(input.y2, SKETCH_HEIGHT);
     if (x2 === null || y2 === null || (x2 === x && y2 === y)) return null;
-    return { shape: input.shape, x, y, x2, y2, tone };
+    return { shape: input.shape, x, y, x2, y2, text, tone };
   }
   if (input.shape === "box") {
     const width = Math.min(finite(input.width, 0), SKETCH_WIDTH - x);

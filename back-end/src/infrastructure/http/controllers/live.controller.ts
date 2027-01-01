@@ -1,5 +1,8 @@
 import type { Request, Response } from "express";
 
+import type { DrawLessonIdeaUseCase } from "@/application/use-cases/live/draw-lesson-idea.use-case";
+import type { PlanLiveLessonUseCase } from "@/application/use-cases/live/plan-live-lesson.use-case";
+import type { PrepareLessonStepUseCase } from "@/application/use-cases/live/prepare-lesson-step.use-case";
 import type { RecordLiveHealthUseCase } from "@/application/use-cases/live/record-live-health.use-case";
 import type { RecordLiveUsageUseCase } from "@/application/use-cases/live/record-live-usage.use-case";
 import type { ResolveLiveHighlightUseCase } from "@/application/use-cases/live/resolve-live-highlight.use-case";
@@ -19,7 +22,10 @@ export class LiveController {
     private readonly resolveLiveHighlight: ResolveLiveHighlightUseCase,
     private readonly recordLiveUsage: RecordLiveUsageUseCase,
     private readonly recordLiveHealth: RecordLiveHealthUseCase,
-    private readonly startAvatarSession: StartAvatarSessionUseCase
+    private readonly startAvatarSession: StartAvatarSessionUseCase,
+    private readonly planLiveLesson: PlanLiveLessonUseCase,
+    private readonly prepareLessonStep: PrepareLessonStepUseCase,
+    private readonly drawLessonIdea: DrawLessonIdeaUseCase
   ) { }
 
   config = async (_req: Request, res: Response): Promise<void> => {
@@ -32,6 +38,21 @@ export class LiveController {
       userId: req.auth!.userId
     });
     res.set("Cache-Control", "no-store").json(credentials);
+  };
+
+  plan = async (req: Request, res: Response): Promise<void> => {
+    const outline = await this.planLiveLesson.execute({ ...req.body, userId: req.auth!.userId });
+    res.set("Cache-Control", "no-store").json({ outline });
+  };
+
+  planStep = async (req: Request, res: Response): Promise<void> => {
+    const step = await this.prepareLessonStep.execute({ ...req.body, userId: req.auth!.userId });
+    res.set("Cache-Control", "no-store").json({ step });
+  };
+
+  planDrawing = async (req: Request, res: Response): Promise<void> => {
+    const step = await this.drawLessonIdea.execute({ ...req.body, userId: req.auth!.userId });
+    res.set("Cache-Control", "no-store").json({ step });
   };
 
   avatar = async (req: Request, res: Response): Promise<void> => {

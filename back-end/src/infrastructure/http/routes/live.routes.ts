@@ -4,6 +4,9 @@ import type { LiveController } from "@/infrastructure/http/controllers/live.cont
 import {
   liveHealthValidation,
   liveHighlightValidation,
+  livePlanDrawingValidation,
+  livePlanStepValidation,
+  livePlanValidation,
   liveSessionValidation,
   liveUsageValidation
 } from "@/infrastructure/http/validations/live.validation";
@@ -18,6 +21,9 @@ export function buildLiveRoutes(controller: LiveController): Router {
   const router = Router();
 
   router.post("/live/session", liveSessionValidation, asyncHandler(controller.session));
+  router.post("/live/plan", livePlanValidation, asyncHandler(controller.plan));
+  router.post("/live/plan/step", livePlanStepValidation, asyncHandler(controller.planStep));
+  router.post("/live/plan/drawing", livePlanDrawingValidation, asyncHandler(controller.planDrawing));
   router.post("/live/avatar", asyncHandler(controller.avatar));
   router.post("/live/highlight", liveHighlightValidation, asyncHandler(controller.highlight));
   router.post("/live/usage", liveUsageValidation, asyncHandler(controller.usage));

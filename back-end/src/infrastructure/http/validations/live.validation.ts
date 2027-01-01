@@ -1,6 +1,7 @@
 import type { RequestHandler } from "express";
 import { body, type ValidationChain } from "express-validator";
 import { MAX_LESSON_PAGES } from "@/config/constant.config";
+import { LESSON_PLAN_MAX_STEPS } from "@/config/lesson-plan.config";
 import { handleValidationErrors } from "./handle-validation-errors";
 
 const MAX_QUOTE_LENGTH = 600;
@@ -10,6 +11,9 @@ const MAX_REPORTED_TURNS = 10_000;
 const MAX_HEALTH_DETAIL_LENGTH = 240;
 const HEALTH_KINDS = ["summary", "unheard", "silent", "muted", "restored", "error", "reconnected"];
 const GAIN_CONTROL_STATES = ["on", "off", "unknown"];
+const MAX_PLAN_TITLE_LENGTH = 120;
+const MAX_PLAN_SENTENCE_LENGTH = 600;
+const LANGUAGE_NAME = /^[\p{L}\p{M} ()-]{0,40}$/u;
 
 const documentId: ValidationChain = body("documentId")
   .isString()
@@ -54,21 +58,91 @@ function audioLevel(field: string): ValidationChain {
     .toFloat();
 }
 
+const language: ValidationChain = body("language")
+  .customSanitizer((value) => (value === undefined ? "" : value))
+  .isString()
+  .withMessage("Language must be text.")
+  .trim()
+  .isLength({ max: 8 })
+  .withMessage("Language must be a short code.");
+
+function languageName(field: string): ValidationChain {
+  return body(field)
+    .customSanitizer((value) => (value === undefined ? "" : value))
+    .isString()
+    .withMessage(`${field} must be text.`)
+    .bail()
+    .trim()
+    .matches(LANGUAGE_NAME)
+    .withMessage(`${field} must be the name of a language.`);
+}
+
+const teacherAsks: ValidationChain = body("teacherAsks")
+  .customSanitizer((value) => (value === undefined ? true : value))
+  .isBoolean()
+  .withMessage("teacherAsks must be a boolean.")
+  .toBoolean();
+
+function planText(field: string, max: number): ValidationChain {
+  return body(field)
+    .isString()
+    .withMessage(`${field} must be text.`)
+    .bail()
+    .trim()
+    .isLength({ min: 1, max })
+    .withMessage(`${field} must be at most ${max} characters.`);
+}
+
+export const livePlanValidation: RequestHandler[] = [
+  documentId,
+  ...selectedPages,
+  language,
+  teacherAsks,
+  handleValidationErrors
+];
+
+export const livePlanStepValidation: RequestHandler[] = [
+  documentId,
+  ...selectedPages,
+  language,
+  body("step")
+    .isInt({ min: 1, max: LESSON_PLAN_MAX_STEPS })
+    .withMessage("step must be a step of the lesson plan.")
+    .toInt(),
+  languageName("outline.language"),
+  planText("outline.topic", MAX_PLAN_SENTENCE_LENGTH),
+  body("outline.steps")
+    .isArray({ min: 1, max: LESSON_PLAN_MAX_STEPS })
+    .withMessage(`A lesson plan has 1 to ${LESSON_PLAN_MAX_STEPS} steps.`),
+  planText("outline.steps.*.title", MAX_PLAN_TITLE_LENGTH),
+  planText("outline.steps.*.idea", MAX_PLAN_SENTENCE_LENGTH),
+  planText("outline.steps.*.visual", MAX_PLAN_SENTENCE_LENGTH),
+  body("outline.steps.*.page")
+    .isInt({ min: 1 })
+    .withMessage("A step's page must be a positive integer.")
+    .toInt(),
+  body("outline.steps.*.check")
+    .isBoolean()
+    .withMessage("A step's check must be a boolean.")
+    .toBoolean(),
+  handleValidationErrors
+];
+
+export const livePlanDrawingValidation: RequestHandler[] = [
+  documentId,
+  ...selectedPages,
+  language,
+  languageName("planLanguage"),
+  planText("idea", MAX_PLAN_SENTENCE_LENGTH),
+  planText("show", MAX_PLAN_SENTENCE_LENGTH),
+  handleValidationErrors
+];
+
 export const liveSessionValidation: RequestHandler[] = [
   documentId,
   ...selectedPages,
-  body("language")
-    .customSanitizer((value) => (value === undefined ? "" : value))
-    .isString()
-    .withMessage("Language must be text.")
-    .trim()
-    .isLength({ max: 8 })
-    .withMessage("Language must be a short code."),
-  body("teacherAsks")
-    .customSanitizer((value) => (value === undefined ? true : value))
-    .isBoolean()
-    .withMessage("teacherAsks must be a boolean.")
-    .toBoolean(),
+  language,
+  teacherAsks,
   body("teacher")
     .optional()
     .isIn(["classic", "human", "video"])

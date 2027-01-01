@@ -5,19 +5,47 @@ import {
   LIVE_FAREWELL_GRACE_MS,
   LIVE_HEALTH_REPORT_LIMIT,
   LIVE_HEARING_HINT_MS,
+  LIVE_PLAN_STEP_WAIT_MS,
+  LIVE_PLAN_WAIT_MS,
   LIVE_RECONNECT_LIMIT,
   LIVE_RECONNECT_SETTLE_MS,
   LIVE_RESUME_PROMPT,
   LIVE_TEACHER_VIDEO_LAG_MS,
   LIVE_TEACHER_VIDEO_START_MS,
   LIVE_TEACHER_VIDEO_WARM_MS,
+  LIVE_WELCOME_POLL_MS,
+  LIVE_WELCOME_WAIT_MS,
   PRESENCE_CHECK_AFTER_ROUNDS,
   PRESENCE_PROMPT
 } from "@/lib/constants";
-import { boardBlockFromTool, isBoardTool } from "@/lib/board/blocks";
+import { boardBlockFromTool, isBoardTool, type BoardBlock } from "@/lib/board/blocks";
 import { unreadableSteps } from "@/lib/board/math";
 import { pieceTexts } from "@/lib/board/pieces";
 import { BOARD_NOT_SHOWN, BOARD_SHOWN, codeShownNote, mathShownNote } from "@/lib/board/teacherNotes";
+import {
+  type LessonOutline,
+  BEGIN_PROMPT,
+  FIRST_STEP_ARGUMENTS,
+  BEGIN_WITHOUT_PLAN,
+  DRAWING_NOT_READY,
+  NO_LESSON_PLAN,
+  TOOL_DRAW_IDEA,
+  TOOL_TEACH_STEP,
+  NOT_STARTED,
+  WELCOME_PROMPT,
+  deliveryInstructions,
+  drawingNotes,
+  greetingPrompt,
+  ideaToDraw,
+  noSuchStepNote,
+  planUnderWay,
+  plannedBlock,
+  stepNotes,
+  stepNumberOf,
+  stepWithoutDrawingNote,
+  topicPrompt,
+  withLessonPlan
+} from "@/lib/lessonPlan";
 import { LESSON_TEXT_OFFERED } from "@/lib/lessonText";
 import {
   lastWords,
@@ -28,6 +56,8 @@ import {
 } from "@/lib/liveRestartPrompt";
 import { lessonTeacher, videoTeacherChosen } from "@/lib/teacherVideo";
 import { BoardPacer } from "@/services/live/BoardPacer";
+import { LessonPlanBook } from "@/services/live/LessonPlanBook";
+import { fetchLessonDrawing, fetchLessonOutline, fetchLessonStep } from "@/services/lessonPlanApi";
 import { LiveCaptionPacer } from "@/services/live/LiveCaptionPacer";
 import {
   LiveConnection,
@@ -60,6 +90,7 @@ import { useVoiceStore } from "./voiceStore";
 const TOOL_SHOW_ON_PAGE = "show_on_page";
 const TOOL_END_LESSON = "end_lesson";
 const TOOL_ACKNOWLEDGED = "shown";
+const PREPARED_TOOLS: ReadonlySet<string> = new Set([TOOL_TEACH_STEP, TOOL_DRAW_IDEA]);
 const FAREWELL_INSTRUCTIONS =
   'The learner is leaving. Say exactly one short, warm goodbye sentence, like "Great work today, talk soon!", in the language you have been speaking. Say nothing else.';
 
@@ -69,8 +100,19 @@ const ERROR_WORDS_KEPT = 18;
 
 const DISCONNECTED_MESSAGE = "The live lesson was disconnected. Start it again to continue.";
 
+interface Opening {
+  prompt: string;
+  firstStepNotes?: string;
+}
+
 interface SendOptions {
   hidden?: boolean;
+  spokenOnly?: boolean;
+}
+
+function lastTaughtStep(calls: LiveToolCall[]): number {
+  const taught = calls.filter((call) => call.name === TOOL_TEACH_STEP).at(-1);
+  return taught ? stepNumberOf(taught.arguments) : 0;
 }
 
 function parseShowOnPage(call: LiveToolCall): { pageNumber: number; quote: string } | null {
@@ -107,6 +149,9 @@ class LiveLesson {
   private lastServerError = "";
   private lastTool = "";
   private startingResponse = false;
+  private welcoming = false;
+  private deliveringStep = 0;
+  private turnsHeard = 0;
   private discardingTurn = false;
   private resumeOnUnpause = false;
   private continueTimer: number | null = null;
@@ -123,6 +168,7 @@ class LiveLesson {
   private readonly boardPacer = new BoardPacer((blockId, pieces) =>
     useBoardStore.getState().reveal(blockId, pieces)
   );
+  private readonly plan = new LessonPlanBook({ outline: fetchLessonOutline, step: fetchLessonStep });
 
   isSupported(): boolean {
     return LiveConnection.isSupported();
@@ -165,6 +211,15 @@ class LiveLesson {
       this.reconnects = 0;
     }
     this.beginThinking();
+    this.plan.open(
+      {
+        documentId: loaded.document.id,
+        selectedPages: session.selectedPages,
+        language: session.speechLanguage,
+        teacherAsks: session.teacherAsks
+      },
+      openingPrompt === GREETING_PROMPT
+    );
 
     const connection = new LiveConnection(this.outputElement(), {
       onLearnerSpeaking: (speaking) => this.learnerSpeaking(speaking),
@@ -209,9 +264,71 @@ class LiveLesson {
     if (generation !== this.generation) return;
     this.connectedAt = performance.now();
     this.showTeacherOnVideo(connection);
+    const opened = await this.opening(openingPrompt, generation);
+    if (opened === null) return;
     connection.setMicEnabled(!useVoiceStore.getState().micMuted);
     useVoiceStore.setState({ isListening: true, isUserSpeaking: false, isTranscribing: false });
-    this.sendText(openingPrompt, { hidden: true });
+    if (opened.firstStepNotes) this.teachFirstStep(connection, opened.prompt, opened.firstStepNotes);
+    else this.sendText(opened.prompt, { hidden: true });
+  }
+
+  private teachFirstStep(connection: LiveConnection, plan: string, notes: string): void {
+    this.clearContinueTimer();
+    this.closeAssistantMessage();
+    this.appendMessage({ id: crypto.randomUUID(), role: "user", content: plan, hidden: true });
+    this.beginThinking();
+    connection.addLearnerText(plan);
+    connection.addAnsweredToolCall(TOOL_TEACH_STEP, FIRST_STEP_ARGUMENTS, notes);
+    this.deliveringStep = 1;
+    connection.requestSpokenReply(deliveryInstructions([notes]));
+  }
+
+  private async opening(prompt: string, generation: number): Promise<Opening | null> {
+    const current = () => generation === this.generation;
+    if (prompt !== GREETING_PROMPT) {
+      const outline = await this.plan.outlineWithin(LIVE_PLAN_WAIT_MS);
+      if (!current()) return null;
+      this.plan.askAgain();
+      return { prompt: withLessonPlan(prompt, outline, this.plan.progress(), "teaching") };
+    }
+    const ready = this.plan.outlineIfReady();
+    if (ready) {
+      await this.spoken(greetingPrompt(ready.topic), generation);
+      return this.firstStep(ready, generation);
+    }
+    const welcomed = this.spoken(WELCOME_PROMPT, generation);
+    const outline = await this.plan.outlineWithin(LIVE_PLAN_WAIT_MS);
+    await welcomed;
+    if (!current()) return null;
+    if (!outline) return { prompt: BEGIN_WITHOUT_PLAN };
+    await this.spoken(topicPrompt(outline.topic), generation);
+    return this.firstStep(outline, generation);
+  }
+
+  private async firstStep(outline: LessonOutline, generation: number): Promise<Opening | null> {
+    if (generation !== this.generation) return null;
+    const notes = await this.stepOnBoard(outline, 1, crypto.randomUUID(), generation);
+    if (generation !== this.generation) return null;
+    if (!notes) return { prompt: withLessonPlan(BEGIN_PROMPT, outline, NOT_STARTED, "begin") };
+    return { prompt: planUnderWay(outline), firstStepNotes: notes };
+  }
+
+  private async spoken(prompt: string, generation: number): Promise<void> {
+    if (generation !== this.generation) return;
+    this.welcoming = true;
+    const turnsBefore = this.turnsHeard;
+    const startedAt = performance.now();
+    this.sendText(prompt, { hidden: true, spokenOnly: true });
+    await new Promise<void>((resolve) => {
+      const check = () => {
+        const said = this.turnsHeard > turnsBefore && !this.isTeacherBusy();
+        const waitedEnough = performance.now() - startedAt >= LIVE_WELCOME_WAIT_MS;
+        if (said || waitedEnough || generation !== this.generation) resolve();
+        else window.setTimeout(check, LIVE_WELCOME_POLL_MS);
+      };
+      check();
+    });
+    if (generation === this.generation) this.welcoming = false;
   }
 
   restart(reason: "pages" | "settings"): void {
@@ -251,8 +368,9 @@ class LiveLesson {
       hidden: options.hidden
     });
     if (LESSON_TEXT_OFFERED && !options.hidden) this.captions.showLearner(trimmed);
+    if (!options.hidden) this.plan.learnerSpoke();
     this.beginThinking();
-    connection.sendLearnerText(trimmed);
+    connection.sendLearnerText(trimmed, options.spokenOnly);
   }
 
   setMicMuted(muted: boolean): void {
@@ -305,6 +423,8 @@ class LiveLesson {
     this.lastTool = "";
     this.discardingTurn = false;
     this.resumeOnUnpause = false;
+    this.welcoming = false;
+    this.deliveringStep = 0;
     this.captions.reset();
     this.boardPacer.finish();
   }
@@ -508,6 +628,7 @@ class LiveLesson {
 
   private learnerTurn(itemId: string): void {
     if (!itemId) return;
+    this.plan.learnerSpoke();
     this.keepLessonOpen();
     this.closeAssistantMessage();
     this.appendMessage({ id: itemId, role: "user", content: "", hidden: true });
@@ -594,11 +715,15 @@ class LiveLesson {
     const connection = this.connection;
     if (!connection) return;
     this.responseActive = false;
+    this.turnsHeard += 1;
     if (turn.usage) void reportLiveUsage(turn.usage);
     if (this.discardingTurn) return;
     this.captions.flush();
 
     const completed = turn.status === "completed";
+    const spoke = turn.spokenText.trim().length > 0;
+    if (spoke) this.plan.teacherSpoke();
+    this.stepDelivered(completed && spoke);
     const shown = turn.toolCalls.filter((call) => call.name === TOOL_SHOW_ON_PAGE);
     shown.forEach((call) => {
       this.showOnPage(call);
@@ -606,7 +731,6 @@ class LiveLesson {
     });
 
     const ending = turn.toolCalls.find((call) => call.name === TOOL_END_LESSON);
-    const spoke = turn.spokenText.trim().length > 0;
     if (completed && ending && !spoke && !this.farewellPending) {
       this.farewellPending = true;
       connection.answerToolCall(ending.callId, TOOL_ACKNOWLEDGED);
@@ -618,15 +742,20 @@ class LiveLesson {
       return;
     }
     this.lastTool = turn.toolCalls.at(-1)?.name ?? this.lastTool;
-    const drawn = turn.toolCalls.filter((call) => isBoardTool(call.name));
+    const drawn = turn.toolCalls.filter((call) => isBoardTool(call.name) || PREPARED_TOOLS.has(call.name));
     if (drawn.length > 0) {
       const generation = this.generation;
-      void this.drawOnBoard(connection, drawn).then((allShown) => {
+      void this.drawOnBoard(connection, drawn).then((results) => {
         if (!completed || generation !== this.generation) return;
+        const allShown = results.every((result) => !result.startsWith(BOARD_NOT_SHOWN));
         const redraw = !allShown && !this.redrawAsked;
         this.redrawAsked = redraw;
         if (redraw) connection.requestResponse();
-        else if (!turn.spokeAfterTools) connection.requestSpeech();
+        else if (turn.spokeAfterTools) return;
+        else if (allShown && drawn.every((call) => PREPARED_TOOLS.has(call.name))) {
+          this.deliveringStep = lastTaughtStep(drawn);
+          connection.requestSpokenReply(deliveryInstructions(results));
+        } else connection.requestSpeech();
       });
       if (completed) return;
     } else if (completed && !turn.spokeAfterTools && shown.length > 0) {
@@ -648,28 +777,115 @@ class LiveLesson {
     if (!this.isTeacherAudible()) this.teacherFinished();
   }
 
-  private async drawOnBoard(connection: LiveConnection, calls: LiveToolCall[]): Promise<boolean> {
-    let allShown = true;
+  private async drawOnBoard(connection: LiveConnection, calls: LiveToolCall[]): Promise<string[]> {
+    const generation = this.generation;
+    const results: string[] = [];
     for (const call of calls) {
-      const result = await this.boardResult(call);
-      if (result.startsWith(BOARD_NOT_SHOWN)) allShown = false;
+      const result = await this.drawingResult(call, generation);
+      if (generation !== this.generation) return results;
+      results.push(result);
       connection.answerToolCall(call.callId, result);
     }
-    return allShown;
+    return results;
+  }
+
+  private stepDelivered(said: boolean): void {
+    const step = this.deliveringStep;
+    this.deliveringStep = 0;
+    if (step > 0 && said) this.plan.finish(step);
+  }
+
+  private drawingResult(call: LiveToolCall, generation: number): Promise<string> {
+    if (call.name === TOOL_TEACH_STEP) return this.teachStep(call, generation);
+    if (call.name === TOOL_DRAW_IDEA) return this.drawIdea(call, generation);
+    return this.boardResult(call);
   }
 
   private async boardResult(call: LiveToolCall): Promise<string> {
     const draft = boardBlockFromTool(call.name, call.arguments, call.callId);
     if (!draft.block) return `${BOARD_NOT_SHOWN} ${draft.problem} Call the tool again with this fixed.`;
-    const pieces = pieceTexts(draft.block);
+    return this.showBlock(draft.block);
+  }
+
+  private async showBlock(block: BoardBlock): Promise<string> {
+    const pieces = pieceTexts(block);
     const paced = pieces !== null && pieces.length > 1;
-    useBoardStore.getState().add(draft.block, paced);
-    if (paced) this.boardPacer.follow(draft.block.id, pieces);
-    if (draft.block.kind === "math") return mathShownNote(await unreadableSteps(draft.block.steps));
-    if (draft.block.kind !== "code") return BOARD_SHOWN;
-    if (draft.block.predict) return codeShownNote(draft.block, "", "none", false);
-    const outcome = await settleCodeOutput(draft.block);
-    return codeShownNote(draft.block, outcome.output, outcome.problem, outcome.ran);
+    useBoardStore.getState().add(block, paced);
+    if (paced) this.boardPacer.follow(block.id, pieces);
+    if (block.kind === "math") return mathShownNote(await unreadableSteps(block.steps));
+    if (block.kind !== "code") return BOARD_SHOWN;
+    if (block.predict) return codeShownNote(block, "", "none", false);
+    const outcome = await settleCodeOutput(block);
+    return codeShownNote(block, outcome.output, outcome.problem, outcome.ran);
+  }
+
+  private async teachStep(call: LiveToolCall, generation: number): Promise<string> {
+    const outline = this.plan.givenOutline();
+    if (!outline) return NO_LESSON_PLAN;
+    const number = stepNumberOf(call.arguments);
+    const outlined = outline.steps[number - 1];
+    if (!outlined) return noSuchStepNote(number, outline);
+    const notes = await this.stepOnBoard(outline, number, call.callId, generation);
+    return notes ?? stepWithoutDrawingNote(number, outlined);
+  }
+
+  private async stepOnBoard(
+    outline: LessonOutline,
+    number: number,
+    blockId: string,
+    generation: number
+  ): Promise<string | null> {
+    this.plan.start(number);
+    const teacherAsks = useSessionStore.getState().teacherAsks;
+    const asked = this.plan.feedbackOwedOn();
+    const step = await this.plan.stepWithin(number, LIVE_PLAN_STEP_WAIT_MS);
+    if (generation !== this.generation) return "";
+    const block = step ? plannedBlock(step, blockId, teacherAsks && step.check !== null).block : undefined;
+    if (!step || !block) return null;
+
+    const drawnBefore = this.plan.drawingOf(number);
+    if (drawnBefore) useBoardStore.getState().remove(drawnBefore);
+    this.plan.drew(number, block.id);
+    const shown = await this.showBlock(block);
+    if (step.quote) this.markOnPage(outline.steps[number - 1]!.page, step.quote);
+    const notes = stepNotes({ number, outline, step, block, teacherAsks, asked });
+    this.plan.ask(teacherAsks ? step.check : null);
+    return shown === BOARD_SHOWN ? notes : `${notes}\n${shown}`;
+  }
+
+  private async drawIdea(call: LiveToolCall, generation: number): Promise<string> {
+    const wanted = ideaToDraw(call.arguments);
+    const loaded = useDocumentStore.getState().loadedDocument;
+    if (!wanted || !loaded) return DRAWING_NOT_READY;
+    const session = useSessionStore.getState();
+    const step = await fetchLessonDrawing({
+      documentId: loaded.document.id,
+      selectedPages: session.selectedPages,
+      language: session.speechLanguage,
+      planLanguage: this.plan.givenOutline()?.language ?? "",
+      ...wanted
+    });
+    if (generation !== this.generation) return "";
+    const block = step ? plannedBlock(step, call.callId, false).block : undefined;
+    if (!step || !block) return DRAWING_NOT_READY;
+    const shown = await this.showBlock(block);
+    const notes = drawingNotes(step, block);
+    return shown === BOARD_SHOWN ? notes : `${notes}\n${shown}`;
+  }
+
+  private markOnPage(pageNumber: number, quote: string): void {
+    const loaded = useDocumentStore.getState().loadedDocument;
+    if (!loaded) return;
+    const generation = this.generation;
+    void resolveLiveHighlight({
+      documentId: loaded.document.id,
+      selectedPages: useSessionStore.getState().selectedPages,
+      pageNumber,
+      quote
+    }).then((reference) => {
+      if (generation !== this.generation || !reference) return;
+      useDocumentStore.getState().applyReference(reference);
+    });
   }
 
   private showOnPage(call: LiveToolCall): void {
@@ -715,6 +931,7 @@ class LiveLesson {
 
   private teacherFinished(): void {
     const session = useSessionStore.getState();
+    if (this.welcoming) return;
     if (!session.callMode || session.teacherAsks || session.awaitingPresence) return;
     if (useSpeechStore.getState().agentPaused) return;
 

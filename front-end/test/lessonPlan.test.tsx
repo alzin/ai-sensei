@@ -1,0 +1,469 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { BOARD_TOOL_CODE, BOARD_TOOL_TABLE, type BoardBlock, type SketchShape } from "@/lib/board/blocks";
+import { BOARD_TOOL_LAYOUT, layoutBlockFrom } from "@/lib/board/regionLayout";
+import {
+  BEGIN_PROMPT,
+  NOT_STARTED,
+  WELCOME_PROMPT,
+  deliveryInstructions,
+  drawingNotes,
+  greetingPrompt,
+  ideaToDraw,
+  noSuchStepNote,
+  planUnderWay,
+  plannedBlock,
+  stepNotes,
+  stepNumberOf,
+  stepWithoutDrawingNote,
+  topicPrompt,
+  withLessonPlan,
+  type LessonOutline,
+  type LessonStep
+} from "@/lib/lessonPlan";
+import { LessonPlanBook, type LessonPlanSource } from "@/services/live/LessonPlanBook";
+import type { LessonPlanRequest, LessonStepRequest } from "@/services/lessonPlanApi";
+import { useBoardStore } from "@/store/boardStore";
+
+const outline: LessonOutline = {
+  language: "English",
+  topic: "Today we follow a river from its spring to the sea.",
+  steps: [
+    { title: "Where a river starts", page: 3, idea: "A river starts at a spring.", visual: "A sketch.", check: false },
+    { title: "How a river bends", page: 3, idea: "Fast water cuts the outer bank.", visual: "A table.", check: true },
+    { title: "Where it ends", page: 4, idea: "A river ends in a delta.", visual: "A diagram.", check: false }
+  ]
+};
+
+const bendCheck = { question: "Which bank is cut away?", answer: "The outer bank" };
+
+const bendStep: LessonStep = {
+  board: {
+    tool: BOARD_TOOL_TABLE,
+    args: {
+      heading: "A river bend",
+      columns: ["Bank", "Water", "Result"],
+      rows: [
+        { c1: "Outer bank", c2: "Fast", c3: "Cut away" },
+        { c1: "Inner bank", c2: "Slow", c3: "Sand drops" }
+      ]
+    }
+  },
+  script: ["On the Outer bank the water is Fast, so the bank is Cut away.", "On the Inner bank it is Slow, so Sand drops."],
+  check: bendCheck,
+  quote: "Fast water cuts the outer bank."
+};
+
+function blockOf(step: LessonStep, learnerAnswers = true): BoardBlock {
+  const { block } = plannedBlock(step, "b1", learnerAnswers);
+  assert.ok(block);
+  return block;
+}
+
+const boxes = (shapes: SketchShape[]) =>
+  shapes.filter((shape): shape is Extract<SketchShape, { shape: "box" }> => shape.shape === "box");
+
+describe("the messages that open a planned lesson", () => {
+  it("asks for a hello and nothing else while the pages open", () => {
+    assert.match(WELCOME_PROMPT, /^START THE CALL\./);
+    assert.match(WELCOME_PROMPT, /call no tool/);
+  });
+
+  it("has the teacher say what the lesson is about before the first drawing", () => {
+    assert.match(greetingPrompt(outline.topic), /Say hello warmly in one short sentence, then tell the learner/);
+    assert.match(topicPrompt(outline.topic), /Without greeting again/);
+    for (const prompt of [greetingPrompt(outline.topic), topicPrompt(outline.topic)]) {
+      assert.ok(prompt.includes(`"${outline.topic}"`));
+      assert.match(prompt, /call no tool\.$/);
+    }
+  });
+
+  it("hands over the plan once the first drawing is already on the board", () => {
+    const plan = planUnderWay(outline);
+    assert.match(plan, /^You have the learner's pages open now\./);
+    assert.match(plan, /1\. Where a river starts \(page 3\): A river starts at a spring\./);
+    assert.match(plan, /3\. Where it ends \(page 4\)/);
+    assert.match(plan, /You have called teach_step for step 1\./);
+    assert.doesNotMatch(plan, /A sketch\./);
+  });
+
+  it("leaves a prompt alone when there is no plan", () => {
+    assert.equal(withLessonPlan(BEGIN_PROMPT, null, NOT_STARTED, "begin"), BEGIN_PROMPT);
+  });
+
+  it("starts at step one, silently when the lesson begins", () => {
+    assert.match(withLessonPlan(BEGIN_PROMPT, outline, NOT_STARTED, "begin"), /Call teach_step for step 1 now, and say nothing before it\.$/);
+    assert.match(withLessonPlan("The pages changed.", outline, NOT_STARTED, "teaching"), /Begin with step 1: call teach_step for it\.$/);
+  });
+});
+
+describe("picking a planned lesson up again", () => {
+  const resume = (started: number, finished: number, unanswered = NOT_STARTED.unanswered) =>
+    withLessonPlan("The call is back.", outline, { started, finished, unanswered }, "teaching");
+
+  it("teaches a step again when the call dropped in the middle of it", () => {
+    assert.match(resume(2, 1), /You were in the middle of step 2: call teach_step for step 2 again/);
+  });
+
+  it("goes on to the next step when the last one was finished", () => {
+    assert.match(resume(2, 2), /You have finished step 2\. Step 3 is next/);
+  });
+
+  it("asks an open question again before anything else", () => {
+    const brief = resume(2, 2, bendCheck);
+    assert.match(brief, /asked the learner: "Which bank is cut away\?"/);
+    assert.match(brief, /"The outer bank"/);
+    assert.match(brief, /ask it again in a few words and wait for their answer\.$/);
+    assert.doesNotMatch(brief, /Step 3 is next/);
+  });
+
+  it("does not teach past the last step", () => {
+    assert.match(resume(3, 3), /You have taught every step\./);
+  });
+});
+
+describe("the teacher's notes for a prepared step", () => {
+  const notes = (overrides: Partial<Parameters<typeof stepNotes>[0]> = {}) =>
+    stepNotes({ number: 2, outline, step: bendStep, block: blockOf(bendStep), teacherAsks: true, asked: null, ...overrides });
+
+  it("says what the learner sees, then the prepared words, then the question", () => {
+    const [seen, lead, words, ending] = notes().split("\n");
+    assert.match(seen!, /^The drawing for "How a river bends" \(page 3\) is on the board now\./);
+    assert.match(seen!, /a table titled "A river bend" with the columns "Bank", "Water", "Result"/);
+    assert.match(seen!, /"Outer bank \| Fast \| Cut away", "Inner bank \| Slow \| Sand drops"/);
+    assert.match(lead!, /^Now say the words below to the learner\./);
+    assert.match(lead!, /Begin with the first sentence, with nothing before it\.$/);
+    assert.equal(words, `"${bendStep.script.join(" ")}"`);
+    assert.match(ending!, /^Then ask this and stop: "Which bank is cut away\?"/);
+    assert.match(ending!, /"The outer bank"\. Any reply with that meaning is right/);
+  });
+
+  it("never numbers the step, so the teacher cannot say it aloud", () => {
+    assert.doesNotMatch(notes(), /step 2|Step 2| of 3/);
+  });
+
+  it("opens with feedback when the learner's answer has not had any yet", () => {
+    const asked = { question: "Where does a river start?", answer: "At a spring" };
+    const lead = notes({ asked }).split("\n")[1]!;
+    assert.match(lead, /^You asked the learner "Where does a river start\?" and the right answer is "At a spring"\./);
+    assert.match(lead, /If they said something else, such as asking to go on, begin with the first prepared sentence/);
+    assert.match(lead, /such as "Yes, exactly: At a spring\."/);
+    assert.match(lead, /Never speak of an expected answer/);
+    assert.match(lead, /Then say the words below to the learner\./);
+    assert.doesNotMatch(lead, /with nothing before it/);
+  });
+
+  it("hands over with a soft question where the step has no test", () => {
+    const untested = { ...bendStep, check: null };
+    const ending = notes({ step: untested }).split("\n").at(-1)!;
+    assert.match(ending, /^Then end with ONE short yes-or-no question of your own/);
+    assert.match(ending, /never end with a question about the content: no test question yet, and no question you asked before\.$/);
+  });
+
+  it("asks nothing when the learner only listens", () => {
+    assert.match(notes({ teacherAsks: false }).split("\n").at(-1)!, /^Then stop\. Do not ask anything\.$/);
+  });
+
+  it("tells the teacher when the pages are done", () => {
+    const last = notes({ number: 3, step: { ...bendStep, check: null } }).split("\n").at(-1)!;
+    assert.match(last, /This is the last step/);
+    assert.match(last, /open the pages menu to add more\.$/);
+  });
+});
+
+describe("drawings the learner asked for", () => {
+  it("reads what to draw from the teacher's request", () => {
+    assert.deepEqual(ideaToDraw('{"idea":" Why deltas fan out ","show":"a delta with three arms"}'), {
+      idea: "Why deltas fan out",
+      show: "a delta with three arms"
+    });
+    assert.deepEqual(ideaToDraw('{"show":"a delta"}'), { idea: "a delta", show: "a delta" });
+    assert.equal(ideaToDraw('{"idea":"  "}'), null);
+    assert.equal(ideaToDraw("not json"), null);
+  });
+
+  it("gives notes that end by going back to the lesson", () => {
+    const lines = drawingNotes({ ...bendStep, check: null }, blockOf(bendStep)).split("\n");
+    assert.match(lines[0]!, /^The drawing is on the board now\. The learner sees a table/);
+    assert.equal(lines[2], `"${bendStep.script.join(" ")}"`);
+    assert.match(lines[3]!, /whether that helps, and go back to the lesson/);
+  });
+});
+
+describe("the instruction for saying the prepared words", () => {
+  const spoken = deliveryInstructions(["notes for the bend", "notes for the delta"]);
+
+  it("carries the notes themselves, so they are never out of reach", () => {
+    assert.match(spoken, /YOUR NOTES\nnotes for the bend\n\nnotes for the delta$/);
+  });
+
+  it("asks for the words in full, at once, and in the language of the call", () => {
+    assert.match(spoken, /every one, in the same order and almost word for word/);
+    assert.match(spoken, /Start speaking at once, with no preamble/);
+    assert.match(spoken, /Speak the language you have been speaking with the learner on this call/);
+    assert.match(spoken, /never mention your notes, an expected answer, steps, a plan/);
+  });
+});
+
+describe("what the teacher asked for when she teaches a step", () => {
+  it("reads the step number and refuses anything else", () => {
+    assert.equal(stepNumberOf('{"step":4}'), 4);
+    assert.equal(stepNumberOf('{"step":"2"}'), 2);
+    assert.equal(stepNumberOf('{"step":1.5}'), 0);
+    assert.equal(stepNumberOf("{}"), 0);
+    assert.equal(stepNumberOf("nope"), 0);
+  });
+
+  it("says the pages are done when she asks past the last step", () => {
+    assert.match(noSuchStepNote(4, outline), /The plan has 3 steps and you have taught them all/);
+    assert.match(noSuchStepNote(0, outline), /There is no step 0\. The plan has steps 1 to 3\./);
+  });
+
+  it("lets her draw a step herself when its drawing is not ready", () => {
+    const note = stepWithoutDrawingNote(2, outline.steps[1]!);
+    assert.match(note, /"How a river bends" on page 3\. Fast water cuts the outer bank\./);
+    assert.match(note, /Call ONE board tool to draw it \(A table\.\)/);
+  });
+});
+
+describe("drawings made from a prepared step", () => {
+  const code: LessonStep = {
+    board: { tool: BOARD_TOOL_CODE, args: { language: "javascript", code: "console.log(2 + 3);", learner_predicts: true } },
+    script: ["This line adds 2 and 3."],
+    check: null,
+    quote: null
+  };
+
+  it("lets the learner guess the output only in a lesson with questions", () => {
+    const guessed = blockOf(code, true);
+    const shown = blockOf(code, false);
+    assert.ok(guessed.kind === "code" && guessed.predict);
+    assert.ok(shown.kind === "code" && !shown.predict);
+  });
+
+  it("lays a picture of named areas out without any positions from the planner", () => {
+    const layout: LessonStep = {
+      board: {
+        tool: BOARD_TOOL_LAYOUT,
+        args: {
+          heading: "Water in a harbour",
+          caption: "high tide and low tide",
+          important: "Sea",
+          regions: [
+            { title: "Harbour", holds: [{ text: "Boat", parts: ["Hull", "Mast"] }, { text: "Quay" }] },
+            { title: "Sea", holds: [{ text: "", parts: ["T", "I", "D", "E"], across: true }] }
+          ],
+          arrows: [{ from: "Boat", to: "Sea", label: "sails out" }]
+        }
+      },
+      script: ["The Boat sits in the Harbour."],
+      check: null,
+      quote: null
+    };
+    const block = blockOf(layout);
+    assert.ok(block.kind === "sketch");
+    assert.equal(block.heading, "Water in a harbour");
+    assert.deepEqual(block.shapes[0], { shape: "text", x: 50, y: 4, text: "high tide and low tide", tone: "normal" });
+
+    const drawn = boxes(block.shapes);
+    const named = drawn.map((box) => box.text);
+    for (const text of ["Harbour", "Sea", "Boat", "Hull", "Mast", "Quay", "T", "I", "D", "E"]) {
+      assert.ok(named.includes(text), text);
+    }
+    assert.ok(drawn.every((box) => box.x >= 0 && box.x + box.width <= 100 && box.y >= 0));
+    assert.equal(drawn.find((box) => box.text === "Sea")!.tone, "important");
+    assert.equal(drawn.find((box) => box.text === "Harbour")!.tone, "normal");
+
+    const harbour = drawn.find((box) => box.text === "Harbour")!;
+    const sea = drawn.find((box) => box.text === "Sea")!;
+    assert.ok(harbour.x + harbour.width < sea.x);
+
+    const arrow = block.shapes.find((shape) => shape.shape === "arrow");
+    assert.ok(arrow && arrow.shape === "arrow");
+    assert.equal(arrow.text, "sails out");
+    assert.ok(arrow.x < arrow.x2);
+  });
+
+  it("refuses a picture that holds nothing", () => {
+    assert.ok(layoutBlockFrom("b1", { heading: "Empty", regions: [{ title: "Sea", holds: [] }] }).problem);
+    assert.ok(layoutBlockFrom("b1", { regions: "none" }).problem);
+  });
+});
+
+function planSource(options: { slowOutlineMs?: number; failStepOnce?: number } = {}) {
+  const asked = { outlines: [] as LessonPlanRequest[], steps: [] as number[] };
+  let failed = false;
+  const source: LessonPlanSource = {
+    outline: async (request) => {
+      asked.outlines.push(request);
+      if (options.slowOutlineMs) await new Promise((resolve) => setTimeout(resolve, options.slowOutlineMs));
+      return outline;
+    },
+    step: async (request: LessonStepRequest) => {
+      asked.steps.push(request.step);
+      if (options.failStepOnce === request.step && !failed) {
+        failed = true;
+        return null;
+      }
+      return { ...bendStep, check: null };
+    }
+  };
+  return { source, asked };
+}
+
+const riverPages: LessonPlanRequest = { documentId: "doc-1", selectedPages: [3, 4], language: "", teacherAsks: true };
+const settled = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+describe("the book that holds a lesson's plan", () => {
+  it("fetches the outline once and prepares the first two drawings ahead", async () => {
+    const { source, asked } = planSource();
+    const book = new LessonPlanBook(source);
+    book.open(riverPages, true);
+    assert.equal(book.outlineIfReady(), null);
+    assert.equal(await book.outlineWithin(200), outline);
+    await settled();
+    assert.deepEqual(asked.steps, [1, 2]);
+
+    book.open(riverPages, false);
+    assert.equal(book.outlineIfReady(), outline);
+    assert.equal(asked.outlines.length, 1);
+    assert.equal(book.givenOutline(), outline);
+  });
+
+  it("does not wait for a slow outline longer than it is given", async () => {
+    const { source } = planSource({ slowOutlineMs: 60 });
+    const book = new LessonPlanBook(source);
+    book.open(riverPages, true);
+    assert.equal(await book.outlineWithin(10), null);
+    assert.equal(book.givenOutline(), null);
+    assert.equal(await book.outlineWithin(200), outline);
+  });
+
+  it("prepares the step after the one being taught", async () => {
+    const { source, asked } = planSource();
+    const book = new LessonPlanBook(source);
+    book.open(riverPages, true);
+    await book.outlineWithin(200);
+    await settled();
+    book.start(2);
+    assert.ok(await book.stepWithin(2, 200));
+    await settled();
+    assert.deepEqual(asked.steps, [1, 2, 3]);
+    assert.equal(await book.stepWithin(9, 50), null);
+  });
+
+  it("asks again for a drawing that could not be made", async () => {
+    const { source, asked } = planSource({ failStepOnce: 1 });
+    const book = new LessonPlanBook(source);
+    book.open(riverPages, true);
+    await book.outlineWithin(200);
+    await settled();
+    assert.ok(await book.stepWithin(1, 200));
+    assert.equal(asked.steps.filter((step) => step === 1).length, 2);
+  });
+
+  it("knows which step was started, which was finished and which drawing belongs to it", async () => {
+    const { source } = planSource();
+    const book = new LessonPlanBook(source);
+    book.open(riverPages, true);
+    await book.outlineWithin(200);
+    assert.deepEqual(book.progress(), NOT_STARTED);
+
+    book.start(1);
+    book.drew(1, "block-a");
+    assert.deepEqual(book.progress(), { started: 1, finished: 0, unanswered: null });
+    book.finish(1);
+    assert.deepEqual(book.progress(), { started: 1, finished: 1, unanswered: null });
+    assert.equal(book.drawingOf(1), "block-a");
+    assert.equal(book.drawingOf(2), undefined);
+  });
+
+  it("keeps progress through a dropped call and forgets it for a new lesson or other pages", async () => {
+    const { source, asked } = planSource();
+    const book = new LessonPlanBook(source);
+    book.open(riverPages, true);
+    await book.outlineWithin(200);
+    book.start(2);
+    book.finish(2);
+    book.drew(2, "block-b");
+
+    book.open(riverPages, false);
+    assert.equal(book.progress().started, 2);
+    assert.equal(book.drawingOf(2), "block-b");
+
+    book.open(riverPages, true);
+    assert.deepEqual(book.progress(), NOT_STARTED);
+    assert.equal(book.drawingOf(2), undefined);
+
+    book.start(1);
+    book.open({ ...riverPages, selectedPages: [5] }, false);
+    assert.deepEqual(book.progress(), NOT_STARTED);
+    assert.equal(asked.outlines.length, 2);
+  });
+
+  it("owes feedback when the learner has spoken and the teacher goes on without a word", async () => {
+    const { source } = planSource();
+    const book = new LessonPlanBook(source);
+    book.open(riverPages, true);
+    await book.outlineWithin(200);
+
+    book.ask(bendCheck);
+    book.teacherSpoke();
+    assert.equal(book.feedbackOwedOn(), null);
+    book.learnerSpoke();
+    assert.equal(book.feedbackOwedOn(), bendCheck);
+    book.teacherSpoke();
+    assert.equal(book.feedbackOwedOn(), null);
+  });
+
+  it("still owes feedback on a second try after a hint", async () => {
+    const { source } = planSource();
+    const book = new LessonPlanBook(source);
+    book.open(riverPages, true);
+    await book.outlineWithin(200);
+
+    book.ask(bendCheck);
+    book.teacherSpoke();
+    book.learnerSpoke();
+    book.teacherSpoke();
+    book.learnerSpoke();
+    assert.equal(book.feedbackOwedOn(), bendCheck);
+
+    book.ask(null);
+    book.learnerSpoke();
+    assert.equal(book.feedbackOwedOn(), null);
+  });
+
+  it("asks an unanswered question again after a dropped call, but not one it has replied to", async () => {
+    const { source } = planSource();
+    const book = new LessonPlanBook(source);
+    book.open(riverPages, true);
+    await book.outlineWithin(200);
+
+    book.ask(bendCheck);
+    book.teacherSpoke();
+    book.askAgain();
+    book.teacherSpoke();
+    assert.equal(book.progress().unanswered, bendCheck);
+
+    book.learnerSpoke();
+    book.teacherSpoke();
+    book.askAgain();
+    assert.equal(book.progress().unanswered, null);
+  });
+});
+
+describe("the board when a step is taught a second time", () => {
+  it("takes the first drawing away so the step is not shown twice", () => {
+    const board = useBoardStore.getState();
+    board.clear();
+    board.add({ ...blockOf(bendStep), id: "first" });
+    board.add({ ...blockOf(bendStep), id: "second" });
+    useBoardStore.getState().remove("first");
+    assert.deepEqual(
+      useBoardStore.getState().blocks.map((block) => block.id),
+      ["second"]
+    );
+    useBoardStore.getState().clear();
+  });
+});

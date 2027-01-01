@@ -15,11 +15,14 @@ export type EnvConfig = {
   S3_SECRET_ACCESS_KEY: string;
   OPENAI_API_KEY: string;
   OPENAI_TUTOR_MODEL: string;
+  OPENAI_LESSON_PLAN_MODEL: string;
   OPENAI_TRANSCRIBE_MODEL: string;
   OPENAI_SPEECH_MODEL: string;
   OPENAI_SPEECH_VOICE: string;
   OPENAI_SPEECH_VOICE_FEMALE: string;
   OPENAI_REALTIME_MODEL: string;
+  OPENAI_REALTIME_VOICE_FEMALE: string;
+  LIVE_LESSON_PLAN: boolean;
   OPENAI_REALTIME_TRANSCRIBE_MODEL: string;
   LIVE_LESSON_ONLY: boolean;
   SIMLI_API_KEY: string;
@@ -119,11 +122,14 @@ export const ENV_CONFIG: Readonly<EnvConfig> = Object.freeze({
   OPENAI_API_KEY: requireEnv("OPENAI_API_KEY"),
 
   OPENAI_TUTOR_MODEL: getEnv("OPENAI_TUTOR_MODEL") || "gpt-5.4-mini",
+  OPENAI_LESSON_PLAN_MODEL: (getEnv("OPENAI_LESSON_PLAN_MODEL") || "gpt-5.4-mini").trim(),
   OPENAI_TRANSCRIBE_MODEL: getEnv("OPENAI_TRANSCRIBE_MODEL") || "gpt-4o-mini-transcribe",
   OPENAI_SPEECH_MODEL: getEnv("OPENAI_SPEECH_MODEL") || "gpt-4o-mini-tts",
   OPENAI_SPEECH_VOICE: getEnv("OPENAI_SPEECH_VOICE") || "alloy",
   OPENAI_SPEECH_VOICE_FEMALE: getEnv("OPENAI_SPEECH_VOICE_FEMALE") || "coral",
   OPENAI_REALTIME_MODEL: (getEnv("OPENAI_REALTIME_MODEL") || "").trim(),
+  OPENAI_REALTIME_VOICE_FEMALE: (getEnv("OPENAI_REALTIME_VOICE_FEMALE") || "marin").trim(),
+  LIVE_LESSON_PLAN: bool(getEnv("LIVE_LESSON_PLAN"), true),
   OPENAI_REALTIME_TRANSCRIBE_MODEL: (getEnv("OPENAI_REALTIME_TRANSCRIBE_MODEL") || "").trim(),
   LIVE_LESSON_ONLY: bool(getEnv("LIVE_LESSON_ONLY"), false),
   SIMLI_API_KEY: (getEnv("SIMLI_API_KEY") || "").trim(),
