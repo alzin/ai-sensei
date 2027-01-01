@@ -51,6 +51,13 @@ export function showsTheAnswer(drawn: Pick<LessonStep, "board" | "script">, answ
   return [...drawn.script, JSON.stringify(drawn.board.args)].some((text) => saysThePhrase(text, answer));
 }
 
+export function askedAboutACase(newCase: string, check: LessonCheck): LessonCheck {
+  const said = newCase.trim();
+  const asked = check.question.trim();
+  const question = !said || asked.includes(said) ? asked : `${said} ${asked}`;
+  return { question, answer: check.answer, hint: check.hint };
+}
+
 export function withSafeHint(check: LessonCheck): LessonCheck {
   const hint = (check.hint ?? "").trim();
   return { ...check, hint: givesTheAnswerAway(hint, check) ? "" : hint };
