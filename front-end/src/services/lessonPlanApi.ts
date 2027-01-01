@@ -21,6 +21,7 @@ export interface LessonDrawingRequest {
   planLanguage: string;
   idea: string;
   show: string;
+  unanswered: { question: string; answer: string } | null;
 }
 
 export async function fetchLessonOutline(request: LessonPlanRequest): Promise<LessonOutline | null> {

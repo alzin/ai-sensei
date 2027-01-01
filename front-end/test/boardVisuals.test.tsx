@@ -285,6 +285,33 @@ describe("free sketches", () => {
     assert.deepEqual(box?.shape === "box" && [box.width, box.height], [10, 10]);
   });
 
+  it("writes a polygon's name above it", () => {
+    const { block } = draft(BOARD_TOOL_SKETCH, {
+      shapes: [
+        { shape: "polygon", points: [40, 30, 60, 30, 50, 45], text: "delta", tone: "important" },
+        { shape: "line", x: 10, y: 50, x2: 90, y2: 50, text: "coast" }
+      ]
+    });
+    assert.equal(block?.kind, "sketch");
+    if (block?.kind !== "sketch") return;
+    assert.deepEqual(block.shapes[1], { shape: "text", x: 50, y: 27, text: "delta", tone: "important" });
+  });
+
+  it("keeps every drawn shape when many polygons are named", () => {
+    const polygons = Array.from({ length: 12 }, (_, index) => ({
+      shape: "polygon",
+      points: [index * 8, 10, index * 8 + 6, 10, index * 8 + 3, 20],
+      text: `reed ${index + 1}`
+    }));
+    const { block } = draft(BOARD_TOOL_SKETCH, {
+      shapes: [...polygons, { shape: "line", x: 5, y: 50, x2: 95, y2: 50, text: "shore" }]
+    });
+    assert.equal(block?.kind, "sketch");
+    if (block?.kind !== "sketch") return;
+    assert.equal(block.shapes.filter((shape) => shape.shape === "polygon").length, 12);
+    assert.equal(block.shapes.at(-1)?.shape, "line");
+  });
+
   it("uses only as much height as the shapes need", () => {
     const { block } = draft(BOARD_TOOL_SKETCH, {
       shapes: [

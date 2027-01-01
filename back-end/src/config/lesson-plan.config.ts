@@ -11,6 +11,7 @@ import {
   LIVE_TOOL_BOARD_WRITE
 } from "@/config/live-lesson.config";
 import { LANGUAGE_NAMES } from "@/config/prompt.config";
+import type { AskedQuestion } from "@/domain/entities/lesson-plan";
 
 export const LESSON_PLAN_MAX_STEPS = 12;
 export const LESSON_OUTLINE_MAX_OUTPUT_TOKENS = 1600;
@@ -99,7 +100,12 @@ const FACTS_FROM_THE_PAGES =
 const FACTS_FOR_A_REQUEST =
   "- Take the example from the pages when they have one that fits. When they have none, you may make up one small example that is certainly correct, and the script says that it is an example of your own. Never make up what code prints: give expected_output only when the page shows the output.";
 
+const EXPLANATION =
+  "explanation: write this first. The two or three plain sentences a good teacher would simply say to a beginner to explain this idea, before any drawing is thought of. Everyday spoken words and complete sentences, with nothing about a board in them.";
+
 const boardRules = (facts: string) => `
+${EXPLANATION}
+
 board, the drawing:
 - Pick the tool by the idea:
   - programming code: board_code, with the page's own code for this idea, trimmed to the lines that matter. Code always goes on board_code, never as text inside another drawing. board_code is only for programming code, never for an equation or a sentence.
@@ -114,14 +120,16 @@ board, the drawing:
 ${facts}
 - Make the idea visible with the page's own example: its code, its values, its names. Never draw a list of abstract statements when the example itself can be drawn.
 - Give the pieces in the order you will explain them.
-- Few words on the board: a label is one to three words, written the way you will say it inside a sentence. A thing is named by what it is, such as "river"; an arrow by what happens along it, such as "soaks in". The explanation is spoken, not written.
+- Few words on the board: a label is one to three words taken from your explanation, written the way you say them there inside a sentence. A thing is named by what it is, such as "river"; an arrow by what happens along it, such as "soaks in". The explanation is spoken, not written.
 - When this continues a picture the learner has already seen, draw the new state of that picture.`;
 
 const SCRIPT_RULES = `
 script, what you say while the drawing appears:
 - Three to six short spoken sentences, 50 to 80 words in all.
-- Walk through the drawing in order. Each sentence is about the next piece, or the next two when they belong together, and has the exact words written on them in it, so the learner's eyes can follow your voice.
-- The words on a piece are ordinary words of your sentence, never the name of a piece. Say "some of the rain soaks in, down into the soil", never "the arrow soaks in shows", "another part is soaks in", "the label soil" or "the word heavy". Every sentence is complete, true and correct grammar, one a teacher would really say to a learner: "heat from the sun turns water in the lake into vapour", never "heat from the sun turns water in the lake".
+- It is your explanation again, told in the order of the drawing: the same plain sentences, changed only so that the words on each piece are said when that piece appears.
+- Walk through the drawing in order. Each sentence is about the next piece, or the next few when one sentence explains them together, and has the exact words written on them in it, so the learner's eyes can follow your voice.
+- The words on a piece are ordinary words of your sentence, never the name of a piece. Say "some of the rain soaks in, down into the soil", never "the arrow soaks in shows", "another part is soaks in", "the label soil" or "the word heavy".
+- Never say that something is written, shown, drawn, labelled or called something: the learner sees the board. Say "heat from the sun turns ocean water into vapour", never "heat from the sun, written as sun heat" or "that water is ocean water". Every sentence is complete, true and correct grammar, one a teacher would really say to a learner: "heat from the sun turns water in the lake into vapour", never "heat from the sun turns water in the lake".
 - Teach the idea, do not describe the drawing: say what each thing is or does, never where a piece sits, how many arrows there are, which way one points or what it says, such as "the first row says" or "the three arrows point upward".
 - Plain everyday words. Explain a new term the moment you use it. At most one everyday comparison.
 - When the page says why it matters or what goes wrong without it, say so.
@@ -149,6 +157,7 @@ You are an expert teacher in the middle of a one-to-one lesson on a video call. 
 The learner asked to see something, or did not understand an explanation. You are given the pages, what the learner should understand, and what the drawing should show. Prepare that one drawing, and the words you say while it appears.
 - Draw the kind of thing that was asked for: code when code or an example in code is asked for, a table when a comparison is asked for, and so on.
 - Show something the learner has not seen yet in this lesson: a new example or a new way to look at the idea, never the same picture again.
+- When you are given a question the learner is still thinking about, help them towards it without answering it: its answer is neither on the drawing nor in your words. Show another case that works the same way, with other names and numbers, and leave out whatever was asked for that would give the answer.
 ${boardRules(FACTS_FOR_A_REQUEST)}
 ${SCRIPT_RULES}
 
@@ -157,6 +166,25 @@ quote: null.
 
 ${languageLine(writtenIn)}
 `.trim();
+}
+
+export function lessonDrawingInput(request: {
+  material: string;
+  idea: string;
+  show: string;
+  unanswered: AskedQuestion | null;
+}): string {
+  const asked = request.unanswered
+    ? [
+        `A QUESTION THE LEARNER IS STILL THINKING ABOUT\n${request.unanswered.question}\nIts answer, which stays unsaid and undrawn: ${request.unanswered.answer}`
+      ]
+    : [];
+  return [
+    request.material,
+    `WHAT THE LEARNER SHOULD UNDERSTAND\n${request.idea}`,
+    `WHAT THE DRAWING SHOULD SHOW\n${request.show}`,
+    ...asked
+  ].join("\n\n");
 }
 
 export function lessonHintInstructions(writtenIn: string): string {

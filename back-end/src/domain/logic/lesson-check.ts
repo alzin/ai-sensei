@@ -1,4 +1,4 @@
-import type { LessonCheck } from "@/domain/entities/lesson-plan";
+import type { AskedQuestion, LessonCheck, LessonStep } from "@/domain/entities/lesson-plan";
 
 const SHORTEST_TELLING_WORD = 4;
 const SHARED_START = 0.7;
@@ -31,9 +31,7 @@ function saysThePhrase(hint: string, answer: string): boolean {
   return WRITTEN_WITHOUT_SPACES.test(phrase) ? said.includes(phrase) : ` ${said} `.includes(` ${phrase} `);
 }
 
-type Asked = Pick<LessonCheck, "question" | "answer">;
-
-export function tellingWords(check: Asked): string[] {
+export function tellingWords(check: AskedQuestion): string[] {
   const asked = wordsOf(check.question);
   const telling = wordsOf(check.answer).filter(
     (word) => isTelling(word) && !asked.some((known) => sameWord(word, known))
@@ -41,12 +39,16 @@ export function tellingWords(check: Asked): string[] {
   return [...new Set(telling)];
 }
 
-export function givesTheAnswerAway(hint: string, check: Asked): boolean {
+export function givesTheAnswerAway(hint: string, check: AskedQuestion): boolean {
   const hinted = wordsOf(hint);
   return (
     saysThePhrase(hint, check.answer) ||
     tellingWords(check).some((word) => hinted.some((said) => sameWord(word, said)))
   );
+}
+
+export function showsTheAnswer(drawn: Pick<LessonStep, "board" | "script">, answer: string): boolean {
+  return [...drawn.script, JSON.stringify(drawn.board.args)].some((text) => saysThePhrase(text, answer));
 }
 
 export function withSafeHint(check: LessonCheck): LessonCheck {

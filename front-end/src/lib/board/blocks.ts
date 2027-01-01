@@ -503,11 +503,25 @@ function shapeFrom(raw: unknown): SketchShape | null {
   return null;
 }
 
+const NAME_ABOVE_A_POLYGON = 3;
+
+function withItsName(raw: unknown): SketchShape[] {
+  const shape = shapeFrom(raw);
+  if (!shape) return [];
+  const text = clean(fieldsOf(raw).text, SHAPE_TEXT_CHARS);
+  if (shape.shape !== "polygon" || !text) return [shape];
+  const across = shape.corners.map(([x]) => x);
+  const top = Math.min(...shape.corners.map(([, y]) => y));
+  const x = (Math.min(...across) + Math.max(...across)) / 2;
+  return [shape, { shape: "text", x, y: Math.max(0, top - NAME_ABOVE_A_POLYGON), text, tone: shape.tone }];
+}
+
 function sketchFrom(id: string, input: Fields): BoardDraft {
   const drawn = (Array.isArray(input.shapes) ? input.shapes : [])
-    .map(shapeFrom)
-    .filter((shape): shape is SketchShape => shape !== null)
-    .slice(0, SHAPES_KEPT);
+    .map(withItsName)
+    .filter((shapes) => shapes.length > 0)
+    .slice(0, SHAPES_KEPT)
+    .flat();
   const shapes = tidySketch(drawn);
   if (shapes.length < 2) {
     return {

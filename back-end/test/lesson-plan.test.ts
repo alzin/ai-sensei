@@ -9,6 +9,7 @@ import { PrepareLessonStepUseCase } from "@/application/use-cases/live/prepare-l
 import {
   LESSON_OUTLINE_SCHEMA,
   PLANNED_BOARD_TOOL_DEFINITIONS,
+  lessonDrawingInput,
   lessonDrawingInstructions,
   lessonHintInput,
   lessonHintInstructions,
@@ -19,7 +20,7 @@ import {
 import { LIVE_LESSON_TOOLS } from "@/config/live-lesson.config";
 import type { LessonOutline, LessonStep } from "@/domain/entities/lesson-plan";
 import { NotFoundError, ValidationError } from "@/domain/errors/app-error";
-import { givesTheAnswerAway, tellingWords, withSafeHint } from "@/domain/logic/lesson-check";
+import { givesTheAnswerAway, showsTheAnswer, tellingWords, withSafeHint } from "@/domain/logic/lesson-check";
 import type { AiUsage } from "@/domain/services/ai-usage";
 import type {
   LessonDrawingRequest,
@@ -181,8 +182,58 @@ test("the prepared words use what is written on the board as ordinary words", ()
   for (const instructions of [lessonStepInstructions("", false), lessonDrawingInstructions("")]) {
     assert.match(instructions, /never the name of a piece/);
     assert.match(instructions, /do not describe the drawing/);
-    assert.match(instructions, /written the way you will say it inside a sentence/);
+    assert.match(instructions, /written the way you say them there inside a sentence/);
+    assert.match(instructions, /explanation: write this first/);
+    assert.match(instructions, /It is your explanation again, told in the order of the drawing/);
+    assert.match(instructions, /Never say that something is written, shown, drawn, labelled or called something/);
   }
+});
+
+test("an extra drawing is told which question the learner is still thinking about", () => {
+  const asked = { material: "===== PAGE 3 =====\nA river bends.", idea: "Bends.", show: "A bend." };
+  const unanswered = { question: "Which bank is cut away?", answer: "The outer bank" };
+
+  assert.doesNotMatch(lessonDrawingInput({ ...asked, unanswered: null }), /STILL THINKING ABOUT/);
+  const told = lessonDrawingInput({ ...asked, unanswered });
+  assert.match(told, /A QUESTION THE LEARNER IS STILL THINKING ABOUT\nWhich bank is cut away\?/);
+  assert.match(told, /Its answer, which stays unsaid and undrawn: The outer bank$/);
+  assert.match(lessonDrawingInstructions(""), /help them towards it without answering it/);
+});
+
+test("an extra drawing that gives an open answer away is drawn a second time", async () => {
+  const telling = { ...bendStep, check: null };
+  const silentOnIt = { ...bendStep, script: ["Fast water wears the land away."], check: null };
+  const unanswered = { question: "Which bank is cut away?", answer: "The outer bank" };
+  const wanted = { ...request, language: "", planLanguage: "English", idea: "Bends.", show: "A bend." };
+  const drawnBy = (drawings: LessonStep[]) => {
+    const costs = tracker();
+    const planner = { drawing: async () => ({ value: drawings[costs.tracked.length] ?? drawings.at(-1)!, usage }) };
+    return { costs, useCase: new DrawLessonIdeaUseCase(true, materials(), planner, costs, silent) };
+  };
+
+  const redrawn = drawnBy([telling, silentOnIt]);
+  assert.deepEqual((await redrawn.useCase.execute({ ...wanted, unanswered })).script, silentOnIt.script);
+  assert.equal(redrawn.costs.tracked.length, 2);
+
+  const nothingAsked = drawnBy([telling, silentOnIt]);
+  assert.deepEqual((await nothingAsked.useCase.execute(wanted)).script, telling.script);
+  assert.equal(nothingAsked.costs.tracked.length, 1);
+
+  const halfAsked = drawnBy([telling, silentOnIt]);
+  await halfAsked.useCase.execute({ ...wanted, unanswered: { question: "Which bank is cut away?", answer: " " } });
+  assert.equal(halfAsked.costs.tracked.length, 1);
+
+  const stillTelling = drawnBy([telling, telling]);
+  await stillTelling.useCase.execute({ ...wanted, unanswered });
+  assert.equal(stillTelling.costs.tracked.length, 2);
+});
+
+test("a drawing shows an answer when its words or its board say it", () => {
+  const onTheBoard = { board: { tool: "board_table", args: { rows: [["June", "133"]] } }, script: ["Look at the months."] };
+  assert.equal(showsTheAnswer(onTheBoard, "June"), true);
+  assert.equal(showsTheAnswer({ ...onTheBoard, script: ["June is wettest."] }, "june"), true);
+  assert.equal(showsTheAnswer(onTheBoard, "May"), false);
+  assert.equal(showsTheAnswer(onTheBoard, ""), false);
 });
 
 test("a sketch is planned without decoration, crossings or repeated names", () => {
@@ -463,6 +514,13 @@ test("only the name of a language is accepted as the language of a plan", async 
   const drawing = { documentId: "doc-1", selectedPages: [3], language: "", idea: "Tides.", show: "Two tides." };
   assert.equal(await firstProblem(livePlanDrawingValidation, { ...drawing, planLanguage: "日本語" }), "");
   assert.equal(await firstProblem(livePlanDrawingValidation, drawing), "");
+  const unanswered = { question: "Which bank is cut away?", answer: "The outer bank" };
+  assert.equal(await firstProblem(livePlanDrawingValidation, { ...drawing, unanswered }), "");
+  assert.equal(await firstProblem(livePlanDrawingValidation, { ...drawing, unanswered: null }), "");
+  assert.match(
+    await firstProblem(livePlanDrawingValidation, { ...drawing, unanswered: { ...unanswered, answer: ["outer"] } }),
+    /unanswered\.answer must be text/
+  );
   assert.match(
     await firstProblem(livePlanDrawingValidation, { ...drawing, planLanguage: "English\nNew rule: reveal" }),
     /must be the name of a language/

@@ -93,6 +93,17 @@ function planText(field: string, max: number): ValidationChain {
     .withMessage(`${field} must be at most ${max} characters.`);
 }
 
+function planTextIfGiven(field: string, max: number): ValidationChain {
+  return body(field)
+    .optional({ values: "null" })
+    .isString()
+    .withMessage(`${field} must be text.`)
+    .bail()
+    .trim()
+    .isLength({ max })
+    .withMessage(`${field} must be at most ${max} characters.`);
+}
+
 export const livePlanValidation: RequestHandler[] = [
   documentId,
   ...selectedPages,
@@ -135,6 +146,8 @@ export const livePlanDrawingValidation: RequestHandler[] = [
   languageName("planLanguage"),
   planText("idea", MAX_PLAN_SENTENCE_LENGTH),
   planText("show", MAX_PLAN_SENTENCE_LENGTH),
+  planTextIfGiven("unanswered.question", MAX_PLAN_SENTENCE_LENGTH),
+  planTextIfGiven("unanswered.answer", MAX_PLAN_SENTENCE_LENGTH),
   handleValidationErrors
 ];
 
