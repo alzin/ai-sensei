@@ -20,6 +20,8 @@ export const LESSON_OUTLINE_REASONING_EFFORT = "low";
 export const LESSON_STEP_REASONING_EFFORT = "low";
 export const LESSON_HINT_MAX_OUTPUT_TOKENS = 400;
 export const LESSON_HINT_CHECK_MAX_OUTPUT_TOKENS = 500;
+export const LESSON_QUESTION_CHECK_MAX_OUTPUT_TOKENS = 500;
+export const LESSON_QUESTION_MAX_OUTPUT_TOKENS = 1500;
 export const LESSON_PLAN_TIMEOUT_MS = 20000;
 export const LESSON_HINT_TIMEOUT_MS = 8000;
 // A planner call sometimes hangs until its timeout while a second call answers in seconds.
@@ -96,7 +98,7 @@ kind: how the question makes the learner USE the idea instead of saying it back.
 - change_the_code, for code: the case changes, removes or moves one line, and the learner says what the program does then.
 - take_one_thing_away, for a process or a cause: the case takes one thing away or changes it, and the learner says what happens then, or what no longer happens. After vapour that cools into clouds: "The air high above the lake stays warm. What does not form?"
 - work_backwards, for what a thing is or is for: the case shows what is seen in the end, and the learner says what must have happened or what is at work. After rain that soaks in and becomes groundwater: "A well in a dry field still gives water. Where did that water come from?"
-case: the new case in one short spoken sentence, which you say to the learner just before the question. It is one particular thing or moment with its own details, one you did not mention, and it never repeats what "said" says: the learner has to see for themselves how the idea fits it. After "a weir slows the water above it", "A river has a weir" is the same sentence again, and "A miller who needs fast water wants to build just above a weir" is a new case. After "plants take up water through their roots", "A sunflower takes up water" is the same sentence again, and "A gardener cuts the roots off a plant" is a new case. It is certain: what follows from it is clear from what you explained, with no fact that the pages do not give.
+case: the new case in one short spoken sentence, which you say to the learner just before the question. It is one particular thing or moment with its own details, one you did not mention, and it never repeats what "said" says: the learner has to see for themselves how the idea fits it. After "a weir slows the water above it", "A river has a weir" is the same sentence again, and "A miller who needs fast water wants to build just above a weir" is a new case. After "plants take up water through their roots", "A sunflower takes up water" is the same sentence again, and "A gardener cuts the roots off a plant" is a new case. It is certain: what follows from it is clear from what you explained, with no fact from outside it.
 question: what you ask about the case, in the words you will say. The case has just been said, so it is not said again.
 - A learner who only remembers your sentences cannot answer it, and one who understood can. It is never one of your own sentences turned into a question, in the same words or in other words: after "vapour cools and forms clouds", never "What does vapour form when it cools?" or "A patch of vapour meets cold air. What does it turn into?".
 - It is about the idea, never about the drawing itself: never "which label", "which arrow" or "what does the board show".
@@ -234,6 +236,70 @@ export function lessonHintInput(request: {
     `WORDS THE HINT MUST NOT USE\n${request.avoid.join(", ")}`
   ].join("\n\n");
 }
+
+export const LESSON_QUESTION_CHECK_INSTRUCTIONS = `
+You are an expert teacher checking a test question before a one-to-one lesson on a video call. You explained one idea, and you will ask the learner this question about it. A good question gives the learner a case you did not mention, so that they have to use the idea. A poor one asks one of your own sentences back, also when it puts a short scene in front of it.
+You are given what you said, the question and its right answer.
+
+already_said: the one sentence you said that a learner can simply repeat to give this answer, word for word. Empty when there is none, because the learner has to work the answer out: with other numbers or words, with something taken away or changed, or backwards from what is seen.
+says_back: true when already_said is not empty.
+`.trim();
+
+export function lessonQuestionCheckInput(request: { script: ReadonlyArray<string>; check: LessonCheck }): string {
+  return [
+    `WHAT YOU SAID\n${request.script.join(" ")}`,
+    `THE QUESTION\n${request.check.question}`,
+    `THE RIGHT ANSWER\n${request.check.answer}`
+  ].join("\n\n");
+}
+
+export const LESSON_QUESTION_CHECK_SCHEMA: Record<string, unknown> = Object.freeze({
+  type: "object",
+  properties: {
+    already_said: { type: "string" },
+    says_back: { type: "boolean" }
+  },
+  required: ["already_said", "says_back"]
+});
+
+export function lessonQuestionInstructions(writtenIn: string): string {
+  return `
+You are an expert teacher preparing a one-to-one lesson on a video call. You explained one idea with a drawing. The question you wrote to test it only asks one of your own sentences back, so a learner can answer it from memory without understanding.
+You are given the idea, what you said, that question and its answer. Write a better check, one that makes the learner use the idea.
+Its right answer is another one than the answer you are given, and is not among your own sentences either: the learner says what changes, what is missing, what must have happened, or what comes out with other numbers or words.
+${QUESTION_RULES}
+answer: the right answer in a few words.
+hint:${HINT_RULES}
+
+${languageLine(writtenIn)}
+`.trim();
+}
+
+export function lessonQuestionInput(request: {
+  idea: string;
+  script: ReadonlyArray<string>;
+  check: LessonCheck;
+}): string {
+  return [
+    `THE IDEA\n${request.idea}`,
+    `WHAT YOU SAID\n${request.script.join(" ")}`,
+    `THE QUESTION THAT ONLY ASKS IT BACK\n${request.check.question}`,
+    `ITS ANSWER, WHICH THE NEW QUESTION MUST NOT HAVE\n${request.check.answer}`
+  ].join("\n\n");
+}
+
+export const LESSON_CHECK_SCHEMA: Record<string, unknown> = Object.freeze({
+  type: "object",
+  properties: {
+    said: { type: "string" },
+    kind: { type: "string", enum: [...LESSON_CHECK_KINDS] },
+    case: { type: "string" },
+    question: { type: "string" },
+    answer: { type: "string" },
+    hint: { type: "string" }
+  },
+  required: ["said", "kind", "case", "question", "answer", "hint"]
+});
 
 export const LESSON_HINT_CHECK_INSTRUCTIONS = `
 You are an expert teacher checking a hint before a one-to-one lesson on a video call. You explained one idea, and you will ask the learner a question about it. The hint is what you say when they answer wrong or do not know, so that they can find the answer themselves.

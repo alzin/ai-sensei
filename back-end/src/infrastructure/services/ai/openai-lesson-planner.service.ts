@@ -1,11 +1,15 @@
 import OpenAI from "openai";
 import type { EnvConfig } from "@/config/env.config";
 import {
-  LESSON_CHECK_KINDS,
+  LESSON_CHECK_SCHEMA,
   LESSON_HINT_CHECK_INSTRUCTIONS,
   LESSON_HINT_CHECK_MAX_OUTPUT_TOKENS,
   LESSON_HINT_CHECK_SCHEMA,
   LESSON_HINT_MAX_OUTPUT_TOKENS,
+  LESSON_QUESTION_CHECK_INSTRUCTIONS,
+  LESSON_QUESTION_CHECK_MAX_OUTPUT_TOKENS,
+  LESSON_QUESTION_CHECK_SCHEMA,
+  LESSON_QUESTION_MAX_OUTPUT_TOKENS,
   LESSON_HINT_SCHEMA,
   LESSON_HINT_TIMEOUT_MS,
   LESSON_OUTLINE_MAX_OUTPUT_TOKENS,
@@ -21,6 +25,9 @@ import {
   lessonDrawingInstructions,
   lessonHintCheckInput,
   lessonHintInput,
+  lessonQuestionCheckInput,
+  lessonQuestionInput,
+  lessonQuestionInstructions,
   lessonHintInstructions,
   lessonLanguage,
   lessonOutlineInstructions,
@@ -32,8 +39,9 @@ import { askedAboutACase } from "@/domain/logic/lesson-check";
 import type { AiUsage } from "@/domain/services/ai-usage";
 import type {
   LessonDrawingRequest,
-  LessonHintCheckRequest,
+  LessonCheckRequest,
   LessonHintRequest,
+  LessonQuestionRequest,
   LessonOutlineRequest,
   LessonPlanner,
   LessonStepRequest,
@@ -75,6 +83,13 @@ interface PlannedStep extends Omit<LessonStep, "check"> {
   readonly check: PlannedCheck | null;
 }
 
+function writtenCheck(check: Partial<PlannedCheck>): LessonCheck | null {
+  const question = (check.question ?? "").trim();
+  const answer = (check.answer ?? "").trim();
+  if (!question || !answer) return null;
+  return askedAboutACase(check.case ?? "", { question, answer, hint: spoken(check.hint ?? "") });
+}
+
 function boardSchema(): Record<string, unknown> {
   return {
     anyOf: PLANNED_BOARD_TOOL_DEFINITIONS.map((tool) => ({
@@ -96,21 +111,7 @@ const STEP_SCHEMA: Record<string, unknown> = {
     board: boardSchema(),
     script: { type: "array", items: { type: "string" } },
     check: {
-      anyOf: [
-        {
-          type: "object",
-          properties: {
-            said: { type: "string" },
-            kind: { type: "string", enum: [...LESSON_CHECK_KINDS] },
-            case: { type: "string" },
-            question: { type: "string" },
-            answer: { type: "string" },
-            hint: { type: "string" }
-          },
-          required: ["said", "kind", "case", "question", "answer", "hint"]
-        },
-        { type: "null" }
-      ]
+      anyOf: [LESSON_CHECK_SCHEMA, { type: "null" }]
     },
     quote: { type: ["string", "null"] }
   },
@@ -134,6 +135,8 @@ export class OpenAiLessonPlannerService implements LessonPlanner {
   private readonly outlineSchema = strictSchema(LESSON_OUTLINE_SCHEMA);
   private readonly hintSchema = strictSchema(LESSON_HINT_SCHEMA);
   private readonly hintCheckSchema = strictSchema(LESSON_HINT_CHECK_SCHEMA);
+  private readonly questionCheckSchema = strictSchema(LESSON_QUESTION_CHECK_SCHEMA);
+  private readonly questionSchema = strictSchema(LESSON_CHECK_SCHEMA);
 
   constructor(config: Pick<EnvConfig, "OPENAI_API_KEY" | "OPENAI_LESSON_PLAN_MODEL">) {
     this.client = new OpenAI({ apiKey: config.OPENAI_API_KEY });
@@ -174,7 +177,33 @@ export class OpenAiLessonPlannerService implements LessonPlanner {
     return { value: { ...planned.value, check: null, quote: null }, usage: planned.usage };
   }
 
-  async hintGivesAway(request: LessonHintCheckRequest): Promise<Planned<boolean>> {
+  async questionSaysBack(request: LessonCheckRequest): Promise<Planned<boolean>> {
+    const planned = await this.structured<{ says_back?: boolean }>({
+      name: "lesson_question_check",
+      instructions: LESSON_QUESTION_CHECK_INSTRUCTIONS,
+      input: lessonQuestionCheckInput(request),
+      schema: this.questionCheckSchema,
+      maxOutputTokens: LESSON_QUESTION_CHECK_MAX_OUTPUT_TOKENS,
+      reasoningEffort: LESSON_STEP_REASONING_EFFORT,
+      timeoutMs: LESSON_HINT_TIMEOUT_MS
+    });
+    return { value: planned.value.says_back === true, usage: planned.usage };
+  }
+
+  async question(request: LessonQuestionRequest): Promise<Planned<LessonCheck | null>> {
+    const planned = await this.structured<Partial<PlannedCheck>>({
+      name: "lesson_question",
+      instructions: lessonQuestionInstructions(lessonLanguage(request.language, request.planLanguage)),
+      input: lessonQuestionInput(request),
+      schema: this.questionSchema,
+      maxOutputTokens: LESSON_QUESTION_MAX_OUTPUT_TOKENS,
+      reasoningEffort: LESSON_STEP_REASONING_EFFORT,
+      timeoutMs: LESSON_HINT_TIMEOUT_MS
+    });
+    return { value: writtenCheck(planned.value), usage: planned.usage };
+  }
+
+  async hintGivesAway(request: LessonCheckRequest): Promise<Planned<boolean>> {
     const planned = await this.structured<{ gives_away?: boolean }>({
       name: "lesson_hint_check",
       instructions: LESSON_HINT_CHECK_INSTRUCTIONS,

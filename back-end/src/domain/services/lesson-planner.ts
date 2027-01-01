@@ -32,15 +32,23 @@ export interface LessonHintRequest {
   readonly avoid: ReadonlyArray<string>;
 }
 
-export interface LessonHintCheckRequest {
+export interface LessonCheckRequest {
   readonly script: ReadonlyArray<string>;
   readonly check: LessonCheck;
+}
+
+export interface LessonQuestionRequest extends LessonCheckRequest {
+  readonly language: string;
+  readonly planLanguage: string;
+  readonly idea: string;
 }
 
 export interface LessonPlanner {
   outline(request: LessonOutlineRequest): Promise<Planned<LessonOutline>>;
   step(request: LessonStepRequest): Promise<Planned<LessonStep>>;
   drawing(request: LessonDrawingRequest): Promise<Planned<LessonStep>>;
-  hintGivesAway(request: LessonHintCheckRequest): Promise<Planned<boolean>>;
+  questionSaysBack(request: LessonCheckRequest): Promise<Planned<boolean>>;
+  question(request: LessonQuestionRequest): Promise<Planned<LessonCheck | null>>;
+  hintGivesAway(request: LessonCheckRequest): Promise<Planned<boolean>>;
   hint(request: LessonHintRequest): Promise<Planned<string>>;
 }

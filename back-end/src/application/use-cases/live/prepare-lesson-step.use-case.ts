@@ -5,7 +5,7 @@ import type {
 } from "@/application/services/lesson-material-loader";
 import type { LessonCheck, LessonOutline, LessonStep } from "@/domain/entities/lesson-plan";
 import { NotFoundError, ValidationError } from "@/domain/errors/app-error";
-import { tellingWords, withSafeHint } from "@/domain/logic/lesson-check";
+import { offersTheAnswer, tellingWords, withSafeHint } from "@/domain/logic/lesson-check";
 import type { LessonPlanner } from "@/domain/services/lesson-planner";
 import type { Logger } from "@/domain/services/logger";
 
@@ -19,7 +19,7 @@ export class PrepareLessonStepUseCase {
   constructor(
     private readonly enabled: boolean,
     private readonly materials: Pick<LessonMaterialLoader, "load">,
-    private readonly planner: Pick<LessonPlanner, "step" | "hintGivesAway" | "hint">,
+    private readonly planner: Pick<LessonPlanner, "step" | "questionSaysBack" | "question" | "hintGivesAway" | "hint">,
     private readonly costTracker: Pick<CostTracker, "track">,
     private readonly logger: Logger
   ) { }
@@ -46,7 +46,46 @@ export class PrepareLessonStepUseCase {
         `${Date.now() - startedAt}ms`
       );
     const asked = outlined.check ? planned.value.check : null;
-    return { ...planned.value, check: asked ? await this.withAHint(input, planned.value.script, asked) : null };
+    if (!asked) return { ...planned.value, check: null };
+    const toWorkOut = await this.withAQuestionToWorkOut(input, outlined.idea, planned.value.script, asked);
+    return { ...planned.value, check: await this.withAHint(input, planned.value.script, toWorkOut) };
+  }
+
+  private async withAQuestionToWorkOut(
+    input: PrepareLessonStepInput,
+    idea: string,
+    script: ReadonlyArray<string>,
+    asked: LessonCheck
+  ): Promise<LessonCheck> {
+    try {
+      if (!(await this.onlyAsksBack(input, script, asked))) return asked;
+      const second = await this.planner.question({
+        language: input.language,
+        planLanguage: input.outline.language,
+        idea,
+        script,
+        check: asked
+      });
+      await this.costTracker.track(input.userId, second.usage);
+      this.logger
+        .scope("live")
+        .info(`lesson step ${input.step} · question only asked a sentence back · ${second.value ? "written again" : "kept"}`);
+      return second.value ?? asked;
+    } catch (error) {
+      this.logger.scope("live").warn(`question not checked a second time for lesson step ${input.step}`, error);
+      return asked;
+    }
+  }
+
+  private async onlyAsksBack(
+    input: PrepareLessonStepInput,
+    script: ReadonlyArray<string>,
+    asked: LessonCheck
+  ): Promise<boolean> {
+    if (offersTheAnswer(asked)) return true;
+    const verdict = await this.planner.questionSaysBack({ script, check: asked });
+    await this.costTracker.track(input.userId, verdict.usage);
+    return verdict.value;
   }
 
   private async withAHint(

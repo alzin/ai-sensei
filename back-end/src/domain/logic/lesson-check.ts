@@ -51,6 +51,10 @@ export function showsTheAnswer(drawn: Pick<LessonStep, "board" | "script">, answ
   return [...drawn.script, JSON.stringify(drawn.board.args)].some((text) => saysThePhrase(text, answer));
 }
 
+export function offersTheAnswer(check: AskedQuestion): boolean {
+  return !WRITTEN_WITHOUT_SPACES.test(check.answer) && saysThePhrase(check.question, check.answer);
+}
+
 export function askedAboutACase(newCase: string, check: LessonCheck): LessonCheck {
   const said = newCase.trim();
   const asked = check.question.trim();
