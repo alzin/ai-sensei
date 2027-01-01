@@ -3,6 +3,7 @@ import type { LiveUsageReport } from "@/services/liveApi";
 import { MicrophoneError, openMicrophone } from "@/services/voice/microphoneAccess";
 import { LiveMicMeter } from "./LiveMicMeter";
 import { LiveMicWatch, type MicFinding, type MicSummary } from "./LiveMicWatch";
+import { LiveReplyWatch } from "./LiveReplyWatch";
 
 const CALLS_URL = "https://api.openai.com/v1/realtime/calls";
 const EVENTS_CHANNEL = "oai-events";
@@ -40,6 +41,7 @@ export interface LiveConnectionHandlers {
   onTeacherAudio: (state: LiveAudioState) => void;
   onTeacherVoice: () => void;
   onTeacherTurn: (turn: LiveTurn) => void;
+  onReplyAskedAgain: (attempt: number, usage: LiveUsageReport | null) => void;
   onMicIssue: (issue: LiveMicIssue) => void;
   onServerError: (code: string) => void;
   onClosed: (reason: LiveCloseReason) => void;
@@ -60,6 +62,7 @@ export class LiveConnection {
   private restoringMic = false;
   private voice: MediaStreamTrack | null = null;
   private readonly watch = new LiveMicWatch((finding) => this.handlers.onMicIssue(finding));
+  private readonly replies = new LiveReplyWatch((event) => this.send(event));
   private spokenText = "";
   private spokeAfterTools = false;
   private toolCalls: LiveToolCall[] = [];
@@ -152,18 +155,20 @@ export class LiveConnection {
   }
 
   requestResponse(): void {
+    this.replies.forget();
     this.send({ type: "response.create" });
   }
 
   requestSpeech(): void {
-    this.send({ type: "response.create", response: { tool_choice: "none" } });
+    this.replies.ask({ tool_choice: "none" });
   }
 
   requestSpokenReply(instructions: string): void {
-    this.send({ type: "response.create", response: { instructions, tool_choice: "none" } });
+    this.replies.ask({ instructions, tool_choice: "none" });
   }
 
   interrupt(responseActive: boolean): void {
+    this.replies.forget();
     if (responseActive) this.send({ type: "response.cancel" });
     this.send({ type: "output_audio_buffer.clear" });
   }
@@ -324,6 +329,7 @@ export class LiveConnection {
   private dispatch(event: ServerEvent): void {
     switch (event.type) {
       case "input_audio_buffer.speech_started":
+        this.replies.forget();
         this.watch.serverSpeech(true);
         this.handlers.onLearnerSpeaking(true);
         return;
@@ -339,14 +345,19 @@ export class LiveConnection {
         this.handlers.onLearnerTranscript(text(event.item_id), text(event.transcript));
         return;
       case "response.created":
+        this.replies.created(record(event.response));
         this.spokenText = "";
         this.toolCalls = [];
         this.handlers.onTeacherThinking();
         return;
+      case "response.output_item.added":
+        this.replies.itemAdded(record(event.item), this.teacherAudible);
+        return;
       case "response.output_audio_transcript.delta":
+        if (this.replies.isFiller(text(event.item_id))) return;
         this.spokenText += text(event.delta);
         this.spokeAfterTools = true;
-        this.handlers.onTeacherWords(text(event.delta));
+        if (!this.replies.isDropping()) this.handlers.onTeacherWords(text(event.delta));
         return;
       case "response.function_call_arguments.done":
         this.spokeAfterTools = false;
@@ -358,25 +369,37 @@ export class LiveConnection {
         return;
       case "output_audio_buffer.started":
         this.teacherAudible = true;
+        if (this.replies.holdsAudioStart(text(event.response_id))) return;
         this.handlers.onTeacherAudio("started");
         return;
       case "output_audio_buffer.stopped":
         this.teacherAudible = false;
+        if (this.replies.holdsAudioEnd(text(event.response_id))) return;
         this.handlers.onTeacherAudio("stopped");
         return;
       case "output_audio_buffer.cleared":
         this.teacherAudible = false;
+        if (this.replies.holdsAudioEnd(text(event.response_id))) return;
         this.handlers.onTeacherAudio("cleared");
         return;
       case "error":
+        if (this.replies.ownsError(errorCode(event.error))) return;
         this.handlers.onServerError(errorCode(event.error));
         return;
       case "response.done":
-        this.handlers.onTeacherTurn(this.finishTurn(event.response));
+        this.finishReply(record(event.response));
         return;
       default:
         return;
     }
+  }
+
+  private finishReply(response: Record<string, unknown>): void {
+    const end = this.replies.done(response);
+    if (end.heldBack) this.handlers.onTeacherWords(this.spokenText);
+    const turn = this.finishTurn(response);
+    if (end.askedAgain > 0) this.handlers.onReplyAskedAgain(end.askedAgain, turn.usage);
+    else this.handlers.onTeacherTurn(turn);
   }
 
   private finishTurn(response: unknown): LiveTurn {

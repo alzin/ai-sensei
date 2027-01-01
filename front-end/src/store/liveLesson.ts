@@ -59,6 +59,7 @@ import {
 import { lessonTeacher, videoTeacherChosen } from "@/lib/teacherVideo";
 import { BoardPacer } from "@/services/live/BoardPacer";
 import { LessonPlanBook } from "@/services/live/LessonPlanBook";
+import { SPOKEN_REPLY_DROP_LIMIT } from "@/services/live/LiveReplyWatch";
 import { fetchLessonDrawing, fetchLessonOutline, fetchLessonStep } from "@/services/lessonPlanApi";
 import { LiveCaptionPacer } from "@/services/live/LiveCaptionPacer";
 import {
@@ -76,7 +77,8 @@ import {
   reportLiveHealth,
   reportLiveUsage,
   resolveLiveHighlight,
-  type LiveHealthKind
+  type LiveHealthKind,
+  type LiveUsageReport
 } from "@/services/liveApi";
 import { unlockAudioPlayback } from "@/services/speech/audioUnlock";
 import { MicrophoneError, type MicFailure } from "@/services/voice/microphoneAccess";
@@ -97,6 +99,7 @@ const FAREWELL_INSTRUCTIONS =
   'The learner is leaving. Say exactly one short, warm goodbye sentence, like "Great work today, talk soon!", in the language you have been speaking. Say nothing else.';
 
 const STOPPED_BY_FILTER = "content_filter";
+const REPLY_ASKED_AGAIN = "reply opened with filler, asked again";
 const ERROR_DETAIL_CHARS = 240;
 const ERROR_WORDS_KEPT = 18;
 
@@ -233,6 +236,7 @@ class LiveLesson {
       onTeacherAudio: (state) => this.teacherAudioSent(state),
       onTeacherVoice: () => this.showTeacherOnVideo(connection),
       onTeacherTurn: (turn) => this.teacherTurn(turn),
+      onReplyAskedAgain: (attempt, usage) => this.replyAskedAgain(attempt, usage),
       onMicIssue: (issue) => this.micIssue(issue),
       onServerError: (code) => this.serverError(code),
       onClosed: (reason) => this.connectionClosed(reason)
@@ -783,6 +787,11 @@ class LiveLesson {
       return;
     }
     if (!this.isTeacherAudible()) this.teacherFinished();
+  }
+
+  private replyAskedAgain(attempt: number, usage: LiveUsageReport | null): void {
+    if (usage) void reportLiveUsage(usage);
+    this.report("error", `${REPLY_ASKED_AGAIN} ${attempt} of ${SPOKEN_REPLY_DROP_LIMIT}`);
   }
 
   private async drawOnBoard(connection: LiveConnection, calls: LiveToolCall[]): Promise<string[]> {
