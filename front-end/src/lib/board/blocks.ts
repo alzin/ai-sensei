@@ -517,7 +517,11 @@ function withItsName(raw: unknown): SketchShape[] {
 }
 
 function sketchFrom(id: string, input: Fields): BoardDraft {
-  const drawn = (Array.isArray(input.shapes) ? input.shapes : []).flatMap(withItsName).slice(0, SHAPES_KEPT);
+  const drawn = (Array.isArray(input.shapes) ? input.shapes : [])
+    .map(withItsName)
+    .filter((shapes) => shapes.length > 0)
+    .slice(0, SHAPES_KEPT)
+    .flat();
   const shapes = tidySketch(drawn);
   if (shapes.length < 2) {
     return {

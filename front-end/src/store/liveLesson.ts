@@ -724,7 +724,7 @@ class LiveLesson {
     const completed = turn.status === "completed";
     const spoke = turn.spokenText.trim().length > 0;
     const drew = turn.toolCalls.some((call) => isBoardTool(call.name) || PREPARED_TOOLS.has(call.name));
-    const hinted = completed && spoke && !drew ? this.plan.repliedWithoutMovingOn() : null;
+    const hinted = completed && spoke && !drew ? this.plan.hintJustSaid(turn.spokenText) : null;
     if (spoke) this.plan.teacherSpoke();
     if (hinted) connection.addLearnerText(afterTheHint(hinted));
     this.stepDelivered(completed && spoke);

@@ -1,4 +1,11 @@
-import type { LessonCheck, LessonOutline, LessonStep, PlanProgress } from "@/lib/lessonPlan";
+import {
+  saysTheAnswer,
+  saysTheHint,
+  type LessonCheck,
+  type LessonOutline,
+  type LessonStep,
+  type PlanProgress
+} from "@/lib/lessonPlan";
 import type { LessonPlanRequest, LessonStepRequest } from "@/services/lessonPlanApi";
 
 export interface LessonPlanSource {
@@ -7,7 +14,6 @@ export interface LessonPlanSource {
 }
 
 const TURN_THAT_ASKS = 1;
-const HINTS_BEFORE_THE_ANSWER = 1;
 
 function within<T>(pending: Promise<T | null>, waitMs: number): Promise<T | null> {
   return new Promise((resolve) => {
@@ -32,7 +38,8 @@ export class LessonPlanBook {
   private asked: LessonCheck | null = null;
   private spokenSinceAsking = 0;
   private learnerWaits = false;
-  private misses = 0;
+  private hinted = false;
+  private settled = false;
 
   constructor(private readonly source: LessonPlanSource) {}
 
@@ -81,7 +88,8 @@ export class LessonPlanBook {
     this.asked = check;
     this.spokenSinceAsking = 0;
     this.learnerWaits = false;
-    this.misses = 0;
+    this.hinted = false;
+    this.settled = false;
   }
 
   askAgain(): void {
@@ -97,14 +105,18 @@ export class LessonPlanBook {
     this.learnerWaits = false;
   }
 
-  repliedWithoutMovingOn(): LessonCheck | null {
-    if (!this.asked || !this.learnerWaits) return null;
-    this.misses += 1;
-    return this.misses === HINTS_BEFORE_THE_ANSWER ? this.asked : null;
+  hintJustSaid(said: string): LessonCheck | null {
+    if (!this.asked || !this.learnerWaits || this.settled) return null;
+    if (!this.hinted && saysTheHint(said, this.asked)) {
+      this.hinted = true;
+      return this.asked;
+    }
+    if (this.hinted || saysTheAnswer(said, this.asked.answer)) this.settled = true;
+    return null;
   }
 
   stillAsked(): LessonCheck | null {
-    return this.misses > HINTS_BEFORE_THE_ANSWER ? null : this.asked;
+    return this.settled ? null : this.asked;
   }
 
   feedbackOwedOn(): LessonCheck | null {

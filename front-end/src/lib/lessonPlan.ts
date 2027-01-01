@@ -169,13 +169,34 @@ function drawingOf(block: BoardBlock): string {
 const HINT_THAT_FITS_ANY_DRAWING =
   "Look at the drawing once more, piece by piece, and think about what each piece does.";
 
+function hintOf(check: LessonCheck): string {
+  return check.hint?.trim() || HINT_THAT_FITS_ANY_DRAWING;
+}
+
 function hintFor(check: LessonCheck): string {
-  const hint = check.hint?.trim() || HINT_THAT_FITS_ANY_DRAWING;
-  return ` Only later, when they have replied and the reply is not right or they do not know, keep the answer to yourself and say this hint: "${hint}" Then ask the same question again in the same words. Say the hint that one time only: when they miss again after it, tell them the right answer kindly and say why in one or two sentences. Never say the hint before they have replied.`;
+  const hint = hintOf(check);
+  return ` Only later, when they have replied and the reply is not right or they do not know, keep the answer to yourself and say this hint: "${hint}" Then ask the same question again in the same words. Say the hint that one time only: when they miss again after it, tell them the right answer kindly and say why in one or two sentences. When they ask you something instead of answering, say in one or two sentences only what they asked about, without saying "${check.answer}" or anything that means it, and ask your question again. Never say the hint before they have replied.`;
 }
 
 export function afterTheHint(asked: LessonCheck): string {
-  return `[Teacher's note] About your question "${asked.question}": if the learner has not answered it right yet, they have now had your hint once, so do not say the hint again. When their next reply is still not right, or they still do not know, tell them the right answer kindly, "${asked.answer}", say why in one or two sentences from the drawing on the board, call no tool, and ask whether to go on. When their next reply is right, go on as usual.`;
+  return `[Teacher's note] About your question "${asked.question}": the learner has now had your hint, so do not say the hint again. When their next reply is still not right, or they still do not know, tell them the right answer kindly, "${asked.answer}", and say why in one or two sentences from the drawing already on the board, drawing nothing new. Then ask whether to go on. When their next reply is right, go on as usual.`;
+}
+
+const SHARE_OF_A_HINT_THAT_COUNTS = 0.7;
+
+function wordsIn(text: string): string[] {
+  return text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+}
+
+export function saysTheAnswer(said: string, answer: string): boolean {
+  const wanted = wordsIn(answer).join(" ");
+  return wanted.length > 0 && ` ${wordsIn(said).join(" ")} `.includes(` ${wanted} `);
+}
+
+export function saysTheHint(said: string, asked: LessonCheck): boolean {
+  const hint = wordsIn(hintOf(asked));
+  const heard = new Set(wordsIn(said));
+  return hint.filter((word) => heard.has(word)).length >= hint.length * SHARE_OF_A_HINT_THAT_COUNTS;
 }
 
 function endingOf(check: LessonCheck | null, teacherAsks: boolean, isLast: boolean): string {

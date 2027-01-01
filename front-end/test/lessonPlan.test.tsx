@@ -13,6 +13,8 @@ import {
   ideaToDraw,
   noSuchStepNote,
   planUnderWay,
+  saysTheAnswer,
+  saysTheHint,
   plannedBlock,
   stepNotes,
   stepNumberOf,
@@ -146,15 +148,32 @@ describe("the teacher's notes for a prepared step", () => {
     assert.match(ending, /^Then ask this and stop: "Which bank is cut away\?"/);
     assert.match(ending, /say this hint: "Think about where the water runs fastest\." Then ask the same question again/);
     assert.match(ending, /Say the hint that one time only: when they miss again after it, tell them the right answer kindly/);
+    assert.match(ending, /When they ask you something instead of answering, say in one or two sentences only what they asked about, without saying "The outer bank" or anything that means it, and ask your question again\./);
     assert.match(ending, /Never say the hint before they have replied\.$/);
   });
 
-  it("notes for the teacher that the hint is used and what a second miss gets", () => {
+  it("notes for the teacher that the hint is used and what a miss after it gets", () => {
     const note = afterTheHint(bendCheck);
-    assert.match(note, /^\[Teacher's note\] About your question "Which bank is cut away\?"/);
+    assert.match(note, /^\[Teacher's note\] About your question "Which bank is cut away\?": the learner has now had your hint/);
     assert.match(note, /do not say the hint again/);
-    assert.match(note, /tell them the right answer kindly, "The outer bank", say why in one or two sentences/);
+    assert.match(note, /tell them the right answer kindly, "The outer bank", and say why in one or two sentences/);
+    assert.doesNotMatch(note, /tool/);
     assert.match(note, /When their next reply is right, go on as usual\.$/);
+  });
+
+  it("hears the hint when most of its words are said", () => {
+    const hinted = { ...bendCheck, hint: "Think about where the water runs fastest." };
+    assert.equal(saysTheHint("Not quite, have another look. Think about where the water runs fastest. Which bank is cut away?", hinted), true);
+    assert.equal(saysTheHint("No problem. Think about where the water runs the fastest!", hinted), true);
+    assert.equal(saysTheHint("By the bank I mean the edge of the river, where the land begins.", hinted), false);
+    assert.equal(saysTheHint("Look at the drawing once more, piece by piece, and think about what each piece does.", bendCheck), true);
+  });
+
+  it("hears an answer only as whole words", () => {
+    assert.equal(saysTheAnswer("Yes, the outer bank. Well done!", " The outer bank. "), true);
+    assert.equal(saysTheAnswer("Look at the outer edge of the bank.", "The outer bank"), false);
+    assert.equal(saysTheAnswer("The tide is lowest at noon.", "low"), false);
+    assert.equal(saysTheAnswer("Anything at all", " "), false);
   });
 
   it("gives a hint that tells nothing when none was prepared", () => {
@@ -449,32 +468,51 @@ describe("the book that holds a lesson's plan", () => {
     assert.equal(book.feedbackOwedOn(), null);
   });
 
-  it("tells the teacher once that the hint is used, and closes the question after a second miss", async () => {
+  it("tells the teacher when the hint is used, and settles a question once she has replied after it", async () => {
+    const { source } = planSource();
+    const book = new LessonPlanBook(source);
+    book.open(riverPages, true);
+    await book.outlineWithin(200);
+    const hinted = { ...bendCheck, hint: "Think about where the water runs fastest." };
+    const hint = "Not quite, have another look. Think about where the water runs fastest. Which bank is cut away?";
+
+    book.ask(hinted);
+    assert.equal(book.hintJustSaid(hint), null);
+    book.teacherSpoke();
+
+    book.learnerSpoke();
+    assert.equal(book.hintJustSaid("By the bank I mean the edge of the river. Which bank is cut away?"), null);
+    book.teacherSpoke();
+    assert.equal(book.stillAsked(), hinted);
+
+    book.learnerSpoke();
+    assert.equal(book.hintJustSaid(hint), hinted);
+    book.teacherSpoke();
+    assert.equal(book.stillAsked(), hinted);
+
+    book.learnerSpoke();
+    assert.equal(book.hintJustSaid("It is the one on the outside of the bend. Shall we go on?"), null);
+    book.teacherSpoke();
+    assert.equal(book.stillAsked(), null);
+  });
+
+  it("settles a question when the teacher says its answer, and keeps nothing for a step without one", async () => {
     const { source } = planSource();
     const book = new LessonPlanBook(source);
     book.open(riverPages, true);
     await book.outlineWithin(200);
 
     book.ask(bendCheck);
-    assert.equal(book.repliedWithoutMovingOn(), null);
-    book.teacherSpoke();
-    assert.equal(book.stillAsked(), bendCheck);
-
     book.learnerSpoke();
-    assert.equal(book.repliedWithoutMovingOn(), bendCheck);
-    book.teacherSpoke();
-    assert.equal(book.stillAsked(), bendCheck);
-
-    book.learnerSpoke();
-    assert.equal(book.repliedWithoutMovingOn(), null);
-    book.teacherSpoke();
+    assert.equal(book.hintJustSaid("Yes, the outer bank. Shall we go on?"), null);
     assert.equal(book.stillAsked(), null);
 
     book.ask(bendCheck);
     assert.equal(book.stillAsked(), bendCheck);
     book.ask(null);
     book.learnerSpoke();
-    assert.equal(book.repliedWithoutMovingOn(), null);
+    assert.equal(book.hintJustSaid("Shall we go on?"), null);
+    assert.equal(book.stillAsked(), null);
   });
 
   it("still owes feedback on a second try after a hint", async () => {
