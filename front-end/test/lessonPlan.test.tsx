@@ -20,6 +20,7 @@ import {
   stepNumberOf,
   stepWithoutDrawingNote,
   topicPrompt,
+  whileTheQuestionWaits,
   withLessonPlan,
   type LessonOutline,
   type LessonStep
@@ -159,6 +160,14 @@ describe("the teacher's notes for a prepared step", () => {
     assert.match(note, /tell them the right answer kindly, "The outer bank", and say why in one or two sentences/);
     assert.doesNotMatch(note, /tool/);
     assert.match(note, /When their next reply is right, go on as usual\.$/);
+  });
+
+  it("tells the teacher how to help while her question still waits", () => {
+    const note = whileTheQuestionWaits(bendCheck);
+    assert.match(note, /^\[Teacher's note\] Your question "Which bank is cut away\?" is still waiting/);
+    assert.match(note, /do not say "The outer bank" or anything that means it/);
+    assert.match(note, /with a different case, one with other things and names, then ask your question again in the same words and stop/);
+    assert.match(note, /Do not ask whether to go on\.$/);
   });
 
   it("hears the hint when most of its words are said", () => {
