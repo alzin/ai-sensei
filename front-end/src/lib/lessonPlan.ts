@@ -187,6 +187,7 @@ export function whileTheQuestionWaits(asked: LessonCheck): string {
 }
 
 const SHARE_OF_A_HINT_THAT_COUNTS = 0.7;
+const ROOM_FOR_A_HINT_IN_OTHER_WORDS = 1.5;
 
 function wordsIn(text: string): string[] {
   return text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
@@ -197,10 +198,26 @@ export function saysTheAnswer(said: string, answer: string): boolean {
   return wanted.length > 0 && ` ${wordsIn(said).join(" ")} `.includes(` ${wanted} `);
 }
 
+function wordsKeptInOrder(wanted: string[], heard: string[]): number {
+  let kept = heard.map(() => 0);
+  for (const word of wanted) {
+    const longer: number[] = [];
+    heard.forEach((other, at) => {
+      const before = at > 0 ? (kept[at - 1] ?? 0) : 0;
+      const sameSoFar = at > 0 ? (longer[at - 1] ?? 0) : 0;
+      longer.push(word === other ? before + 1 : Math.max(sameSoFar, kept[at] ?? 0));
+    });
+    kept = longer;
+  }
+  return kept.at(-1) ?? 0;
+}
+
 export function saysTheHint(said: string, asked: LessonCheck): boolean {
   const hint = wordsIn(hintOf(asked));
-  const heard = new Set(wordsIn(said));
-  return hint.filter((word) => heard.has(word)).length >= hint.length * SHARE_OF_A_HINT_THAT_COUNTS;
+  const heard = wordsIn(said);
+  const room = Math.ceil(hint.length * ROOM_FOR_A_HINT_IN_OTHER_WORDS);
+  const enough = hint.length * SHARE_OF_A_HINT_THAT_COUNTS;
+  return heard.some((_, from) => wordsKeptInOrder(hint, heard.slice(from, from + room)) >= enough);
 }
 
 function endingOf(check: LessonCheck | null, teacherAsks: boolean, isLast: boolean): string {
