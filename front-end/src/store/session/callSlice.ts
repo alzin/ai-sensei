@@ -137,7 +137,7 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
       }
     },
 
-    handleVoiceTranscript: (transcript) => {
+    handleVoiceTranscript: (transcript, asksForHelp = false) => {
       const trimmed = transcript.trim();
       if (!trimmed) return;
 
@@ -146,7 +146,7 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
       }
 
       if (get().liveCall) {
-        liveLesson.sendText(trimmed);
+        liveLesson.sendText(trimmed, { asksForHelp });
         return;
       }
 

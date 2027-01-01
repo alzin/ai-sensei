@@ -182,6 +182,10 @@ export function afterTheHint(asked: LessonCheck): string {
   return `[Teacher's note] About your question "${asked.question}": the learner has now had your hint, so do not say the hint again. When their next reply is still not right, or they still do not know, tell them the right answer kindly, "${asked.answer}", and say why in one or two sentences from the drawing already on the board, drawing nothing new. Then ask whether to go on. When their next reply is right, go on as usual.`;
 }
 
+export function whileTheQuestionWaits(asked: LessonCheck): string {
+  return `[Teacher's note] Your question "${asked.question}" is still waiting for the learner's answer, and they are about to ask you for help with it. Help without answering: do not say "${asked.answer}" or anything that means it. Explain or give an example with a different case, one with other things and names, then ask your question again in the same words and stop. Do not ask whether to go on.`;
+}
+
 const SHARE_OF_A_HINT_THAT_COUNTS = 0.7;
 
 function wordsIn(text: string): string[] {

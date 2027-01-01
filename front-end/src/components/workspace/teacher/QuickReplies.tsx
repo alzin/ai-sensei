@@ -16,6 +16,8 @@ const LESSON_REPLIES = [
 
 const QUESTION_REPLIES = ["quickReplies.hint", "quickReplies.again", "quickReplies.dontKnow"] as const;
 
+const REPLIES_THAT_ASK_FOR_HELP: ReadonlySet<string> = new Set(["quickReplies.again", "quickReplies.example"]);
+
 interface QuickRepliesProps {
   variant?: "lesson" | "question";
   className?: string;
@@ -57,7 +59,7 @@ export function QuickReplies({ variant = "lesson", className }: QuickRepliesProp
     >
       <div className={chipRow}>
         {options.map((key) => (
-          <button key={key} type="button" className={chip} onClick={() => reply(t(key))}>
+          <button key={key} type="button" className={chip} onClick={() => reply(t(key), REPLIES_THAT_ASK_FOR_HELP.has(key))}>
             {t(key)}
           </button>
         ))}

@@ -45,6 +45,7 @@ import {
   stepNumberOf,
   stepWithoutDrawingNote,
   topicPrompt,
+  whileTheQuestionWaits,
   withLessonPlan
 } from "@/lib/lessonPlan";
 import { LESSON_TEXT_OFFERED } from "@/lib/lessonText";
@@ -109,6 +110,7 @@ interface Opening {
 interface SendOptions {
   hidden?: boolean;
   spokenOnly?: boolean;
+  asksForHelp?: boolean;
 }
 
 function lastTaughtStep(calls: LiveToolCall[]): number {
@@ -371,6 +373,8 @@ class LiveLesson {
     if (LESSON_TEXT_OFFERED && !options.hidden) this.captions.showLearner(trimmed);
     if (!options.hidden) this.plan.learnerSpoke();
     this.beginThinking();
+    const waiting = options.asksForHelp ? this.plan.stillAsked() : null;
+    if (waiting) connection.addLearnerText(whileTheQuestionWaits(waiting));
     connection.sendLearnerText(trimmed, options.spokenOnly);
   }
 
