@@ -214,7 +214,7 @@ export class OpenAiLessonPlannerService implements LessonPlanner {
       value: {
         board: { tool: board.tool, args: withoutNulls(board.args) as Record<string, unknown> },
         script: script.map(spoken).filter(Boolean),
-        check: check && askedAboutACase(spoken(check.case ?? ""), { ...check, question: spoken(check.question) }),
+        check: check && askedAboutACase(check.case ?? "", check),
         quote
       },
       usage: planned.usage

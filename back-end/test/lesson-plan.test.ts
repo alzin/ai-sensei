@@ -211,6 +211,8 @@ test("the case is said just before the question, once", () => {
   assert.deepEqual(askedAboutACase("", check), check);
   const alreadySaid = { ...check, question: "A river turns to the right. Which bank does it cut away?" };
   assert.deepEqual(askedAboutACase("A river turns to the right.", alreadySaid), alreadySaid);
+  const code = { question: "What does it print?", answer: "8", hint: "Think about what the two stars do." };
+  assert.equal(askedAboutACase("The last line is now print(2 ** 3).", code).question, "The last line is now print(2 ** 3). What does it print?");
 });
 
 test("the prepared words use what is written on the board as ordinary words", () => {
