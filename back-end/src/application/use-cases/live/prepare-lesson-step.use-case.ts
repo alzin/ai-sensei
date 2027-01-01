@@ -19,7 +19,7 @@ export class PrepareLessonStepUseCase {
   constructor(
     private readonly enabled: boolean,
     private readonly materials: Pick<LessonMaterialLoader, "load">,
-    private readonly planner: Pick<LessonPlanner, "step" | "hint">,
+    private readonly planner: Pick<LessonPlanner, "step" | "hintGivesAway" | "hint">,
     private readonly costTracker: Pick<CostTracker, "track">,
     private readonly logger: Logger
   ) { }
@@ -54,8 +54,36 @@ export class PrepareLessonStepUseCase {
     script: ReadonlyArray<string>,
     asked: LessonCheck
   ): Promise<LessonCheck> {
+    const first = await this.withCheckedHint(input, script, asked);
+    if (first.hint) return first;
+    const second = await this.withSecondHint(input, script, first);
+    const checked = second.hint ? await this.withCheckedHint(input, script, second) : second;
+    this.logger.scope("live").info(`lesson step ${input.step} · first hint told the answer · second ${checked.hint ? "kept" : "dropped"}`);
+    return checked;
+  }
+
+  private async withCheckedHint(
+    input: PrepareLessonStepInput,
+    script: ReadonlyArray<string>,
+    asked: LessonCheck
+  ): Promise<LessonCheck> {
     const check = withSafeHint(asked);
-    if (check.hint) return check;
+    if (!check.hint) return check;
+    try {
+      const verdict = await this.planner.hintGivesAway({ script, check });
+      await this.costTracker.track(input.userId, verdict.usage);
+      return verdict.value ? { ...check, hint: "" } : check;
+    } catch (error) {
+      this.logger.scope("live").warn(`hint not checked a second time for lesson step ${input.step}`, error);
+      return check;
+    }
+  }
+
+  private async withSecondHint(
+    input: PrepareLessonStepInput,
+    script: ReadonlyArray<string>,
+    check: LessonCheck
+  ): Promise<LessonCheck> {
     try {
       const second = await this.planner.hint({
         language: input.language,
@@ -66,7 +94,7 @@ export class PrepareLessonStepUseCase {
         avoid: tellingWords(check)
       });
       await this.costTracker.track(input.userId, second.usage);
-      return withSafeHint({ ...check, hint: second.value });
+      return { ...check, hint: second.value };
     } catch (error) {
       this.logger.scope("live").warn(`no second hint for lesson step ${input.step}`, error);
       return check;

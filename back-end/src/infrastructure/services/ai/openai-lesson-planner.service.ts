@@ -1,6 +1,10 @@
 import OpenAI from "openai";
 import type { EnvConfig } from "@/config/env.config";
 import {
+  LESSON_CHECK_KINDS,
+  LESSON_HINT_CHECK_INSTRUCTIONS,
+  LESSON_HINT_CHECK_MAX_OUTPUT_TOKENS,
+  LESSON_HINT_CHECK_SCHEMA,
   LESSON_HINT_MAX_OUTPUT_TOKENS,
   LESSON_HINT_SCHEMA,
   LESSON_HINT_TIMEOUT_MS,
@@ -15,17 +19,20 @@ import {
   PLANNED_BOARD_TOOL_DEFINITIONS,
   lessonDrawingInput,
   lessonDrawingInstructions,
+  lessonHintCheckInput,
   lessonHintInput,
   lessonHintInstructions,
   lessonLanguage,
   lessonOutlineInstructions,
   lessonStepInstructions
 } from "@/config/lesson-plan.config";
-import type { LessonOutline, LessonStep } from "@/domain/entities/lesson-plan";
+import type { LessonCheck, LessonOutline, LessonStep } from "@/domain/entities/lesson-plan";
 import { UpstreamError } from "@/domain/errors/app-error";
+import { askedAboutACase } from "@/domain/logic/lesson-check";
 import type { AiUsage } from "@/domain/services/ai-usage";
 import type {
   LessonDrawingRequest,
+  LessonHintCheckRequest,
   LessonHintRequest,
   LessonOutlineRequest,
   LessonPlanner,
@@ -60,6 +67,14 @@ function spoken(sentence: string): string {
   return sentence.replace(/\*\*|`/g, "").trim();
 }
 
+interface PlannedCheck extends LessonCheck {
+  readonly case?: string;
+}
+
+interface PlannedStep extends Omit<LessonStep, "check"> {
+  readonly check: PlannedCheck | null;
+}
+
 function boardSchema(): Record<string, unknown> {
   return {
     anyOf: PLANNED_BOARD_TOOL_DEFINITIONS.map((tool) => ({
@@ -84,8 +99,15 @@ const STEP_SCHEMA: Record<string, unknown> = {
       anyOf: [
         {
           type: "object",
-          properties: { question: { type: "string" }, answer: { type: "string" }, hint: { type: "string" } },
-          required: ["question", "answer", "hint"]
+          properties: {
+            said: { type: "string" },
+            kind: { type: "string", enum: [...LESSON_CHECK_KINDS] },
+            case: { type: "string" },
+            question: { type: "string" },
+            answer: { type: "string" },
+            hint: { type: "string" }
+          },
+          required: ["said", "kind", "case", "question", "answer", "hint"]
         },
         { type: "null" }
       ]
@@ -111,6 +133,7 @@ export class OpenAiLessonPlannerService implements LessonPlanner {
   private readonly stepSchema = strictUnion(STEP_SCHEMA);
   private readonly outlineSchema = strictSchema(LESSON_OUTLINE_SCHEMA);
   private readonly hintSchema = strictSchema(LESSON_HINT_SCHEMA);
+  private readonly hintCheckSchema = strictSchema(LESSON_HINT_CHECK_SCHEMA);
 
   constructor(config: Pick<EnvConfig, "OPENAI_API_KEY" | "OPENAI_LESSON_PLAN_MODEL">) {
     this.client = new OpenAI({ apiKey: config.OPENAI_API_KEY });
@@ -151,6 +174,19 @@ export class OpenAiLessonPlannerService implements LessonPlanner {
     return { value: { ...planned.value, check: null, quote: null }, usage: planned.usage };
   }
 
+  async hintGivesAway(request: LessonHintCheckRequest): Promise<Planned<boolean>> {
+    const planned = await this.structured<{ gives_away?: boolean }>({
+      name: "lesson_hint_check",
+      instructions: LESSON_HINT_CHECK_INSTRUCTIONS,
+      input: lessonHintCheckInput(request),
+      schema: this.hintCheckSchema,
+      maxOutputTokens: LESSON_HINT_CHECK_MAX_OUTPUT_TOKENS,
+      reasoningEffort: LESSON_STEP_REASONING_EFFORT,
+      timeoutMs: LESSON_HINT_TIMEOUT_MS
+    });
+    return { value: planned.value.gives_away === true, usage: planned.usage };
+  }
+
   async hint(request: LessonHintRequest): Promise<Planned<string>> {
     const planned = await this.structured<{ hint?: string }>({
       name: "lesson_hint",
@@ -165,7 +201,7 @@ export class OpenAiLessonPlannerService implements LessonPlanner {
   }
 
   private async prepared(instructions: string, input: string): Promise<Planned<LessonStep>> {
-    const planned = await this.structured<LessonStep>({
+    const planned = await this.structured<PlannedStep>({
       name: "lesson_step",
       instructions,
       input,
@@ -178,7 +214,7 @@ export class OpenAiLessonPlannerService implements LessonPlanner {
       value: {
         board: { tool: board.tool, args: withoutNulls(board.args) as Record<string, unknown> },
         script: script.map(spoken).filter(Boolean),
-        check,
+        check: check && askedAboutACase(spoken(check.case ?? ""), { ...check, question: spoken(check.question) }),
         quote
       },
       usage: planned.usage

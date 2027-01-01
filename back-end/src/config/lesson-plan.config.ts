@@ -11,7 +11,7 @@ import {
   LIVE_TOOL_BOARD_WRITE
 } from "@/config/live-lesson.config";
 import { LANGUAGE_NAMES } from "@/config/prompt.config";
-import type { AskedQuestion } from "@/domain/entities/lesson-plan";
+import type { AskedQuestion, LessonCheck } from "@/domain/entities/lesson-plan";
 
 export const LESSON_PLAN_MAX_STEPS = 12;
 export const LESSON_OUTLINE_MAX_OUTPUT_TOKENS = 1600;
@@ -19,6 +19,7 @@ export const LESSON_STEP_MAX_OUTPUT_TOKENS = 1800;
 export const LESSON_OUTLINE_REASONING_EFFORT = "low";
 export const LESSON_STEP_REASONING_EFFORT = "low";
 export const LESSON_HINT_MAX_OUTPUT_TOKENS = 400;
+export const LESSON_HINT_CHECK_MAX_OUTPUT_TOKENS = 500;
 export const LESSON_PLAN_TIMEOUT_MS = 20000;
 export const LESSON_HINT_TIMEOUT_MS = 8000;
 // A planner call sometimes hangs until its timeout while a second call answers in seconds.
@@ -81,13 +82,35 @@ ${languageLine(writtenIn)}
 `.trim();
 }
 
-const STEP_WITH_CHECK = `
-check, one question to ask after the explanation:
-- A question the learner has to think about, using what you just explained: predict what the code prints, find the line that breaks, say what happens in a new case, or say why something happens. Never "is this clear?", and rather "why" or "what happens next" than a sentence of the script to say back.
+export const LESSON_CHECK_KINDS: ReadonlyArray<string> = Object.freeze([
+  "work_it_out",
+  "change_the_code",
+  "take_one_thing_away",
+  "work_backwards"
+]);
+
+const QUESTION_RULES = `
+said: the one sentence you said that states the idea this question tests, word for word.
+kind: how the question makes the learner USE the idea instead of saying it back. Pick the one that fits the idea:
+- work_it_out, for a rule, a formula or a sentence pattern: the case gives other numbers or another word, and the learner works out the result. After the rule that fast water cuts away the outer bank of a bend: "A river turns to the right. Which bank does it cut away?"
+- change_the_code, for code: the case changes, removes or moves one line, and the learner says what the program does then.
+- take_one_thing_away, for a process or a cause: the case takes one thing away or changes it, and the learner says what happens then, or what no longer happens. After vapour that cools into clouds: "The air high above the lake stays warm. What does not form?"
+- work_backwards, for what a thing is or is for: the case shows what is seen in the end, and the learner says what must have happened or what is at work. After rain that soaks in and becomes groundwater: "A well in a dry field still gives water. Where did that water come from?"
+case: the new case in one short spoken sentence, which you say to the learner just before the question. It is one particular thing or moment with its own details, one you did not mention, and it never repeats what "said" says: the learner has to see for themselves how the idea fits it. After "a weir slows the water above it", "A river has a weir" is the same sentence again, and "A miller who needs fast water wants to build just above a weir" is a new case. After "plants take up water through their roots", "A sunflower takes up water" is the same sentence again, and "A gardener cuts the roots off a plant" is a new case. It is certain: what follows from it is clear from what you explained, with no fact that the pages do not give.
+question: what you ask about the case, in the words you will say. The case has just been said, so it is not said again.
+- A learner who only remembers your sentences cannot answer it, and one who understood can. It is never one of your own sentences turned into a question, in the same words or in other words: after "vapour cools and forms clouds", never "What does vapour form when it cools?" or "A patch of vapour meets cold air. What does it turn into?".
 - It is about the idea, never about the drawing itself: never "which label", "which arrow" or "what does the board show".
-- It asks for ONE thing, which the learner can say in a few words. Never a question with two parts, and never one whose answer the script has just said in the same words.
-- answer: the right answer in a few words, using the words on the board.
-- hint: one spoken sentence for a learner who answered wrong or does not know. It sends their eyes to the piece of the drawing to think about, or reminds them of the idea behind the answer, so that they can find the answer themselves. It never has the answer or any word of the answer in it, never offers choices, and is not a question. For "Which bank of a bend does the river cut away?" with the answer "the outer bank", a good hint is "Think about where the water in the bend runs fastest.", and a bad one is "Look at the outer side."`;
+- It asks for ONE thing, which the learner can say in a few words. Never a question with two parts, never "is this clear?", and never a question that offers the answers to choose from.`;
+
+const HINT_RULES = `
+- One spoken sentence for a learner who answered wrong or does not know. It names the point of your explanation to think about and leaves that point open, so that they find the answer themselves: "Think about what has to happen to the vapour before it can change." or "Remember which side of a bend the fast water runs along."
+- It never says what happens at that point, never names the answer by describing it, and never does the working of the case. For the answer "roots", never "Think about the part of the plant under the ground.". For the answer "clouds", never "Without cooling, the vapour cannot turn into droplets in the sky.". For "What is x in 4x + 2 = 18?", never "Take away 2, then divide by 4.".
+- It never has the answer or any word of the answer in it, never offers choices, and is not a question.`;
+
+const STEP_WITH_CHECK = `
+check, the question you ask after the explanation, with its answer and a hint.${QUESTION_RULES}
+answer: the right answer in a few words, with the words on the board where they fit.
+hint:${HINT_RULES}`;
 
 const STEP_WITHOUT_CHECK = `
 check: null. This step does not end with a question.`;
@@ -190,10 +213,8 @@ export function lessonDrawingInput(request: {
 export function lessonHintInstructions(writtenIn: string): string {
   return `
 You are an expert teacher on a one-to-one video call. You explained one idea with a drawing and asked the learner a question. They answered wrong, or do not know.
-You are given what you said, the question, its right answer, and the words your hint must not use. Write the ONE sentence you say now so that they can find the answer themselves.
-- It sends their eyes to something you said or drew that leads to the answer, or reminds them of the idea behind it.
-- It never has the answer in it, and none of the words it must not use, in any form.
-- It never offers choices, and it is not a question.
+You are given what you said, the question, its right answer, and the words your hint must not use. Write the hint you say now:${HINT_RULES}
+- It has none of the words it must not use, in any form.
 - Plain everyday spoken words, at most twenty.
 
 ${languageLine(writtenIn)}
@@ -213,6 +234,32 @@ export function lessonHintInput(request: {
     `WORDS THE HINT MUST NOT USE\n${request.avoid.join(", ")}`
   ].join("\n\n");
 }
+
+export const LESSON_HINT_CHECK_INSTRUCTIONS = `
+You are an expert teacher checking a hint before a one-to-one lesson on a video call. You explained one idea, and you will ask the learner a question about it. The hint is what you say when they answer wrong or do not know, so that they can find the answer themselves.
+You are given what you said, the question, its right answer and the hint.
+
+tells: what the hint itself tells the learner, as one plain statement, with nothing added from the question or the answer.
+gives_away: true when a learner who hears the hint no longer has to think, because what it tells already holds the answer: it says the answer, says it in other words, such as "the water loses its speed there" for the answer "it slows down", names it by describing it, or does the working of the case for them. False when it only names the point to think about and leaves the answer to them.
+`.trim();
+
+export function lessonHintCheckInput(request: { script: ReadonlyArray<string>; check: LessonCheck }): string {
+  return [
+    `WHAT YOU SAID\n${request.script.join(" ")}`,
+    `THE QUESTION\n${request.check.question}`,
+    `THE RIGHT ANSWER\n${request.check.answer}`,
+    `THE HINT\n${request.check.hint}`
+  ].join("\n\n");
+}
+
+export const LESSON_HINT_CHECK_SCHEMA: Record<string, unknown> = Object.freeze({
+  type: "object",
+  properties: {
+    tells: { type: "string" },
+    gives_away: { type: "boolean" }
+  },
+  required: ["tells", "gives_away"]
+});
 
 export const LESSON_HINT_SCHEMA: Record<string, unknown> = Object.freeze({
   type: "object",
