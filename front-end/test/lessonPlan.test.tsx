@@ -178,6 +178,14 @@ describe("the teacher's notes for a prepared step", () => {
     assert.equal(saysTheHint("Look at the drawing once more, piece by piece, and think about what each piece does.", bendCheck), true);
   });
 
+  it("does not hear a hint in words scattered through an example", () => {
+    const hinted = { ...bendCheck, hint: "Think about where the water runs fastest." };
+    const example =
+      "Let me think of another case that runs the same way. A cyclist who leans into a curve is pushed to the outside, where the road wears down fastest. So, about that river: which bank is cut away where the water meets the bend?";
+    assert.equal(saysTheHint(example, hinted), false);
+    assert.equal(saysTheHint(`${example} Think about where the water runs fastest.`, hinted), true);
+  });
+
   it("hears an answer only as whole words", () => {
     assert.equal(saysTheAnswer("Yes, the outer bank. Well done!", " The outer bank. "), true);
     assert.equal(saysTheAnswer("Look at the outer edge of the bank.", "The outer bank"), false);
