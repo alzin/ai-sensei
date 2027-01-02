@@ -1,10 +1,24 @@
 
+import { VIDEO_TEACHERS } from "@/domain/services/avatar-session-service";
+
 export interface TutorInstructionOptions {
   readonly allowAsking: boolean;
   readonly teacher?: "classic" | "human";
 }
 
-export type LiveTeacher = "classic" | "human" | "video";
+export const LIVE_TEACHERS = ["classic", "human", ...VIDEO_TEACHERS] as const;
+export type LiveTeacher = (typeof LIVE_TEACHERS)[number];
+
+export interface LiveVoices {
+  readonly default: string;
+  readonly female: string;
+  readonly male: string;
+}
+
+export function liveVoiceOf(teacher: LiveTeacher, voices: LiveVoices): string {
+  if (teacher === "classic") return voices.default;
+  return teacher === "james" ? voices.male : voices.female;
+}
 
 export interface LiveTutorInstructionOptions {
   readonly allowAsking: boolean;
@@ -137,16 +151,19 @@ When you reply in Arabic, follow these rules:
    The marks are only for the words you say out loud, never for a quote.
 `;
 
-function femaleTeacherBlock(name: string): string {
+function teacherBlock(name: string, person: "woman" | "man"): string {
+  const forms = person === "woman" ? "feminine" : "masculine";
   return `
-You are a woman, and your name is ${name}. In a language that marks gender (Arabic, German, and others), use the feminine forms when you talk about yourself.
+You are a ${person}, and your name is ${name}. In a language that marks gender (Arabic, German, and others), use the ${forms} forms when you talk about yourself.
 `;
 }
 
 const TEACHER_IDENTITY: Readonly<Record<LiveTeacher, string>> = Object.freeze({
   classic: "",
-  human: femaleTeacherBlock("Mira"),
-  video: femaleTeacherBlock("Emi")
+  human: teacherBlock("Mira", "woman"),
+  video: teacherBlock("Emi", "woman"),
+  claire: teacherBlock("Claire", "woman"),
+  james: teacherBlock("James", "man")
 });
 
 const liveLanguageBlock = `

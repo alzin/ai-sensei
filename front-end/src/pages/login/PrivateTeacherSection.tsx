@@ -30,7 +30,7 @@ function TeacherFreeNow() {
       <span className="relative block h-9 w-9 flex-none" aria-hidden>
         <span className="block h-full w-full overflow-hidden rounded-full bg-night">
           {onVideo ? (
-            <VideoTeacherFace closeUp />
+            <VideoTeacherFace closeUp teacher="video" />
           ) : (
             <AvatarFace headAnimation="" speaking={false} thinking={false} state="ready" look="human" />
           )}

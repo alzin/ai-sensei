@@ -3,6 +3,7 @@ import { asyncHandler } from "@/infrastructure/http/middleware/async-handler";
 import type { LiveController } from "@/infrastructure/http/controllers/live.controller";
 import {
   liveAvatarEndValidation,
+  liveAvatarValidation,
   liveHealthValidation,
   liveHighlightValidation,
   livePlanDrawingValidation,
@@ -25,7 +26,7 @@ export function buildLiveRoutes(controller: LiveController): Router {
   router.post("/live/plan", livePlanValidation, asyncHandler(controller.plan));
   router.post("/live/plan/step", livePlanStepValidation, asyncHandler(controller.planStep));
   router.post("/live/plan/drawing", livePlanDrawingValidation, asyncHandler(controller.planDrawing));
-  router.post("/live/avatar", asyncHandler(controller.avatar));
+  router.post("/live/avatar", liveAvatarValidation, asyncHandler(controller.avatar));
   router.post("/live/avatar/end", liveAvatarEndValidation, asyncHandler(controller.endAvatar));
   router.post("/live/highlight", liveHighlightValidation, asyncHandler(controller.highlight));
   router.post("/live/usage", liveUsageValidation, asyncHandler(controller.usage));

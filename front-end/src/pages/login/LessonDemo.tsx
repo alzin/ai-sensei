@@ -52,7 +52,7 @@ export function LessonDemo() {
         >
           {onVideo ? (
             <span className="block aspect-square w-[clamp(92px,22vw,132px)] overflow-hidden rounded-[30%] border-2 border-[oklch(0.99_0.01_95/0.85)] shadow-[0_10px_20px_oklch(0.18_0.04_277/0.55)]">
-              <VideoTeacherFace />
+              <VideoTeacherFace teacher="video" />
             </span>
           ) : (
             <TeacherAvatar state="speaking" look="human" className="w-[clamp(92px,22vw,132px)]" />

@@ -10,7 +10,7 @@ import { SimliVideoLink } from "./SimliVideoLink";
 import { TeacherVoiceTap } from "./TeacherVoiceTap";
 import type { VideoLink } from "./VideoLink";
 
-const SCREEN_CLASS = "h-full w-full object-cover object-[50%_25%]";
+const SCREEN_CLASS = "h-full w-full object-cover object-[50%_var(--face-height,25%)]";
 const BACKSTAGE_CLASS = "pointer-events-none fixed left-0 top-0 h-px w-px overflow-hidden opacity-0";
 
 export class TeacherVideo {

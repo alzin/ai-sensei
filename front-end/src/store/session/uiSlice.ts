@@ -13,6 +13,7 @@ export const createUiSlice: StateCreator<SessionStore, [], [], UiSlice> = (set, 
   teacherOnVideo: true,
   videoTeacherAvailable: false,
   videoTeacherLook: "simli",
+  videoTeacher: "video",
   teacherSmall: false,
   setTeacherSmall: (teacherSmall) => set({ teacherSmall }),
   teacherVideo: "off",
@@ -36,8 +37,12 @@ export const createUiSlice: StateCreator<SessionStore, [], [], UiSlice> = (set, 
   toggleTranscript: () => set((s) => ({ showTranscript: !s.showTranscript })),
   setTranscript: (showTranscript) => set({ showTranscript }),
   toggleCaption: () => set((s) => ({ showCaption: !s.showCaption })),
-  setTeacherLook: (teacherLook, teacherOnVideo = false) => {
-    set({ teacherLook, teacherOnVideo });
+  setTeacherLook: (teacherLook) => {
+    set({ teacherLook, teacherOnVideo: false });
+    get().warmTeacherVideoForDialog();
+  },
+  pickVideoTeacher: (videoTeacher) => {
+    set({ teacherLook: "human", teacherOnVideo: true, videoTeacher });
     get().warmTeacherVideoForDialog();
   },
   setLessonMode: (lessonMode) => {

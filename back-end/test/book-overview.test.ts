@@ -410,7 +410,7 @@ test("a call starts with the book brief when the book has an overview", async ()
     repository,
     loader,
     sessions,
-    { default: "cedar", female: "marin" },
+    { default: "cedar", female: "marin", male: "ash" },
     silent,
     overviews
   );

@@ -3,18 +3,29 @@ import type {
   LessonTeacher,
   TeacherLook,
   TeacherVideoStatus,
+  VideoTeacher,
   VideoTeacherLook
 } from "@/types";
 
-export const VIDEO_TEACHER_FACES: Record<VideoTeacherLook, string> = {
-  simli: "/teachers/emi.jpg",
-  higgs: "/teachers/emi-higgs.jpg"
+const PORTRAITS: Record<VideoTeacher, string> = {
+  video: "/teachers/emi-higgs.jpg",
+  claire: "/teachers/claire.jpg",
+  james: "/teachers/james.jpg"
 };
 
-export const VIDEO_TEACHER_CROPS: Record<VideoTeacherLook, string> = {
-  simli: "object-center",
-  higgs: "object-[50%_25%]"
+export function videoTeacherFace(look: VideoTeacherLook, teacher: VideoTeacher): string {
+  return look === "higgs" ? PORTRAITS[teacher] : "/teachers/emi.jpg";
+}
+
+const PORTRAIT_FACE_HEIGHTS: Record<VideoTeacher, string> = {
+  video: "25%",
+  claire: "25%",
+  james: "45%"
 };
+
+export function videoTeacherFaceHeight(look: VideoTeacherLook, teacher: VideoTeacher): string {
+  return look === "higgs" ? PORTRAIT_FACE_HEIGHTS[teacher] : "50%";
+}
 
 export const VIDEO_TEACHER_CLOSE_UPS: Record<VideoTeacherLook, string> = {
   simli: "origin-[50%_36%] scale-[1.55]",
@@ -34,6 +45,11 @@ interface VideoTeacherChoice {
   teacherLook: TeacherLook;
   teacherOnVideo: boolean;
   videoTeacherAvailable: boolean;
+}
+
+interface VideoTeacherCast {
+  videoTeacherLook: VideoTeacherLook;
+  videoTeacher: VideoTeacher;
 }
 
 interface VideoTeacherView extends VideoTeacherOffer, VideoTeacherChoice {
@@ -61,8 +77,16 @@ export function videoTeacherWelcomes(offer: VideoTeacherOffer, liveSupported: bo
   return offer.videoTeacherAvailable && offer.liveAvailable && liveSupported;
 }
 
-export function lessonTeacher(choice: VideoTeacherChoice): LessonTeacher {
-  return videoTeacherChosen(choice) ? "video" : choice.teacherLook;
+export function videoTeacherCast(cast: VideoTeacherCast): VideoTeacher {
+  return cast.videoTeacherLook === "higgs" ? cast.videoTeacher : "video";
+}
+
+export function lessonTeacher(choice: VideoTeacherChoice & VideoTeacherCast): LessonTeacher {
+  return videoTeacherChosen(choice) ? videoTeacherCast(choice) : choice.teacherLook;
+}
+
+export function drawnTeacher(choice: VideoTeacherChoice & VideoTeacherCast): TeacherLook {
+  return lessonTeacher(choice) === "james" ? "classic" : choice.teacherLook;
 }
 
 export function standsBeside(look: VideoTeacherLook, stage: VideoTeacherStage, wide: boolean): boolean {

@@ -1,5 +1,6 @@
 import { memo } from "react";
 import { cx } from "@/lib/uiClasses";
+import { drawnTeacher } from "@/lib/teacherVideo";
 import { useSessionStore } from "@/store/sessionStore";
 import type { AvatarState, TeacherLook } from "@/types";
 import {
@@ -18,7 +19,7 @@ interface TeacherAvatarProps {
 }
 
 function TeacherAvatarComponent({ state, className, look }: TeacherAvatarProps) {
-  const savedLook = useSessionStore((s) => s.teacherLook);
+  const savedLook = useSessionStore(drawnTeacher);
   const { haloTone, haloAnimation, headAnimation, activeHalo, listening, speaking, thinking } =
     avatarStyleFor(state);
 

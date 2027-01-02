@@ -1,5 +1,5 @@
 import { api, extractErrorMessage, resolveApiUrl } from "@/services/apiBase";
-import type { DocumentReference, LessonTeacher, SpeechLanguage, VideoTeacherLook } from "@/types";
+import type { DocumentReference, LessonTeacher, SpeechLanguage, VideoTeacher, VideoTeacherLook } from "@/types";
 
 export interface LiveSessionPayload {
   documentId: string;
@@ -165,9 +165,11 @@ const END_ROOM_PATH = "/api/live/avatar/end";
 
 export type TeacherVideoSession = { sessionToken: string } | { room: TeacherVideoRoom };
 
-export async function createTeacherVideoSession(): Promise<TeacherVideoSession | null> {
+export async function createTeacherVideoSession(teacher: VideoTeacher): Promise<TeacherVideoSession | null> {
   try {
-    const { data } = await api.post<{ sessionToken?: string; room?: TeacherVideoRoom }>("/api/live/avatar");
+    const { data } = await api.post<{ sessionToken?: string; room?: TeacherVideoRoom }>("/api/live/avatar", {
+      teacher
+    });
     if (data.room) return { room: data.room };
     return data.sessionToken ? { sessionToken: data.sessionToken } : null;
   } catch {

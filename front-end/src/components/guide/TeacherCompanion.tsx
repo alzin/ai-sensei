@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { AvatarFace } from "@/components/workspace/teacher/TeacherAvatar/AvatarFace";
 import { VideoTeacherFace } from "@/components/workspace/teacher/TeacherAvatar/VideoTeacherFace";
 import { useLiveAvailability } from "@/hooks/teacher/useLiveAvailability";
-import { videoTeacherPicked, videoTeacherWelcomes } from "@/lib/teacherVideo";
+import { drawnTeacher, videoTeacherPicked, videoTeacherWelcomes } from "@/lib/teacherVideo";
 import { liveLesson } from "@/store/liveLesson";
 import { useGuideStore } from "@/store/guideStore";
 import { useSessionStore } from "@/store/sessionStore";
@@ -24,7 +24,7 @@ const bubble =
 
 export function TeacherCompanion({ mode }: TeacherCompanionProps) {
   const { t, i18n } = useTranslation();
-  const savedLook = useSessionStore((s) => s.teacherLook);
+  const savedLook = useSessionStore(drawnTeacher);
   const teacher = mode === "landing" ? LANDING_TEACHER : savedLook;
   const onVideo = useSessionStore((s) =>
     mode === "landing"
@@ -131,7 +131,7 @@ export function TeacherCompanion({ mode }: TeacherCompanionProps) {
         className="pointer-events-auto relative h-[92px] w-[80px] shrink-0 animate-float-soft overflow-hidden rounded-3xl border-2 border-night bg-night shadow-[0_5px_0_var(--color-night)] transition-transform duration-150 hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:translate-y-[3px] active:shadow-none"
       >
         {onVideo ? (
-          <VideoTeacherFace closeUp />
+          <VideoTeacherFace closeUp teacher={landing ? "video" : undefined} />
         ) : (
           <AvatarFace
             headAnimation={speaking ? "animate-head-talk" : "animate-head-tilt"}

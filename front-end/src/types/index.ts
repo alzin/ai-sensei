@@ -5,7 +5,8 @@ export type MicProblem = "missing" | "unavailable" | "stopped";
 export type MessageRole = "user" | "assistant";
 export type CaptionSpeaker = "teacher" | "user";
 export type TeacherLook = "classic" | "human";
-export type LessonTeacher = TeacherLook | "video";
+export type VideoTeacher = "video" | "claire" | "james";
+export type LessonTeacher = TeacherLook | VideoTeacher;
 export type LessonMode = "classic" | "live" | "duplex";
 export type VideoTeacherLook = "simli" | "higgs";
 

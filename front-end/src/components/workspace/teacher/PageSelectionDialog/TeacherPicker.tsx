@@ -1,18 +1,23 @@
 import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { videoTeacherOffered, videoTeacherPicked } from "@/lib/teacherVideo";
+import { videoTeacherCast, videoTeacherOffered, videoTeacherPicked } from "@/lib/teacherVideo";
 import { cx } from "@/lib/uiClasses";
 import { liveLesson } from "@/store/liveLesson";
 import { useSessionStore } from "@/store/sessionStore";
 import { teacherCard, teacherCardActive, teacherCardIdle } from "@/styles/components/workspace/teacher/pageSelectionDialog";
-import type { TeacherLook } from "@/types";
+import type { TeacherLook, VideoTeacher } from "@/types";
 import { AvatarFace } from "../TeacherAvatar/AvatarFace";
 import { VideoTeacherFace } from "../TeacherAvatar/VideoTeacherFace";
 
 const LOOKS: { look: TeacherLook; name: "dialogs.pages.teacherClassic" | "dialogs.pages.teacherHuman"; hint: "dialogs.pages.teacherClassicHint" | "dialogs.pages.teacherHumanHint" }[] = [
   { look: "classic", name: "dialogs.pages.teacherClassic", hint: "dialogs.pages.teacherClassicHint" },
   { look: "human", name: "dialogs.pages.teacherHuman", hint: "dialogs.pages.teacherHumanHint" }
+];
+
+const PORTRAIT_TEACHERS: { teacher: VideoTeacher; name: "dialogs.pages.teacherClaire" | "dialogs.pages.teacherJames" }[] = [
+  { teacher: "claire", name: "dialogs.pages.teacherClaire" },
+  { teacher: "james", name: "dialogs.pages.teacherJames" }
 ];
 
 interface TeacherCardProps {
@@ -49,6 +54,9 @@ export function TeacherPicker() {
   const { t } = useTranslation();
   const teacherLook = useSessionStore((s) => s.teacherLook);
   const setTeacherLook = useSessionStore((s) => s.setTeacherLook);
+  const pickVideoTeacher = useSessionStore((s) => s.pickVideoTeacher);
+  const videoTeacher = useSessionStore(videoTeacherCast);
+  const portraits = useSessionStore((s) => s.videoTeacherLook === "higgs");
   const videoOffered = useSessionStore((s) => videoTeacherOffered(s, liveLesson.isSupported()));
   const onVideo = useSessionStore((s) => videoTeacherPicked(s, liveLesson.isSupported()));
 
@@ -61,14 +69,27 @@ export function TeacherPicker() {
         {videoOffered ? (
           <TeacherCard
             wide
-            active={onVideo}
+            active={onVideo && videoTeacher === "video"}
             name={t("dialogs.pages.teacherVideo")}
             hint={t("dialogs.pages.teacherVideoHint")}
-            onPick={() => setTeacherLook("human", true)}
+            onPick={() => pickVideoTeacher("video")}
           >
-            <VideoTeacherFace closeUp />
+            <VideoTeacherFace closeUp teacher="video" />
           </TeacherCard>
         ) : null}
+        {videoOffered && portraits
+          ? PORTRAIT_TEACHERS.map(({ teacher, name }) => (
+            <TeacherCard
+              key={teacher}
+              active={onVideo && videoTeacher === teacher}
+              name={t(name)}
+              hint={t("dialogs.pages.teacherOnVideoHint")}
+              onPick={() => pickVideoTeacher(teacher)}
+            >
+              <VideoTeacherFace closeUp teacher={teacher} />
+            </TeacherCard>
+          ))
+          : null}
         {LOOKS.map(({ look, name, hint }) => (
           <TeacherCard
             key={look}

@@ -24,6 +24,7 @@ export type EnvConfig = {
   OPENAI_REALTIME_MODEL: string;
   OPENAI_DUPLEX_MODEL: string;
   OPENAI_REALTIME_VOICE_FEMALE: string;
+  OPENAI_REALTIME_VOICE_MALE: string;
   LIVE_LESSON_PLAN: boolean;
   OPENAI_REALTIME_TRANSCRIBE_MODEL: string;
   LIVE_LESSON_ONLY: boolean;
@@ -138,6 +139,7 @@ export const ENV_CONFIG: Readonly<EnvConfig> = Object.freeze({
   OPENAI_REALTIME_MODEL: (getEnv("OPENAI_REALTIME_MODEL") || "").trim(),
   OPENAI_DUPLEX_MODEL: (getEnv("OPENAI_DUPLEX_MODEL") || "").trim(),
   OPENAI_REALTIME_VOICE_FEMALE: (getEnv("OPENAI_REALTIME_VOICE_FEMALE") || "marin").trim(),
+  OPENAI_REALTIME_VOICE_MALE: (getEnv("OPENAI_REALTIME_VOICE_MALE") || "cedar").trim(),
   LIVE_LESSON_PLAN: bool(getEnv("LIVE_LESSON_PLAN"), true),
   OPENAI_REALTIME_TRANSCRIBE_MODEL: (getEnv("OPENAI_REALTIME_TRANSCRIBE_MODEL") || "").trim(),
   LIVE_LESSON_ONLY: bool(getEnv("LIVE_LESSON_ONLY"), false),

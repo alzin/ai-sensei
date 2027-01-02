@@ -54,7 +54,7 @@ function sessionsThatRecord(enabled = true) {
 function startUseCase(sessions: DuplexSessionService, found: DocumentRecord | null = RIVER_BOOK) {
   const repository = { findById: async () => found } as unknown as DocumentRepository;
   const loader = { execute: async () => [RIVER_PAGE] };
-  return new StartDuplexLessonUseCase(repository, loader, sessions, { default: "cedar", female: "marin" }, silent);
+  return new StartDuplexLessonUseCase(repository, loader, sessions, { default: "cedar", female: "marin", male: "ash" }, silent);
 }
 
 test("the instructions follow the turn-taking and delegation structure and carry the pages", () => {

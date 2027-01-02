@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  drawnTeacher,
   lessonTeacher,
   standsBeside,
+  videoTeacherCast,
   videoTeacherChosen,
+  videoTeacherFace,
   videoTeacherOffered,
   videoTeacherStage,
   videoTeacherWelcomes
@@ -51,6 +54,8 @@ const emiPicked = {
   ...liveOnlySite,
   teacherLook: "human",
   teacherOnVideo: true,
+  videoTeacherLook: "higgs",
+  videoTeacher: "video",
   teacherVideo: "off",
   callMode: false
 } as const;
@@ -60,6 +65,29 @@ test("the video teacher goes to the lesson under her own name", () => {
   assert.equal(lessonTeacher({ ...emiPicked, teacherOnVideo: false }), "human");
   assert.equal(lessonTeacher({ ...emiPicked, videoTeacherAvailable: false }), "human");
   assert.equal(lessonTeacher({ ...emiPicked, teacherLook: "classic" }), "classic");
+});
+
+test("the learner's own choice of video teacher goes to the lesson", () => {
+  assert.equal(lessonTeacher({ ...emiPicked, videoTeacher: "claire" }), "claire");
+  assert.equal(lessonTeacher({ ...emiPicked, videoTeacher: "james" }), "james");
+  assert.equal(lessonTeacher({ ...emiPicked, videoTeacher: "james", teacherOnVideo: false }), "human");
+});
+
+test("a site with one video teacher ignores a saved choice of another", () => {
+  const saved = { videoTeacherLook: "simli", videoTeacher: "james" } as const;
+  assert.equal(videoTeacherCast(saved), "video");
+  assert.equal(lessonTeacher({ ...emiPicked, ...saved }), "video");
+});
+
+test("every portrait teacher has a face of their own", () => {
+  const faces = (["video", "claire", "james"] as const).map((teacher) => videoTeacherFace("higgs", teacher));
+  assert.equal(new Set(faces).size, 3);
+});
+
+test("the drawn teacher who steps in matches the voice of the one on video", () => {
+  assert.equal(drawnTeacher({ ...emiPicked, videoTeacher: "james" }), "classic");
+  assert.equal(drawnTeacher({ ...emiPicked, videoTeacher: "claire" }), "human");
+  assert.equal(drawnTeacher({ ...emiPicked, videoTeacher: "james", teacherOnVideo: false }), "human");
 });
 
 test("the picked video teacher stays on screen between calls", () => {

@@ -12,7 +12,12 @@ import { StartAvatarSessionUseCase } from "@/application/use-cases/live/start-av
 import { StartLiveLessonUseCase } from "@/application/use-cases/live/start-live-lesson.use-case";
 import { BOARD_SKETCH_TOOL, LIVE_LESSON_TOOLS } from "@/config/live-lesson.config";
 import { MODEL_PRICING } from "@/config/pricing.config";
-import { buildLiveTutorInstructions, buildTutorInstructions } from "@/config/prompt.config";
+import {
+  buildLiveTutorInstructions,
+  buildTutorInstructions,
+  liveVoiceOf,
+  type LiveTeacher
+} from "@/config/prompt.config";
 import type { DocumentPage, DocumentRecord } from "@/domain/entities/document";
 import { NotFoundError } from "@/domain/errors/app-error";
 import { CitationResolver } from "@/domain/logic/citation/citation-resolver";
@@ -25,6 +30,7 @@ import { TokenSimilarity } from "@/domain/logic/citation/token-similarity";
 import { CostCalculator } from "@/domain/logic/cost/cost-calculator";
 import type { DocumentRepository } from "@/domain/repositories/document-repository";
 import type { AiUsage } from "@/domain/services/ai-usage";
+import { VIDEO_TEACHERS, type VideoTeacher } from "@/domain/services/avatar-session-service";
 import type { LiveSessionRequest, LiveSessionService } from "@/domain/services/live-session-service";
 import type { Logger } from "@/domain/services/logger";
 import { LiveController } from "@/infrastructure/http/controllers/live.controller";
@@ -221,6 +227,23 @@ test("the video teacher has her own name in the live prompt", () => {
   assert.doesNotMatch(live, /Mira/);
 });
 
+test("each video teacher speaks as themselves", () => {
+  const introduced = (teacher: LiveTeacher) =>
+    buildLiveTutorInstructions({ allowAsking: true, teacher, language: "ar", lessonMaterial: "" });
+  assert.match(introduced("claire"), /You are a woman, and your name is Claire\..*feminine forms/);
+  assert.match(introduced("james"), /You are a man, and your name is James\..*masculine forms/);
+  assert.doesNotMatch(introduced("james"), /feminine/);
+});
+
+test("each teacher has a fitting voice", () => {
+  const voices = { default: "cedar", female: "coral", male: "ash" };
+  assert.equal(liveVoiceOf("classic", voices), "cedar");
+  assert.equal(liveVoiceOf("human", voices), "coral");
+  assert.equal(liveVoiceOf("video", voices), "coral");
+  assert.equal(liveVoiceOf("claire", voices), "coral");
+  assert.equal(liveVoiceOf("james", voices), "ash");
+});
+
 test("the live prompt has no start-language line when the learner picked none", () => {
   const live = buildLiveTutorInstructions({
     allowAsking: false,
@@ -246,7 +269,7 @@ test("starting a live lesson is refused while the live mode is switched off", as
     repository,
     pageLoader([waterPage]),
     service,
-    { default: "cedar", female: "coral" },
+    { default: "cedar", female: "coral", male: "ash" },
     silent
   );
   await assert.rejects(
@@ -263,7 +286,7 @@ test("a live lesson loads the chosen pages and picks the teacher's voice", async
     repository,
     loader,
     service,
-    { default: "cedar", female: "coral" },
+    { default: "cedar", female: "coral", male: "ash" },
     silent
   );
 
@@ -289,7 +312,7 @@ test("a live lesson for an unknown document is refused", async () => {
     repository,
     pageLoader([waterPage]),
     service,
-    { default: "cedar", female: "coral" },
+    { default: "cedar", female: "coral", male: "ash" },
     silent
   );
   await assert.rejects(
@@ -512,7 +535,7 @@ test("the avatar and the lesson meet in one private room with separate passes", 
       asked = JSON.parse(String(init.body));
       return new Response(JSON.stringify({ id: "avrt_1", status: "active" }), { status: 201 });
     }) as typeof fetch,
-    () => new HiggsAvatarSessionService(roomSettings).createSession()
+    () => new HiggsAvatarSessionService(roomSettings).createSession("video")
   );
   assert.ok("room" in session);
   const lessonPass = jwt.verify(session.room.token, roomSettings.LIVEKIT_API_SECRET) as Record<string, any>;
@@ -537,6 +560,21 @@ test("the avatar and the lesson meet in one private room with separate passes", 
       departureTimeout: 10
     });
   }
+});
+
+test("each video teacher arrives with their own face", async () => {
+  const faces: string[] = [];
+  const service = new HiggsAvatarSessionService(roomSettings);
+  await withFetch(
+    (async (_url: unknown, init: RequestInit) => {
+      faces.push(JSON.parse(String(init.body)).avatar_id);
+      return new Response(JSON.stringify({ id: "avrt_1" }), { status: 201 });
+    }) as typeof fetch,
+    async () => {
+      for (const teacher of VIDEO_TEACHERS) await service.createSession(teacher);
+    }
+  );
+  assert.deepEqual(faces, ["face-2", "builtin_claire_v1", "builtin_james_v1"]);
 });
 
 test("releasing an avatar that already left is not an error", async () => {
@@ -570,4 +608,19 @@ test("a video teacher session hands the page its token", async () => {
   const on = { enabled: true, createSession: async () => ({ sessionToken: "token-1" }) };
   const useCase = new StartAvatarSessionUseCase(on, { enabled: true }, silent);
   assert.deepEqual(await useCase.execute({ userId: "user-1" }), { sessionToken: "token-1" });
+});
+
+test("the picked video teacher is the one who is started", async () => {
+  const started: VideoTeacher[] = [];
+  const service = {
+    enabled: true,
+    createSession: async (teacher: VideoTeacher) => {
+      started.push(teacher);
+      return { sessionToken: "token-1" };
+    }
+  };
+  const useCase = new StartAvatarSessionUseCase(service, { enabled: true }, silent);
+  await useCase.execute({ userId: "user-1" });
+  await useCase.execute({ userId: "user-1", teacher: "james" });
+  assert.deepEqual(started, ["video", "james"]);
 });
