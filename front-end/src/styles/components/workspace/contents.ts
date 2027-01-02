@@ -30,19 +30,12 @@ export const scrim =
   "absolute inset-0 cursor-default bg-[oklch(0.18_0.03_277_/_0.38)] animate-modal-fade";
 
 export const drawer =
-  "absolute inset-y-0 start-0 flex w-[min(380px,90%)] flex-col border-e-2 border-night bg-paper-strong shadow-[10px_0_40px_oklch(0.18_0.03_277_/_0.28)] animate-drawer-in max-[919px]:pb-[calc(env(safe-area-inset-bottom)+136px)]";
+  "absolute inset-y-0 start-0 flex w-[min(380px,90%)] flex-col border-e-2 border-night bg-paper-strong shadow-[10px_0_40px_oklch(0.18_0.03_277_/_0.28)] animate-drawer-in pb-[calc(env(safe-area-inset-bottom)+136px)]";
 
 export const drawerHead = "flex shrink-0 items-center gap-2.5 px-4 pb-3 pt-4";
 
 export const drawerFoot =
   "flex shrink-0 items-center gap-1.5 border-t border-line px-4 py-2.5 text-[0.76rem] leading-snug text-muted";
-
-export const tabs = "inline-flex self-start rounded-xl border-2 border-night bg-paper p-0.5";
-
-export const tab =
-  "min-h-9 rounded-[9px] px-3.5 text-[0.8rem] font-bold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
-
-export const tabActive = "bg-sun text-night";
 
 export const dialogContents =
   "flex max-h-[42vh] min-h-[160px] flex-col rounded-xl border border-line bg-paper-strong pt-2";

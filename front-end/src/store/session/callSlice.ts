@@ -7,13 +7,17 @@ import {
   PRESENCE_PROMPT
 } from "@/lib/constants";
 import i18n from "@/i18n";
+import { enterFullscreen } from "@/lib/fullscreen";
+import { routeAround, withBookmark } from "@/lib/lessonRoute";
 import { videoTeacherChosen } from "@/lib/teacherVideo";
 import { prepareLessonPages } from "@/services/documentsApi";
 import { useChatStore } from "../chatStore";
 import { useDocumentStore } from "../documentStore";
 import { lessonEngine } from "../lessonEngine";
+import { describeOpenBook } from "../lessonPlace";
 import { lessonStage } from "../lessonStage";
 import { liveLesson } from "../liveLesson";
+import { useOutlineStore } from "../outlineStore";
 import { useSpeechStore } from "../speechStore";
 import { useVoiceStore } from "../voiceStore";
 import { haltCall } from "./teardown";
@@ -54,13 +58,15 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
       });
   };
 
-  const showPageDialog = (draft: number[] | null): void => {
-    if (!get().callMode) {
-      useChatStore.getState().abort();
-      useSpeechStore.getState().stopSpeaking();
-    }
-    set({ pageDialogOpen: true, pageDialogDraft: draft });
-    prewarmListening();
+  const bookmarked = (page: number): Record<string, number> => {
+    const documentId = useDocumentStore.getState().loadedDocument?.document.id;
+    return documentId ? withBookmark(get().lessonBookmarks, documentId, page) : get().lessonBookmarks;
+  };
+
+  const routeFor = (pages: number[]) => {
+    const loaded = useDocumentStore.getState().loadedDocument;
+    if (!loaded) return null;
+    return routeAround(useOutlineStore.getState().entries, Math.min(...pages), loaded.document.pageCount);
   };
 
   const prepareAndProceed = async (): Promise<void> => {
@@ -115,6 +121,8 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
     duplexCall: false,
     hasIntroduced: false,
     selectedPages: [1],
+    lessonRoute: null,
+    lessonBookmarks: {},
     pageDialogOpen: false,
     pageDialogDraft: null,
     preparingPages: false,
@@ -122,26 +130,6 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
     teacherAsks: true,
     silentRounds: 0,
     awaitingPresence: false,
-
-    toggleTeacherAsks: () => {
-      const next = !get().teacherAsks;
-      set({ teacherAsks: next });
-      if (!get().callMode) return;
-
-      set({ silentRounds: 0, awaitingPresence: false });
-      if (get().liveCall) {
-        lessonEngine().restart("settings");
-        return;
-      }
-      if (useChatStore.getState().isStreaming) return;
-
-      if (next) {
-        void useVoiceStore.getState().start();
-      } else {
-        useVoiceStore.getState().stop();
-        get().maybeContinueCall();
-      }
-    },
 
     handleVoiceTranscript: (transcript, asksForHelp = false) => {
       const trimmed = transcript.trim();
@@ -234,9 +222,14 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
       prewarmListening();
     },
 
-    openPageDialog: () => showPageDialog(null),
-
-    openPageDialogFor: (pages) => showPageDialog(pages),
+    openPageDialogFor: (pages) => {
+      if (!get().callMode) {
+        useChatStore.getState().abort();
+        useSpeechStore.getState().stopSpeaking();
+      }
+      set({ pageDialogOpen: true, pageDialogDraft: pages });
+      prewarmListening();
+    },
 
     closePageDialog: () => {
       if (!get().pageDialogOpen) return;
@@ -246,12 +239,20 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
 
     warmTeacherVideoForDialog,
 
-    submitPageSelection: async (pages) => {
+    showLessonPart: (pages, route) =>
+      set({ selectedPages: pages, lessonRoute: route, lessonBookmarks: bookmarked(Math.min(...pages)) }),
+
+    bookmarkLesson: (page) => set({ lessonBookmarks: bookmarked(page) }),
+
+    submitPageSelection: async (pages, route) => {
       const cleaned = pages.length > 0 ? pages : [1];
       const updating = get().callMode;
-      set({ selectedPages: cleaned, pageDialogOpen: false, prepareError: null, micProblem: null });
+      set({ pageDialogOpen: false, prepareError: null, micProblem: null });
+      get().showLessonPart(cleaned, route ?? routeFor(cleaned));
+      describeOpenBook();
 
       if (!updating) {
+        enterFullscreen();
         useSpeechStore.getState().unlockAudio();
         lessonStage.unlock();
         const documentId = useDocumentStore.getState().loadedDocument?.document.id;

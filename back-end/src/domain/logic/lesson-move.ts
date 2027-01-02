@@ -7,7 +7,7 @@ export interface ChosenMove {
   readonly show?: unknown;
 }
 
-const KINDS: ReadonlySet<string> = new Set<LessonMoveKind>(["next", "step", "draw", "end", "reply"]);
+const KINDS: ReadonlySet<string> = new Set<LessonMoveKind>(["next", "step", "draw", "go", "end", "reply"]);
 
 const SIMPLE = (kind: LessonMoveKind): LessonMove => ({ kind, step: null, idea: "", show: "" });
 
@@ -25,6 +25,10 @@ export function lessonMoveFrom(chosen: ChosenMove, stepCount: number): LessonMov
     const idea = textOf(chosen.idea);
     const show = textOf(chosen.show) || idea;
     return idea ? { kind, step: null, idea, show } : SIMPLE("reply");
+  }
+  if (kind === "go") {
+    const idea = textOf(chosen.idea);
+    return idea ? { ...SIMPLE("go"), idea } : SIMPLE("reply");
   }
   return SIMPLE(kind);
 }

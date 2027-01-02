@@ -3,15 +3,8 @@ import { persist } from "zustand/middleware";
 import { createUiSlice } from "./session/uiSlice";
 import { createCallSlice } from "./session/callSlice";
 import { createDocumentSessionSlice } from "./session/documentSlice";
+import { PREFS_VERSION, upgradedPrefs } from "./session/savedPrefs";
 import type { SessionStore } from "./session/types";
-
-const PREFS_VERSION = 1;
-
-function videoTeacherAsDefault(saved: unknown): unknown {
-  if (typeof saved !== "object" || saved === null) return saved;
-  const prefs = saved as { teacherLook?: unknown };
-  return prefs.teacherLook === "classic" ? saved : { ...prefs, teacherOnVideo: true };
-}
 
 export type { SessionStore } from "./session/types";
 
@@ -25,7 +18,7 @@ export const useSessionStore = create<SessionStore>()(
     {
       name: "session-ui-prefs",
       version: PREFS_VERSION,
-      migrate: (saved, version) => (version < PREFS_VERSION ? videoTeacherAsDefault(saved) : saved),
+      migrate: upgradedPrefs,
       partialize: (s) => ({
         showTranscript: s.showTranscript,
         showCaption: s.showCaption,
@@ -39,7 +32,7 @@ export const useSessionStore = create<SessionStore>()(
         duplexAvailable: s.duplexAvailable,
         brainModels: s.brainModels,
         brainModel: s.brainModel,
-        teacherAsks: s.teacherAsks
+        lessonBookmarks: s.lessonBookmarks
       })
     }
   )

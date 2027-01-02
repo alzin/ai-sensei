@@ -3,8 +3,11 @@ import { test } from "node:test";
 import {
   lastWords,
   lessonSoFar,
+  nextPagesPrompt,
   pagesChangedPrompt,
+  placeOpenedPrompt,
   reconnectedPrompt,
+  resumedPrompt,
   settingsChangedPrompt
 } from "@/lib/liveRestartPrompt";
 
@@ -19,6 +22,19 @@ test("after a page change the teacher is told she already has the text", () => {
   assert.match(prompt, /covers page 7\./);
   assert.match(prompt, /LESSON MATERIAL in your instructions/);
   assert.match(prompt, /do not ask me for it/);
+});
+
+test("when the teacher turns the pages she carries on without a greeting", () => {
+  const prompt = nextPagesPrompt([8, 9, 10]);
+  assert.match(prompt, /moved on to the next pages of the book: pages 8, 9, 10\./);
+  assert.match(prompt, /without a greeting and without going back over the earlier pages/);
+  assert.match(prompt, /Begin with page 8\.$/);
+});
+
+test("after a jump the teacher is told which part of the book is open", () => {
+  assert.match(placeOpenedPrompt([20, 21], "Tides"), /^"Tides" is open now, as I asked\./);
+  assert.match(placeOpenedPrompt([20, 21], ""), /^The part of the book I asked for is open now/);
+  assert.match(placeOpenedPrompt([20, 21], "Tides"), /Begin with page 20\.$/);
 });
 
 test("after a settings change the teacher carries on from the page on screen", () => {
@@ -48,6 +64,20 @@ test("hidden prompts and old questions are not passed on as the learner's last w
   assert.equal(lessonSoFar(afterMore).learnerSaid, "");
   assert.equal(lessonSoFar(TIDE_LESSON.slice(0, 2)).learnerSaid, "");
   assert.deepEqual(lessonSoFar([]), { teacherSaid: "", learnerSaid: "" });
+});
+
+test("after a long pause the teacher welcomes the learner back and picks up where she stopped", () => {
+  const prompt = resumedPrompt({
+    ...lessonSoFar(TIDE_LESSON),
+    pages: [3, 2],
+    onBoard: ["How tides form"]
+  });
+  assert.match(prompt, /^I paused the lesson for a while and I am back now\./);
+  assert.match(prompt, /covers pages 2, 3\./);
+  assert.match(prompt, /do not draw these again: "How tides form"\./);
+  assert.match(prompt, /My last words to you were: "Why twice\?"/);
+  assert.match(prompt, /carry on from where you stopped\.$/);
+  assert.doesNotMatch(prompt, /call dropped/);
 });
 
 test("only the end of a long explanation is kept", () => {

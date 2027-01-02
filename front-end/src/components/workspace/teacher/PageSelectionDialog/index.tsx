@@ -1,24 +1,43 @@
-import { BookOpen, Check, Phone, X } from "lucide-react";
-import { useState } from "react";
+import { BookOpen, Check, History, Phone, X } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { VoiceGuideBubble } from "@/components/guide/VoiceGuideBubble";
 import { ContentsList } from "@/components/workspace/contents/ContentsList";
 import { useEscapeKey } from "@/hooks/useEscapeKey";
-import { MAX_LESSON_PAGES } from "@/lib/constants";
-import { currentEntryIndex, sectionIndexForPages, sectionLastPage, sectionPages } from "@/lib/documentOutline";
-import { normalizePageSelection, pageStatus } from "@/lib/pageSelection";
+import { currentEntryIndex, sectionIndexForPages } from "@/lib/documentOutline";
+import {
+  chapterIndexes,
+  firstChapterToTeach,
+  partFrom,
+  placeAt,
+  placeOfEntry,
+  type LessonPlace,
+  type LessonRoute
+} from "@/lib/lessonRoute";
 import { cx, ui } from "@/lib/uiClasses";
+import { useDocumentStore } from "@/store/documentStore";
+import { describeOpenBook } from "@/store/lessonPlace";
 import { useOutlineStore } from "@/store/outlineStore";
 import { useSessionStore } from "@/store/sessionStore";
-import { dialogContents, tab, tabActive, tabs } from "@/styles/components/workspace/contents";
-import { counter, fade, grid, iconOverride, scrollBody } from "@/styles/components/workspace/teacher/pageSelectionDialog";
+import { dialogContents } from "@/styles/components/workspace/contents";
+import {
+  counter,
+  iconOverride,
+  pageField,
+  pageRow,
+  quietNote,
+  scrollBody,
+  sectionLabel,
+  teacherCard,
+  teacherCardActive,
+  teacherCardIdle
+} from "@/styles/components/workspace/teacher/pageSelectionDialog";
 import type { ExtractionState } from "@/types";
-import { parsePageDialogCommand, toGuideLanguage } from "@/voice-guide/commands";
+import { parsePageDialogCommand, toGuideLanguage, type PageDialogCommand } from "@/voice-guide/commands";
 import { useGuideStep } from "@/voice-guide/useGuideStep";
-import { ExtractionProgressRow } from "./ExtractionProgressRow";
 import { BrainPicker } from "./BrainPicker";
+import { ExtractionProgressRow } from "./ExtractionProgressRow";
 import { LessonModePicker } from "./LessonModePicker";
-import { PageButton } from "./PageButton";
 import { TeacherPicker } from "./TeacherPicker";
 
 interface PageSelectionDialogProps {
@@ -26,12 +45,13 @@ interface PageSelectionDialogProps {
   selectedPages: number[];
   callMode: boolean;
   extraction?: ExtractionState;
-  onConfirm: (pages: number[]) => void;
+  onConfirm: (pages: number[], route: LessonRoute) => void;
   onCancel: () => void;
 }
 
-type PickerView = "contents" | "pages";
-const PICKER_VIEWS: PickerView[] = ["contents", "pages"];
+type Start = { from: "contents"; entry: number } | { from: "bookmark" | "page"; page: number };
+
+const START_PAGE_FIELD_ID = "lesson-start-page";
 
 export function PageSelectionDialog({
   pageCount,
@@ -41,61 +61,82 @@ export function PageSelectionDialog({
   onConfirm,
   onCancel
 }: PageSelectionDialogProps) {
-
   const { t, i18n } = useTranslation();
   const draft = useSessionStore((s) => s.pageDialogDraft);
   const outline = useOutlineStore((s) => s.entries);
-  const [chosen, setChosen] = useState<number[]>(() => normalizePageSelection(draft ?? selectedPages, pageCount));
-  const [pickedView, setPickedView] = useState<PickerView | null>(null);
-  const view = pickedView ?? (outline.length > 0 ? "contents" : "pages");
+  const contentsLookedFor = useOutlineStore((s) => s.source !== null);
+  const bookmark = useSessionStore((s) => {
+    const documentId = useDocumentStore.getState().loadedDocument?.document.id;
+    return documentId ? (s.lessonBookmarks[documentId] ?? 0) : 0;
+  });
+  const canContinue = bookmark > 0 && !callMode;
+  const chapters = chapterIndexes(outline);
+
+  const suggestedStart = (): Start => {
+    if (draft && draft.length > 0) {
+      const entry = sectionIndexForPages(outline, draft, pageCount);
+      return entry >= 0 ? { from: "contents", entry } : { from: "page", page: draft[0]! };
+    }
+    if (canContinue) return { from: "bookmark", page: bookmark };
+    if (!callMode && chapters.length > 0) return { from: "contents", entry: firstChapterToTeach(outline) };
+    return { from: "page", page: selectedPages[0] ?? 1 };
+  };
+
+  const placeOf = (start: Start): LessonPlace =>
+    start.from === "contents" && outline[start.entry]
+      ? placeOfEntry(outline, start.entry, pageCount)
+      : placeAt(outline, start.from === "contents" ? 1 : start.page, pageCount);
+
+  const [chosen, setChosen] = useState<Start | null>(null);
+  const [typedPage, setTypedPage] = useState<string | null>(null);
+  const start = chosen ?? suggestedStart();
+  const place = placeOf(start);
+  const markedEntry = start.from === "contents" ? start.entry : currentEntryIndex(outline, place.page);
+  const showProgress = extraction !== undefined && !extraction.done;
 
   useEscapeKey(onCancel);
 
-  const selected = chosen;
+  useEffect(() => {
+    if (contentsLookedFor) describeOpenBook();
+  }, [contentsLookedFor, outline.length]);
 
-  const atLimit = selected.length >= MAX_LESSON_PAGES;
-  const pages = Array.from({ length: pageCount }, (_, i) => i + 1);
-  const showProgress = extraction !== undefined && !extraction.done;
-
-  const toggle = (page: number) => {
-    setChosen(() => {
-      if (selected.includes(page)) return selected.filter((p) => p !== page);
-      if (selected.length >= MAX_LESSON_PAGES) return selected;
-      return [...selected, page].sort((a, b) => a - b);
-    });
+  const choose = (next: Start) => {
+    setChosen(next);
+    setTypedPage(null);
   };
 
-  const pickSection = (index: number) => setChosen(sectionPages(outline, index, pageCount));
+  const typePage = (text: string) => {
+    setTypedPage(text);
+    const page = Number(text);
+    if (Number.isInteger(page) && page >= 1 && page <= pageCount) setChosen({ from: "page", page });
+  };
 
-  const pickedSection = sectionIndexForPages(outline, selected, pageCount);
-  const sectionEnd = pickedSection >= 0 ? sectionLastPage(outline, pickedSection, pageCount) : 0;
-  const sectionCutShort = sectionEnd > (selected[selected.length - 1] ?? 0);
-  const markedEntry = pickedSection >= 0 ? pickedSection : currentEntryIndex(outline, selected[0] ?? 0);
-  const showContents = view === "contents";
+  const confirm = (chosen: Start) => {
+    const { route, page } = placeOf(chosen);
+    onConfirm(partFrom(route, page), route);
+  };
 
-  const confirm = () => onConfirm(selected.length > 0 ? selected : [1]);
+  const spokenStart = (command: Exclude<PageDialogCommand, { kind: "cancel" }>): Start => {
+    if (command.kind === "pages") return { from: "page", page: command.pages[0]! };
+    if (command.kind === "chapter") return { from: "contents", entry: chapters[command.index]! };
+    if (command.kind === "continue" && canContinue) return { from: "bookmark", page: bookmark };
+    return start;
+  };
 
   const guideLanguage = toGuideLanguage(i18n.resolvedLanguage ?? i18n.language);
   useGuideStep({
     active: !callMode,
     line: "pickPages",
     onHeard: (transcripts) => {
-      const command = parsePageDialogCommand(transcripts, guideLanguage, pageCount);
+      const titles = chapters.map((index) => outline[index]!.title);
+      const command = parsePageDialogCommand(transcripts, guideLanguage, pageCount, titles);
       if (!command) return null;
       if (command.kind === "cancel") return { then: onCancel };
-      const pages = command.kind === "pages" ? command.pages : selected.length > 0 ? selected : [1];
-      if (command.kind === "pages") setChosen(pages);
-      return { say: "starting", then: () => onConfirm(pages) };
+      const heard = spokenStart(command);
+      choose(heard);
+      return { say: "starting", then: () => confirm(heard) };
     }
   });
-
-  const titleFor = (page: number, status: ReturnType<typeof pageStatus>, active: boolean) => {
-    if (status === "extracting") return t("dialogs.pages.pageExtracting", { page });
-    if (!active && atLimit) return t("dialogs.pages.pageAtMost", { max: MAX_LESSON_PAGES });
-    if (status === "unread") return t("dialogs.pages.pageUnread", { page });
-    if (status === "failed") return t("dialogs.pages.pageFailed");
-    return t("dialogs.pages.pageLabel", { page });
-  };
 
   return (
     <div className={ui.modalBackdrop} onClick={onCancel}>
@@ -116,7 +157,7 @@ export function PageSelectionDialog({
               {t("dialogs.pages.title")}
             </h3>
             <p id="pages-body" className={cx(ui.modalBody, "text-[0.8rem]! leading-snug!")}>
-              {t("dialogs.pages.body", { max: MAX_LESSON_PAGES })}
+              {t("dialogs.pages.body")}
             </p>
           </div>
         </div>
@@ -124,76 +165,70 @@ export function PageSelectionDialog({
         <div className={scrollBody}>
           <VoiceGuideBubble />
 
-          {showProgress ? (
-            <ExtractionProgressRow />
-          ) : null}
+          {showProgress ? <ExtractionProgressRow /> : null}
 
-          <div className={counter} aria-live="polite">
-            <span>
-              {t("dialogs.pages.selected", { count: selected.length, max: MAX_LESSON_PAGES })}
-            </span>
-            {selected.length > 0 ? (
-              <span className="font-medium text-muted">
-                {t("dialogs.pages.teaching", { pages: selected.join(", ") })}
+          {canContinue ? (
+            <button
+              type="button"
+              aria-pressed={start.from === "bookmark"}
+              onClick={() => choose({ from: "bookmark", page: bookmark })}
+              className={cx(teacherCard, "ps-3", start.from === "bookmark" ? teacherCardActive : teacherCardIdle)}
+            >
+              <History size={18} className="shrink-0" aria-hidden />
+              <span className="flex min-w-0 flex-col text-start">
+                <span className="text-[0.88rem] font-extrabold leading-tight">
+                  {t("dialogs.pages.continueFrom", { page: bookmark })}
+                </span>
+                <span className="text-[0.72rem] font-medium leading-tight opacity-80">
+                  {t("dialogs.pages.continueHint")}
+                </span>
               </span>
-            ) : null}
-          </div>
-
-          {sectionCutShort ? (
-            <p className="m-0 text-[0.78rem] leading-snug text-muted" role="status">
-              {t("dialogs.pages.sectionLonger", { end: sectionEnd, max: MAX_LESSON_PAGES })}
-            </p>
+              {start.from === "bookmark" ? <Check size={14} className="absolute end-1.5 top-1.5" aria-hidden /> : null}
+            </button>
           ) : null}
 
           {outline.length > 0 ? (
-            <div className={tabs} role="tablist" aria-label={t("dialogs.pages.pickBy")}>
-              {PICKER_VIEWS.map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  role="tab"
-                  aria-selected={view === option}
-                  className={cx(tab, view === option && tabActive)}
-                  onClick={() => setPickedView(option)}
-                >
-                  {t(option === "contents" ? "dialogs.pages.byContents" : "dialogs.pages.byNumbers")}
-                </button>
-              ))}
+            <div className="flex flex-col gap-1.5">
+              <span className={sectionLabel}>{t("dialogs.pages.chapters")}</span>
+              <div className={dialogContents}>
+                <ContentsList
+                  entries={outline}
+                  currentIndex={markedEntry}
+                  onPick={(entry) => choose({ from: "contents", entry })}
+                />
+              </div>
             </div>
-          ) : null}
+          ) : (
+            <p className={quietNote} role="status">
+              {t(contentsLookedFor ? "dialogs.pages.noContents" : "dialogs.pages.findingChapters")}
+            </p>
+          )}
 
-          {showContents ? (
-            <div className={dialogContents}>
-              <ContentsList
-                entries={outline}
-                currentIndex={markedEntry}
-                onPick={pickSection}
-              />
-            </div>
-          ) : null}
-
-          <div className={cx("relative -mx-1 flex min-h-[96px] shrink! flex-col", showContents && "hidden")}>
-            <div className={grid}>
-              {pages.map((page) => {
-                const status = pageStatus(page, extraction);
-                const active = selected.includes(page);
-                return (
-                  <PageButton
-                    key={page}
-                    page={page}
-                    status={status}
-                    active={active}
-                    disabled={!active && atLimit}
-                    label={t("dialogs.pages.pageLabel", { page })}
-                    title={titleFor(page, status, active)}
-                    onToggle={toggle}
-                  />
-                );
-              })}
-            </div>
-
-            <div className={fade} aria-hidden />
+          <div className={pageRow}>
+            <label htmlFor={START_PAGE_FIELD_ID}>
+              {t(outline.length > 0 ? "dialogs.pages.orStartOnPage" : "dialogs.pages.startOnPage")}
+            </label>
+            <input
+              id={START_PAGE_FIELD_ID}
+              className={pageField}
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={pageCount}
+              value={typedPage ?? String(place.page)}
+              onChange={(event) => typePage(event.target.value)}
+            />
+            <span className="font-medium text-muted">{t("dialogs.pages.ofPages", { count: pageCount })}</span>
           </div>
+
+          {outline.length > 0 ? (
+            <div className={counter} aria-live="polite">
+              <span>{t("dialogs.pages.startsAt", { page: place.page })}</span>
+              {place.route.title ? (
+                <span className="min-w-0 truncate ps-3 font-medium text-muted">{place.route.title}</span>
+              ) : null}
+            </div>
+          ) : null}
 
           <TeacherPicker />
 
@@ -207,13 +242,7 @@ export function PageSelectionDialog({
             <X size={16} aria-hidden />
             {t("common.cancel")}
           </button>
-          <button
-            className={cx(ui.button, ui.buttonPrimary)}
-            type="button"
-            onClick={confirm}
-            disabled={selected.length === 0}
-            autoFocus
-          >
+          <button className={cx(ui.button, ui.buttonPrimary)} type="button" onClick={() => confirm(start)} autoFocus>
             {callMode ? <Check size={16} aria-hidden /> : <Phone size={16} aria-hidden />}
             {callMode ? t("dialogs.pages.updatePages") : t("dialogs.pages.startLesson")}
           </button>

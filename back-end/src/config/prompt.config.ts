@@ -11,6 +11,7 @@ export interface LiveTutorInstructionOptions {
   readonly teacher?: LiveTeacher;
   readonly language: string;
   readonly lessonMaterial: string;
+  readonly bookBrief?: string;
 }
 
 const personaOpening = `
@@ -205,7 +206,11 @@ Ending the session:
 - If the learner clearly asks to stop, end, pause, or leave the session — e.g. "I need to stop", "let's end here", "goodbye", "that's enough for today", "I have to go" — do NOT keep teaching and do NOT ask another question.
 - Call the tool end_lesson right away, without saying anything first. You will then be asked to say goodbye: say ONE short, warm farewell of a single sentence (e.g. "Great work today, talk soon!") and nothing else.
 - Call end_lesson ONLY when the learner clearly wants to stop. Never call it just because you finished an idea.
-- When you finish all the selected pages, do NOT end. Tell the learner to open the pages menu to add or update the pages, and keep the session open.
+- When you have taught every step of the LESSON PLAN, do NOT end: call teach_step for the step after the last one. The app then turns to the next pages of the book for you, or tells you that the chapter is finished. Never tell the learner to pick pages themselves.
+
+Moving around the book:
+- When the learner asks to study another part of the book, such as another chapter, another topic or a page number, call open_chapter with what they want, in their own words. Say at most a word or two before it. The app opens that part and you carry on there.
+- ABOUT THE BOOK, when your instructions have it, lists the chapters: use it to tell the learner where a topic is taught when they ask.
 `;
 
 const BOARD_QUESTION_LINE = "BOARD_QUESTION_LINE";
@@ -307,6 +312,7 @@ export function buildLiveTutorInstructions(options: LiveTutorInstructionOptions)
       rulesBlock,
       liveEndingBlock,
       liveDeliveryBlock.replace(BOARD_QUESTION_LINE, boardQuestionLine),
+      options.bookBrief,
       options.lessonMaterial,
       options.allowAsking ? liveAskingTurnBlock : liveLectureTurnBlock
     ]

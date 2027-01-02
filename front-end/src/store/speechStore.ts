@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { SpeechEngine } from "@/services/speech";
 import type { SpeechCaption, SpeechSession } from "@/types";
 import { lessonEngine } from "./lessonEngine";
+import { cancelLessonRest, restLessonIfPauseLasts } from "./lessonRest";
 
 interface SpeechStore {
   isSpeaking: boolean;
@@ -45,9 +46,12 @@ export const useSpeechStore = create<SpeechStore>((set, get) => {
       engine.setPaused(next);
       set({ agentPaused: next });
       lessonEngine().setPaused(next);
+      if (next) restLessonIfPauseLasts(() => lessonEngine().rest());
+      else cancelLessonRest();
     },
 
     resetPaused: () => {
+      cancelLessonRest();
       if (get().agentPaused) set({ agentPaused: false });
       engine.setPaused(false);
     }

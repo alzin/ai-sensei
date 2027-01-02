@@ -143,8 +143,32 @@ export function joinedSpeech(said: string, next: string): string {
   return needsSpace ? `${said} ${next}` : said + next;
 }
 
-export const PAGES_DONE_WORDS =
-  "That was the last idea on these pages. These pages are done: the learner can open the pages menu to add more.";
+export const NEXT_PAGES_WORDS = "That was the last idea on these pages. Now we turn to the next pages.";
+export const PLACE_NOT_FOUND_CONTEXT =
+  "The part of the book the learner asked for could not be found in its contents. Tell them so in one short sentence and ask them to name the chapter, the topic or the page number another way.";
+export const PAGES_NOT_OPENED_CONTEXT =
+  "The next pages could not be opened just now. Tell the learner so in one short sentence and ask whether to try again.";
+
+function named(title: string, otherwise: string): string {
+  return title ? `"${title}"` : otherwise;
+}
+
+export function chapterDoneWords(finished: string, next: string | null): string {
+  const done = `That was the last idea of ${named(finished, "this part of the book")}.`;
+  if (next === null) {
+    return withinAppendBudget(`${done} That is the end of the book. Well done! Would you like to look at anything again?`);
+  }
+  return withinAppendBudget(`${done} Next in the book comes ${named(next, "the next part")}. Shall we go on to it?`);
+}
+
+export function openingPlaceWords(title: string, page: number): string {
+  return withinAppendBudget(`Now we open ${named(title, `page ${page}`)}.`);
+}
+
+export function partTopicWords(topic: string): string {
+  return withinAppendBudget(`These pages are about: ${topic}`);
+}
+
 export const GOODBYE_WORDS = "Say one short, warm goodbye sentence and nothing else.";
 export const NOTHING_NEW_CONTEXT =
   "Nothing new goes on the board for this. The learner's last message is yours to answer in words, from the drawing on the board and their pages.";

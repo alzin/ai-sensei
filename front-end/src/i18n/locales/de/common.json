@@ -1,13 +1,7 @@
 {
   "common": {
     "cancel": "Abbrechen",
-    "on": "AN",
-    "off": "AUS",
-    "fullscreen": "Vollbild",
-    "exitFullscreen": "Vollbild beenden",
     "transcript": "Transkript",
-    "teachingPages": "Unterrichtsseiten",
-    "restartLesson": "Lektion neu starten",
     "loading": "Wird geladen"
   },
   "language": {
@@ -137,11 +131,6 @@
       "body": "Dadurch wird „{{name}}“ dauerhaft aus deiner Bibliothek entfernt. Diese Aktion kann nicht rückgängig gemacht werden.",
       "confirm": "Löschen"
     },
-    "restart": {
-      "title": "Lektion neu starten?",
-      "body": "Dies löscht den aktuellen Chat und beginnt eine neue Sitzung von vorne. Diese Aktion kann nicht rückgängig gemacht werden.",
-      "confirm": "Löschen & neu starten"
-    },
     "mic": {
       "title": "Schalte dein Mikrofon ein",
       "body": "Dein Browser blockiert den Mikrofonzugriff, sodass die Sprachlektion dich nicht hören kann. Der Browser fragt nicht automatisch erneut – bitte aktiviere es in deinen Browsereinstellungen erneut:",
@@ -153,18 +142,20 @@
       "gotIt": "Verstanden"
     },
     "pages": {
-      "title": "Wähle deine Lektionsseiten",
-      "body": "Wähle bis zu {{max}} Seiten. Dein Lehrer erklärt sie eine nach der anderen, beginnend mit der ersten Seite, und prüft, ob du jede Idee verstanden hast, bevor es weitergeht.",
-      "selected": "{{count}} / {{max}} ausgewählt",
-      "teaching": "Unterrichtsseiten {{pages}}",
-      "pageLabel": "Seite {{page}}",
-      "pageAtMost": "Du kannst höchstens {{max}} Seiten auswählen",
-      "updatePages": "Seiten aktualisieren",
+      "title": "Wo fangen wir an?",
+      "body": "Wähle ein Kapitel oder mach dort weiter, wo du aufgehört hast. Dein Lehrer geht es in kleinen Abschnitten durch und blättert für dich um.",
+      "continueFrom": "Weiter ab Seite {{page}}",
+      "continueHint": "Dort hast du zuletzt aufgehört",
+      "chapters": "Kapitel",
+      "noContents": "Dieses Buch hat kein Inhaltsverzeichnis, deshalb geht dein Lehrer es der Reihe nach durch. Wähle die Startseite.",
+      "findingChapters": "Suche nach den Kapiteln dieses Buchs…",
+      "startOnPage": "Start auf Seite",
+      "orStartOnPage": "Oder starte auf Seite",
+      "ofPages": "von {{count}}",
+      "startsAt": "Beginnt auf Seite {{page}}",
+      "updatePages": "Dorthin gehen",
       "startLesson": "Lektion starten",
       "readingFirst": "Die ersten Seiten werden gelesen…",
-      "pageExtracting": "Seite {{page}} wird gelesen…",
-      "pageUnread": "Seite {{page}} – wird beim Start der Lektion gelesen",
-      "pageFailed": "Diese Seite konnte zuletzt nicht gelesen werden. Wähle sie, um es erneut zu versuchen.",
       "teacherTitle": "Dein Lehrer",
       "teacherClassic": "Hiro",
       "teacherClassicHint": "Die bekannte Comicfigur",
@@ -182,11 +173,7 @@
       "brainTitle": "Gehirn der Lehrkraft",
       "brainHint": "Das Modell, das die Stunde plant und jeden nächsten Schritt wählt",
       "liveUnavailable": "Live-Lektionen können gerade nicht starten. Bitte versuche es in ein paar Minuten noch einmal.",
-      "liveUnsupported": "Dieser Browser unterstützt keine Live-Lektionen. Bitte öffne AI Sensei in einem aktuellen Chrome, Edge, Safari oder Firefox.",
-      "pickBy": "So wählst du deine Seiten",
-      "byContents": "Inhalt",
-      "byNumbers": "Seitenzahlen",
-      "sectionLonger": "Dieser Abschnitt geht bis Seite {{end}}. Wir beginnen mit den ersten {{max}} Seiten."
+      "liveUnsupported": "Dieser Browser unterstützt keine Live-Lektionen. Bitte öffne AI Sensei in einem aktuellen Chrome, Edge, Safari oder Firefox."
     },
     "preparing": {
       "startTitle": "Deine Lektion wird vorbereitet",
@@ -228,9 +215,7 @@
     },
     "session": {
       "start": "Sitzung starten",
-      "end": "Sitzung beenden",
-      "startAria": "Sprachsitzung starten",
-      "endAria": "Sprachsitzung beenden"
+      "startAria": "Sprachsitzung starten"
     },
     "micMute": {
       "on": "Mikrofon stummschalten",
@@ -242,22 +227,9 @@
       "pauseAria": "Tutorstimme pausieren",
       "resumeAria": "Tutorstimme fortsetzen"
     },
-    "settings": {
-      "open": "Sitzungseinstellungen",
-      "close": "Einstellungen schließen"
-    },
-    "liveCaptions": "Live-Untertitel",
-    "teacherAsks": "Lehrer fragt"
-  },
-  "workspaceMenu": {
-    "menu": "Menü",
-    "lessonControls": "Lektionssteuerung",
-    "lessonControlsMenu": "Menü der Lektionssteuerung",
-    "captions": "Untertitel",
-    "menuAria": "Lektionssteuerung"
+    "liveCaptions": "Live-Untertitel"
   },
   "teacher": {
-    "title": "KI-Lehrer",
     "transcriptEmpty": "Noch kein Gespräch – dein Lektionstranskript erscheint hier.",
     "thinking": "Denkt nach",
     "micUnsupported": "Das Mikrofon wird in diesem Browser nicht unterstützt.",
@@ -279,17 +251,9 @@
     },
     "avatarLabel": "KI-Lehrer – zum Verschieben ziehen",
     "dragTitle": "Ziehen, um den Lehrer zu verschieben",
-    "videoJoining": "Emi kommt dazu …",
     "status": {
       "paused": "Pausiert",
-      "listeningNow": "Hört zu – sprich jetzt",
-      "cantHear": "Ich höre dich schlecht – geh näher ans Mikrofon oder tippe auf eine Antwort",
-      "transcribing": "Wird transkribiert …",
-      "thinkingDoc": "Denkt anhand des Dokuments nach …",
-      "speaking": "Spricht",
-      "onCall": "Im Gespräch",
-      "tapStart": "Tippe auf Anrufen, um deine Lektion zu starten",
-      "tapContinue": "Tippe auf Anrufen, um fortzufahren"
+      "cantHear": "Ich höre dich schlecht – geh näher ans Mikrofon oder tippe auf eine Antwort"
     },
     "unavailable": {
       "status": "Vorübergehendes Problem",
@@ -327,7 +291,6 @@
   "workspace": {
     "backToDocuments": "Zurück zu den Dokumenten",
     "documentBoard": "Dokument-Board",
-    "teacherCall": "Sprachanruf mit dem Lehrer",
     "loadingDocument": "Dokument wird geladen",
     "loadingHint": "Seiten werden abgerufen und das Board vorbereitet …",
     "openingDocument": "Dokument wird geöffnet",
@@ -385,7 +348,7 @@
       "libraryEmpty": "Willkommen! Tippe auf das Upload-Feld und wähle ein PDF. Ich bereite es vor, dann fangen wir an.",
       "libraryReturning": "Willkommen zurück! Sag „weiter“, um dein letztes Dokument zu öffnen, oder „hochladen“ für ein neues.",
       "tapUpload": "Gern. Tippe auf das Upload-Feld und wähle dein PDF.",
-      "pickPages": "Welche Seiten lernen wir heute? Sag zum Beispiel „Seiten eins bis drei“ oder tippe die Seiten an.",
+      "pickPages": "Wo fangen wir heute an? Sag ein Kapitel, eine Seitenzahl oder einfach „weiter“.",
       "starting": "Sehr gut. Fangen wir an.",
       "noMatch": "Entschuldige, das habe ich nicht verstanden. Sag es bitte noch einmal.",
       "useButtons": "Kein Problem. Du kannst auch die Schaltflächen benutzen."

@@ -16,6 +16,8 @@ export type LibraryCommand =
 
 export type PageDialogCommand =
   | { kind: "pages"; pages: number[] }
+  | { kind: "chapter"; index: number }
+  | { kind: "continue" }
   | { kind: "start" }
   | { kind: "cancel" };
 
@@ -56,6 +58,30 @@ const ALL_WORDS: Record<GuideLanguage, string[]> = {
 };
 
 const RANGE_WORDS = ["to", "through", "until", "bis", "から", "إلى", "الى", "حتى"];
+
+const CHAPTER_WORDS: Record<GuideLanguage, string[]> = {
+  en: ["chapter", "section", "unit", "lesson"],
+  de: ["kapitel", "abschnitt", "lektion"],
+  ja: ["章", "チャプター"],
+  ar: ["فصل", "الفصل", "باب", "الباب", "درس", "الدرس", "وحدة", "الوحدة"]
+};
+
+const PAGE_WORDS: Record<GuideLanguage, string[]> = {
+  en: ["page", "pages"],
+  de: ["seite", "seiten"],
+  ja: ["ページ", "頁"],
+  ar: ["صفحة", "الصفحة", "صفحات", "الصفحات"]
+};
+
+const RESUME_WORDS: Record<GuideLanguage, string[]> = {
+  en: ["continue", "resume", "carry"],
+  de: ["weiter", "weitermachen", "fortsetzen"],
+  ja: ["続け", "つづけ", "続き", "つづき"],
+  ar: ["تابع", "استمر", "أكمل", "اكمل", "واصل"]
+};
+
+const CHAPTER_TITLE_WORD_MIN_CHARS = 4;
+const CHAPTER_NUMBER_WITHIN_CHARS = 14;
 
 const KEYWORDS: Record<
   "continue" | "upload" | "start" | "cancel",
@@ -216,11 +242,56 @@ export function parseLibraryCommand(
   return null;
 }
 
+function numberAtTheStart(title: string): number {
+  const digits = clean(title).replace(/[一二三四五六七八九十]+/g, (run) => String(kanjiToNumber(run)));
+  const found = digits.match(new RegExp(`^\\D{0,${CHAPTER_NUMBER_WITHIN_CHARS}}(\\d+)`));
+  return found ? Number(found[1]) : 0;
+}
+
+function chapterByNumber(spoken: string, language: GuideLanguage, titles: readonly string[]): number {
+  const text = spellOutToDigits(clean(spoken), language);
+  if (!mentions(text, language, CHAPTER_WORDS[language])) return -1;
+  const number = Number(text.match(/\d+/)?.[0] ?? 0);
+  if (number < 1) return -1;
+  const numbered = titles.findIndex((title) => numberAtTheStart(title) === number);
+  if (numbered >= 0) return numbered;
+  return number <= titles.length ? number - 1 : -1;
+}
+
+function chapterByTitle(spoken: string, titles: readonly string[]): number {
+  const text = clean(spoken);
+  const said = new Set(words(text));
+  const scores = titles.map((title) => {
+    const cleaned = clean(title);
+    if (cleaned.length >= CHAPTER_TITLE_WORD_MIN_CHARS && text.includes(cleaned)) return 1;
+    const distinctive = words(cleaned).filter((word) => word.length >= CHAPTER_TITLE_WORD_MIN_CHARS);
+    if (distinctive.length === 0) return 0;
+    return distinctive.filter((word) => said.has(word)).length / distinctive.length;
+  });
+  const best = Math.max(0, ...scores);
+  if (best < 0.5 || scores.filter((score) => score === best).length > 1) return -1;
+  return scores.indexOf(best);
+}
+
 export function parsePageDialogCommand(
   transcripts: readonly string[],
   language: GuideLanguage,
-  pageCount: number
+  pageCount: number,
+  chapterTitles: readonly string[] = []
 ): PageDialogCommand | null {
+  for (const spoken of transcripts) {
+    const index = chapterByNumber(spoken, language, chapterTitles);
+    if (index >= 0) return { kind: "chapter", index };
+  }
+  for (const spoken of transcripts) {
+    if (!mentions(clean(spoken), language, PAGE_WORDS[language])) continue;
+    const pages = parsePages(spoken, language, pageCount);
+    if (pages.length > 0) return { kind: "pages", pages };
+  }
+  for (const spoken of transcripts) {
+    const index = chapterByTitle(spoken, chapterTitles);
+    if (index >= 0) return { kind: "chapter", index };
+  }
   for (const spoken of transcripts) {
     const pages = parsePages(spoken, language, pageCount);
     if (pages.length > 0) return { kind: "pages", pages };
@@ -228,6 +299,7 @@ export function parsePageDialogCommand(
   for (const spoken of transcripts) {
     const text = clean(spoken);
     if (mentions(text, language, KEYWORDS.cancel[language])) return { kind: "cancel" };
+    if (mentions(text, language, RESUME_WORDS[language])) return { kind: "continue" };
     if (mentions(text, language, KEYWORDS.start[language])) return { kind: "start" };
   }
   return null;

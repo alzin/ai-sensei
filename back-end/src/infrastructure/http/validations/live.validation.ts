@@ -1,8 +1,10 @@
 import type { RequestHandler } from "express";
 import { body, type ValidationChain } from "express-validator";
+import { BOOK_WANTED_MAX_CHARS } from "@/config/book-guide.config";
 import { MAX_LESSON_PAGES } from "@/config/constant.config";
 import { DUPLEX_OPENINGS } from "@/config/duplex-lesson.config";
 import { LESSON_PLAN_MAX_STEPS } from "@/config/lesson-plan.config";
+import { BOOK_CONTENTS_MAX_ENTRIES } from "@/domain/logic/book-contents";
 import { handleValidationErrors } from "./handle-validation-errors";
 
 const MAX_QUOTE_LENGTH = 600;
@@ -228,6 +230,33 @@ export const duplexMoveValidation: RequestHandler[] = [
     .isIn(["teacher", "learner"])
     .withMessage("A spoken line is the teacher's or the learner's."),
   planText("spoken.*.text", MAX_SPOKEN_LINE_LENGTH),
+  brain,
+  handleValidationErrors
+];
+
+const bookContents: ValidationChain[] = [
+  body("contents")
+    .customSanitizer((value) => (value === undefined ? [] : value))
+    .isArray({ max: BOOK_CONTENTS_MAX_ENTRIES })
+    .withMessage(`Send at most ${BOOK_CONTENTS_MAX_ENTRIES} lines of the contents.`),
+  body("contents.*.title").isString().withMessage("A contents line needs a title."),
+  body("contents.*.page")
+    .isInt({ min: 1 })
+    .withMessage("A contents line needs a page number.")
+    .toInt(),
+  body("contents.*.level")
+    .isInt({ min: 1 })
+    .withMessage("A contents line needs a level.")
+    .toInt()
+];
+
+export const bookOverviewValidation: RequestHandler[] = [documentId, ...bookContents, brain, handleValidationErrors];
+
+export const bookPlaceValidation: RequestHandler[] = [
+  documentId,
+  ...selectedPages,
+  ...bookContents,
+  planText("wanted", BOOK_WANTED_MAX_CHARS),
   brain,
   handleValidationErrors
 ];

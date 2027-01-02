@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import type { LessonRoute } from "@/lib/lessonRoute";
 import { LESSON_TEXT_OFFERED } from "@/lib/lessonText";
 import type { ChatMessage, ExtractionState, SpeechCaption } from "@/types";
 import { SessionControlBar } from "@/components/workspace/controls/SessionControlBar";
@@ -15,6 +17,10 @@ import { deriveOrbState } from "./TeacherPanel/status";
 import { useMicDialog } from "@/hooks/teacher/useMicDialog";
 import { useThinkingCue } from "@/hooks/teacher/useThinkingCue";
 import { useSpeechStore } from "@/store/speechStore";
+import { useVoiceStore } from "@/store/voiceStore";
+
+const hearingNote =
+  "pointer-events-none max-w-[min(440px,100%)] rounded-xl bg-[oklch(0.2_0.02_277/0.82)] px-3 py-1.5 text-center text-[0.8rem] font-semibold leading-snug text-white backdrop-blur-sm";
 
 interface CallOverlayProps {
   messages: ChatMessage[];
@@ -33,14 +39,9 @@ interface CallOverlayProps {
   extraction?: ExtractionState;
   showTranscript: boolean;
   showCaption: boolean;
-  onMicToggle: () => void;
-  onCallToggle: () => void | Promise<void>;
-  onClearChat: () => void;
-  onEditPages: () => void;
   onToggleTranscript: () => void;
-  onToggleCaption: () => void;
   onClosePageDialog: () => void;
-  onSubmitPageSelection: (pages: number[]) => void;
+  onSubmitPageSelection: (pages: number[], route?: LessonRoute) => void;
 }
 
 export function CallOverlay({
@@ -64,11 +65,13 @@ export function CallOverlay({
   onClosePageDialog,
   onSubmitPageSelection
 }: CallOverlayProps) {
+  const { t } = useTranslation();
   const micDialog = useMicDialog(micBlocked);
   const isPaused = useSpeechStore((s) => s.agentPaused);
   const isPreparing = useSpeechStore((s) => s.speechPending);
+  const hearingTrouble = useVoiceStore((s) => s.hearingTrouble);
 
-  const orbState = deriveOrbState({
+  const status = {
     isStreaming,
     isSpeaking,
     isListening,
@@ -76,21 +79,15 @@ export function CallOverlay({
     isPaused,
     callMode,
     isPreparing
-  });
-
-  const isThinking = useThinkingCue({
-    isStreaming,
-    isSpeaking,
-    isListening,
-    isTranscribing,
-    isPaused,
-    callMode,
-    isPreparing
-  });
+  };
+  const orbState = deriveOrbState(status);
+  const isThinking = useThinkingCue(status);
+  const paused = callMode && isPaused;
+  const cannotHear = callMode && isListening && hearingTrouble && !isPaused;
 
   return (
     <>
-      <FloatingTutor state={orbState} thinking={isThinking} />
+      <FloatingTutor state={orbState} thinking={isThinking} paused={paused} />
 
       <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex flex-col items-center gap-2 px-3 pb-[calc(env(safe-area-inset-bottom)+12px)]">
         {error ? <TutorRestingState variant="overlay" /> : null}
@@ -105,6 +102,12 @@ export function CallOverlay({
               onOpenHelp={() => micDialog.setOpen(true)}
             />
           </div>
+        ) : null}
+
+        {cannotHear ? (
+          <p className={hearingNote} role="status" aria-live="polite">
+            {t("teacher.status.cantHear")}
+          </p>
         ) : null}
 
         {showCaption && caption ? (

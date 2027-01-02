@@ -61,7 +61,7 @@ export interface LiveConfig {
   brains: string[];
 }
 
-export type DuplexOpening = "greeting" | "pages" | "settings" | "reconnect";
+export type DuplexOpening = "greeting" | "pages" | "settings" | "reconnect" | "resume" | "onward" | "jump";
 
 export interface DuplexSessionPayload extends LiveSessionPayload {
   opening: DuplexOpening;
@@ -85,7 +85,7 @@ export interface LessonMoveRequest {
 }
 
 export interface LessonMove {
-  kind: "next" | "step" | "draw" | "end" | "reply";
+  kind: "next" | "step" | "draw" | "go" | "end" | "reply";
   step: number | null;
   idea: string;
   show: string;

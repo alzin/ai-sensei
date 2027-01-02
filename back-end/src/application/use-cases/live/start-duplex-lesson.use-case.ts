@@ -1,3 +1,4 @@
+import type { BookOverviews } from "@/application/services/book-overviews";
 import type { LoadLessonPagesUseCase } from "@/application/use-cases/documents/load-lesson-pages.use-case";
 import type { LiveVoices } from "@/application/use-cases/live/start-live-lesson.use-case";
 import {
@@ -6,6 +7,7 @@ import {
   type DuplexOpening
 } from "@/config/duplex-lesson.config";
 import type { LiveTeacher } from "@/config/prompt.config";
+import { BOOK_WAIT_FOR_A_CALL_MS, bookBriefForVoice } from "@/config/book-guide.config";
 import { NotFoundError } from "@/domain/errors/app-error";
 import { buildLessonMaterial } from "@/domain/logic/lesson-material";
 import { normalizeLessonPages } from "@/domain/logic/lesson-page-selection";
@@ -30,7 +32,8 @@ export class StartDuplexLessonUseCase {
     private readonly loadLessonPages: Pick<LoadLessonPagesUseCase, "execute">,
     private readonly sessions: DuplexSessionService,
     private readonly voices: LiveVoices,
-    private readonly logger: Logger
+    private readonly logger: Logger,
+    private readonly books?: Pick<BookOverviews, "within">
   ) { }
 
   async execute(input: StartDuplexLessonInput): Promise<DuplexSessionAnswer> {
@@ -51,12 +54,14 @@ export class StartDuplexLessonUseCase {
       pageNumbers: selectedPages
     });
 
+    const book = await this.books?.within(input.userId, document.id, BOOK_WAIT_FOR_A_CALL_MS);
     const teacher = input.teacher ?? "classic";
     const instructions = buildDuplexTutorInstructions({
       allowAsking: input.teacherAsks ?? true,
       teacher,
       language: input.language,
-      lessonMaterial: buildLessonMaterial(pages, selectedPages)
+      lessonMaterial: buildLessonMaterial(pages, selectedPages),
+      bookBrief: bookBriefForVoice(book ?? null, selectedPages)
     });
 
     const answer = await this.sessions.connect({

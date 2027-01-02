@@ -1,13 +1,7 @@
 {
   "common": {
     "cancel": "Cancel",
-    "on": "ON",
-    "off": "OFF",
-    "fullscreen": "Fullscreen",
-    "exitFullscreen": "Exit fullscreen",
     "transcript": "Transcript",
-    "teachingPages": "Teaching pages",
-    "restartLesson": "Restart lesson",
     "loading": "Loading"
   },
   "language": {
@@ -137,11 +131,6 @@
       "body": "This permanently removes “{{name}}” from your library. This action cannot be undone.",
       "confirm": "Delete"
     },
-    "restart": {
-      "title": "Restart the lesson?",
-      "body": "This clears the current chat and starts a fresh session from the beginning. This action cannot be undone.",
-      "confirm": "Clear & restart"
-    },
     "mic": {
       "title": "Turn on your microphone",
       "body": "Your browser is blocking microphone access, so the voice lesson can't hear you. The browser won't ask again automatically — please re-enable it in your browser settings:",
@@ -153,18 +142,20 @@
       "gotIt": "Got it"
     },
     "pages": {
-      "title": "Pick your lesson pages",
-      "body": "Choose up to {{max}} pages. Your teacher will explain them one by one, from the first page, checking you understood each idea before moving on.",
-      "selected": "{{count}} / {{max}} selected",
-      "teaching": "Teaching pages {{pages}}",
-      "pageLabel": "Page {{page}}",
-      "pageAtMost": "You can pick at most {{max}} pages",
-      "updatePages": "Update pages",
+      "title": "Where shall we start?",
+      "body": "Pick a chapter, or carry on where you stopped. Your teacher takes it a few pages at a time and turns the pages for you.",
+      "continueFrom": "Continue from page {{page}}",
+      "continueHint": "Where you stopped last time",
+      "chapters": "Chapters",
+      "noContents": "This book has no list of chapters, so your teacher goes through it in order. Choose the page to start on.",
+      "findingChapters": "Looking for this book's chapters…",
+      "startOnPage": "Start on page",
+      "orStartOnPage": "Or start on page",
+      "ofPages": "of {{count}}",
+      "startsAt": "Starts on page {{page}}",
+      "updatePages": "Go there",
       "startLesson": "Start lesson",
       "readingFirst": "Reading the first pages…",
-      "pageExtracting": "Page {{page}} is being read…",
-      "pageUnread": "Page {{page}} — read when your lesson starts",
-      "pageFailed": "This page couldn't be read last time. Pick it to try again.",
       "teacherTitle": "Your teacher",
       "teacherClassic": "Hiro",
       "teacherClassicHint": "Classic cartoon teacher",
@@ -182,11 +173,7 @@
       "brainTitle": "Teacher's brain",
       "brainHint": "The model that plans the lesson and picks each next step",
       "liveUnavailable": "Live lessons can't start right now. Please try again in a few minutes.",
-      "liveUnsupported": "This browser can't run live lessons. Please open AI Sensei in an up-to-date Chrome, Edge, Safari or Firefox.",
-      "pickBy": "How to pick your pages",
-      "byContents": "Contents",
-      "byNumbers": "Page numbers",
-      "sectionLonger": "This section runs to page {{end}}. We start with its first {{max}} pages."
+      "liveUnsupported": "This browser can't run live lessons. Please open AI Sensei in an up-to-date Chrome, Edge, Safari or Firefox."
     },
     "preparing": {
       "startTitle": "Preparing your lesson",
@@ -228,9 +215,7 @@
     },
     "session": {
       "start": "Start Session",
-      "end": "End Session",
-      "startAria": "Start voice session",
-      "endAria": "End voice session"
+      "startAria": "Start voice session"
     },
     "micMute": {
       "on": "Mute microphone",
@@ -242,22 +227,9 @@
       "pauseAria": "Pause tutor voice",
       "resumeAria": "Resume tutor voice"
     },
-    "settings": {
-      "open": "Session settings",
-      "close": "Close settings"
-    },
-    "liveCaptions": "Live captions",
-    "teacherAsks": "Teacher asks"
-  },
-  "workspaceMenu": {
-    "menu": "Menu",
-    "lessonControls": "Lesson controls",
-    "lessonControlsMenu": "Lesson controls menu",
-    "captions": "Captions",
-    "menuAria": "Lesson controls"
+    "liveCaptions": "Live captions"
   },
   "teacher": {
-    "title": "AI Teacher",
     "transcriptEmpty": "No conversation yet — your lesson transcript will appear here.",
     "thinking": "Thinking",
     "micUnsupported": "Microphone is not supported in this browser.",
@@ -279,17 +251,9 @@
     },
     "avatarLabel": "AI teacher — drag to reposition",
     "dragTitle": "Drag to move the teacher",
-    "videoJoining": "Emi is joining…",
     "status": {
       "paused": "Paused",
-      "listeningNow": "Listening — speak now",
-      "cantHear": "I can't hear you well — move closer to the microphone or tap a reply",
-      "transcribing": "Transcribing…",
-      "thinkingDoc": "Thinking from the document…",
-      "speaking": "Speaking",
-      "onCall": "On call",
-      "tapStart": "Tap Call to start your lesson",
-      "tapContinue": "Tap Call to keep going"
+      "cantHear": "I can't hear you well — move closer to the microphone or tap a reply"
     },
     "unavailable": {
       "status": "Temporary problem",
@@ -327,7 +291,6 @@
   "workspace": {
     "backToDocuments": "Back to documents",
     "documentBoard": "Document board",
-    "teacherCall": "Teacher voice call",
     "loadingDocument": "Loading document",
     "loadingHint": "Fetching pages and preparing the board…",
     "loadingDownloading": "Downloading document…",
@@ -386,7 +349,7 @@
       "libraryEmpty": "Welcome! Tap the upload box and choose a PDF. I'll get it ready, then we can start.",
       "libraryReturning": "Welcome back! Say continue to open your latest document, or say upload to add a new one.",
       "tapUpload": "Sure. Tap the upload box and choose your PDF.",
-      "pickPages": "Which pages shall we learn today? Say something like pages one to three, or tap the pages.",
+      "pickPages": "Where shall we start today? Say a chapter, say a page number, or just say continue.",
       "starting": "Great. Let's begin.",
       "noMatch": "Sorry, I didn't catch that. Could you say it again?",
       "useButtons": "No problem. You can use the buttons instead."

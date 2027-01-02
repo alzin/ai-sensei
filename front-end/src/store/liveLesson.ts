@@ -2,6 +2,7 @@ import {
   CALL_RESUME_DELAY_MS,
   CONTINUE_PROMPT,
   GREETING_PROMPT,
+  LESSON_TURN_GRACE_MS,
   LIVE_FAREWELL_GRACE_MS,
   LIVE_HEALTH_REPORT_LIMIT,
   LIVE_HEARING_HINT_MS,
@@ -26,17 +27,27 @@ import {
   FIRST_STEP_ARGUMENTS,
   BEGIN_WITHOUT_PLAN,
   DRAWING_NOT_READY,
+  NEXT_PAGES_NOTE,
   NO_LESSON_PLAN,
+  PAGES_NOT_OPENED_PROMPT,
+  PLACE_NOT_FOUND_NOTE,
+  PLACE_OPENING_NOTE,
+  SET_ASIDE_NOTE,
   TOOL_DRAW_IDEA,
+  TOOL_OPEN_CHAPTER,
   TOOL_TEACH_STEP,
+  TURN_PAGES_INSTRUCTIONS,
   NOT_STARTED,
   WELCOME_PROMPT,
   afterTheHint,
+  chapterDoneNote,
   deliveryInstructions,
   drawingNotes,
   greetingPrompt,
   ideaToDraw,
   noSuchStepNote,
+  openPlaceInstructions,
+  placeToOpen,
   planUnderWay,
   plannedBlock,
   stepNotes,
@@ -47,18 +58,23 @@ import {
   withLessonPlan
 } from "@/lib/lessonPlan";
 import { LESSON_TEXT_OFFERED } from "@/lib/lessonText";
+import type { LessonPlace } from "@/lib/lessonRoute";
 import {
   lastWords,
   lessonSoFar,
+  nextPagesPrompt,
   pagesChangedPrompt,
+  placeOpenedPrompt,
   reconnectedPrompt,
+  resumedPrompt,
   settingsChangedPrompt
 } from "@/lib/liveRestartPrompt";
 import { lessonTeacher, videoTeacherChosen } from "@/lib/teacherVideo";
 import { BoardPacer } from "@/services/live/BoardPacer";
 import { LessonPlanBook } from "@/services/live/LessonPlanBook";
+import { lessonPlans } from "@/services/live/lessonPlans";
 import { SPOKEN_REPLY_DROP_LIMIT } from "@/services/live/LiveReplyWatch";
-import { fetchLessonDrawing, fetchLessonOutline, fetchLessonStep } from "@/services/lessonPlanApi";
+import { fetchLessonDrawing } from "@/services/lessonPlanApi";
 import { LiveCaptionPacer } from "@/services/live/LiveCaptionPacer";
 import {
   LiveConnection,
@@ -95,6 +111,16 @@ import {
   showMicProblem,
   type SendOptions
 } from "./lessonCall";
+import {
+  findLessonPlace,
+  getLessonPlaceReady,
+  nextChapterPlace,
+  nextPartPlace,
+  openLessonPlace,
+  planNextPartAhead,
+  routeOfLesson,
+  type LessonRestart
+} from "./lessonPlace";
 import { lessonStage } from "./lessonStage";
 import { useSessionStore } from "./sessionStore";
 import { useSpeechStore } from "./speechStore";
@@ -115,6 +141,18 @@ const ERROR_WORDS_KEPT = 18;
 interface Opening {
   prompt: string;
   firstStepNotes?: string;
+}
+
+interface Leaving {
+  place: LessonPlace;
+  reason: LessonRestart;
+  announcement: string;
+  moving: boolean;
+  callDropped: boolean;
+}
+
+function drawnOnBoard(): string[] {
+  return useBoardStore.getState().blocks.map((block) => ("heading" in block ? block.heading : ""));
 }
 
 function lastTaughtStep(calls: LiveToolCall[]): number {
@@ -142,6 +180,9 @@ class LiveLesson {
   private audioPlaying = false;
   private endAfterAudio = false;
   private farewellPending = false;
+  private leaving: Leaving | null = null;
+  private leaveAfterAudio = false;
+  private chapterDoneSaid = false;
   private responseActive = false;
   private redrawAsked = false;
   private reconnects = 0;
@@ -156,8 +197,11 @@ class LiveLesson {
   private resumeOnUnpause = false;
   private continueTimer: number | null = null;
   private farewellTimer: number | null = null;
+  private leaveTimer: number | null = null;
   private hearingTimer: number | null = null;
   private healthReports = 0;
+  private asleep = false;
+  private heldLeaving: Leaving | null = null;
   private lateAudioTimers: number[] = [];
   private readonly captions = new LiveCaptionPacer((caption) =>
     useSpeechStore.setState({ caption })
@@ -165,7 +209,7 @@ class LiveLesson {
   private readonly boardPacer = new BoardPacer((blockId, pieces) =>
     useBoardStore.getState().reveal(blockId, pieces)
   );
-  private readonly plan = new LessonPlanBook({ outline: fetchLessonOutline, step: fetchLessonStep });
+  private readonly plan = new LessonPlanBook(lessonPlans);
 
   isSupported(): boolean {
     return LiveConnection.isSupported();
@@ -308,15 +352,19 @@ class LiveLesson {
     if (generation === this.generation) this.welcoming = false;
   }
 
-  restart(reason: "pages" | "settings"): void {
+  restart(reason: LessonRestart): void {
     this.reconnects = 0;
     useSpeechStore.getState().resetPaused();
     useVoiceStore.getState().setMicMuted(false);
+    void this.start(this.restartPrompt(reason));
+  }
+
+  private restartPrompt(reason: LessonRestart): string {
     const pages = useSessionStore.getState().selectedPages;
-    const currentPage = useDocumentStore.getState().highlight?.pageNumber ?? null;
-    const prompt =
-      reason === "pages" ? pagesChangedPrompt(pages) : settingsChangedPrompt(pages, currentPage);
-    void this.start(prompt);
+    if (reason === "pages") return pagesChangedPrompt(pages);
+    if (reason === "onward") return nextPagesPrompt(pages);
+    if (reason === "jump") return placeOpenedPrompt(pages, routeOfLesson()?.title ?? "");
+    return settingsChangedPrompt(pages, useDocumentStore.getState().highlight?.pageNumber ?? null);
   }
 
   stop(): void {
@@ -357,12 +405,21 @@ class LiveLesson {
   }
 
   setPaused(paused: boolean): void {
+    if (!paused && this.asleep) {
+      this.wake();
+      return;
+    }
     const connection = this.connection;
     if (!connection) return;
     if (paused) {
       this.clearContinueTimer();
       this.resumeOnUnpause = this.interruptTeacher(connection);
       useChatStore.setState({ isStreaming: false });
+      return;
+    }
+    if (this.leaving) {
+      this.resumeOnUnpause = false;
+      this.moveOn();
       return;
     }
     if (this.resumeOnUnpause) {
@@ -373,10 +430,42 @@ class LiveLesson {
     this.teacherFinished();
   }
 
+  rest(): void {
+    if (!this.connection) return;
+    const held = this.leaving;
+    this.teardown();
+    this.asleep = true;
+    this.heldLeaving = held;
+    lessonStage.releaseVideo();
+    useChatStore.setState({ isStreaming: false });
+    useVoiceStore.setState({ isListening: false, isUserSpeaking: false });
+  }
+
+  private wake(): void {
+    const held = this.heldLeaving;
+    this.asleep = false;
+    this.heldLeaving = null;
+    if (held) {
+      this.leaving = { ...held, moving: false, callDropped: true };
+      this.moveOn();
+      return;
+    }
+    void this.start(
+      resumedPrompt({
+        ...lessonSoFar(useChatStore.getState().messages),
+        pages: useSessionStore.getState().selectedPages,
+        onBoard: drawnOnBoard()
+      })
+    );
+  }
+
   private teardown(): void {
     this.generation += 1;
+    this.asleep = false;
+    this.heldLeaving = null;
     this.clearContinueTimer();
     this.clearFarewellTimer();
+    this.clearLeaveTimer();
     this.clearLateAudio();
     this.clearHearingTrouble();
     this.report("summary");
@@ -388,6 +477,9 @@ class LiveLesson {
     this.audioPlaying = false;
     this.endAfterAudio = false;
     this.farewellPending = false;
+    this.leaving = null;
+    this.leaveAfterAudio = false;
+    this.chapterDoneSaid = false;
     this.responseActive = false;
     this.redrawAsked = false;
     this.lastServerError = "";
@@ -414,6 +506,15 @@ class LiveLesson {
       showMicProblem("stopped");
       return;
     }
+    if (useSpeechStore.getState().agentPaused) {
+      this.rest();
+      return;
+    }
+    if (this.leaving) {
+      this.leaving.callDropped = true;
+      this.moveOn();
+      return;
+    }
     if (!this.canReconnect()) {
       failCall(DISCONNECTED_MESSAGE);
       return;
@@ -424,7 +525,7 @@ class LiveLesson {
     const prompt = reconnectedPrompt({
       ...lessonSoFar(useChatStore.getState().messages),
       pages: useSessionStore.getState().selectedPages,
-      onBoard: useBoardStore.getState().blocks.map((block) => ("heading" in block ? block.heading : "")),
+      onBoard: drawnOnBoard(),
       stoppedMidAnswer: cause === STOPPED_BY_FILTER
     });
     this.reconnects += 1;
@@ -596,6 +697,10 @@ class LiveLesson {
       this.finishLesson();
       return;
     }
+    if (this.leaveAfterAudio) {
+      this.moveOn();
+      return;
+    }
     if (!useChatStore.getState().isStreaming) this.teacherFinished();
   }
 
@@ -632,12 +737,29 @@ class LiveLesson {
       this.endWhenSpoken(spoke);
       return;
     }
+    if (completed && this.leaving) {
+      this.leaveWhenSpoken();
+      return;
+    }
+    const wanted = turn.toolCalls.find((call) => call.name === TOOL_OPEN_CHAPTER);
+    if (completed && wanted) {
+      turn.toolCalls
+        .filter((call) => call !== wanted && !shown.includes(call))
+        .forEach((call) => connection.answerToolCall(call.callId, SET_ASIDE_NOTE));
+      void this.openChapter(connection, wanted);
+      return;
+    }
     this.lastTool = turn.toolCalls.at(-1)?.name ?? this.lastTool;
     const drawn = turn.toolCalls.filter((call) => isBoardTool(call.name) || PREPARED_TOOLS.has(call.name));
     if (drawn.length > 0) {
       const generation = this.generation;
       void this.drawOnBoard(connection, drawn).then((results) => {
         if (!completed || generation !== this.generation) return;
+        if (this.leaving) {
+          if (turn.spokeAfterTools) this.leaveWhenSpoken();
+          else connection.requestSpokenReply(this.leaving.announcement);
+          return;
+        }
         const allShown = results.every((result) => !result.startsWith(BOARD_NOT_SHOWN));
         const redraw = !allShown && !this.redrawAsked;
         this.redrawAsked = redraw;
@@ -720,9 +842,78 @@ class LiveLesson {
     if (!outline) return NO_LESSON_PLAN;
     const number = stepNumberOf(call.arguments);
     const outlined = outline.steps[number - 1];
+    if (!outlined && number > outline.steps.length) return this.pagesFinished(outline.steps.length);
     if (!outlined) return noSuchStepNote(number, outline);
     const notes = await this.stepOnBoard(outline, number, call.callId, generation);
     return notes ?? stepWithoutDrawingNote(number, outlined);
+  }
+
+  private pagesFinished(steps: number): string {
+    const onward = nextPartPlace();
+    if (onward) return this.leaveFor(onward, "onward", TURN_PAGES_INSTRUCTIONS, NEXT_PAGES_NOTE);
+    const beyond = nextChapterPlace();
+    if (this.chapterDoneSaid && beyond) {
+      const announcement = openPlaceInstructions(beyond.route.title, beyond.page);
+      return this.leaveFor(beyond, "onward", announcement, PLACE_OPENING_NOTE);
+    }
+    this.chapterDoneSaid = true;
+    this.plan.ask(null);
+    if (beyond) useSessionStore.getState().bookmarkLesson(beyond.page);
+    return chapterDoneNote(steps, routeOfLesson()?.title ?? "", beyond ? beyond.route.title : null);
+  }
+
+  private leaveFor(place: LessonPlace, reason: LessonRestart, announcement: string, note: string): string {
+    this.leaving = { place, reason, announcement, moving: false, callDropped: false };
+    this.plan.ask(null);
+    this.clearContinueTimer();
+    getLessonPlaceReady(place);
+    this.clearLeaveTimer();
+    this.leaveTimer = window.setTimeout(() => this.moveOn(), LESSON_TURN_GRACE_MS);
+    return note;
+  }
+
+  private async openChapter(connection: LiveConnection, call: LiveToolCall): Promise<void> {
+    const generation = this.generation;
+    beginThinking();
+    const place = await findLessonPlace(placeToOpen(call.arguments));
+    if (generation !== this.generation) return;
+    if (!place) {
+      connection.answerToolCall(call.callId, PLACE_NOT_FOUND_NOTE);
+      connection.requestResponse();
+      return;
+    }
+    const announcement = openPlaceInstructions(place.route.title, place.page);
+    connection.answerToolCall(call.callId, this.leaveFor(place, "jump", announcement, PLACE_OPENING_NOTE));
+    connection.requestSpokenReply(announcement);
+  }
+
+  private leaveWhenSpoken(): void {
+    useChatStore.setState({ isStreaming: false });
+    if (this.isTeacherAudible()) this.leaveAfterAudio = true;
+    else this.moveOn();
+  }
+
+  private moveOn(): void {
+    const leaving = this.leaving;
+    if (!leaving || leaving.moving || useSpeechStore.getState().agentPaused) return;
+    leaving.moving = true;
+    this.leaveAfterAudio = false;
+    this.clearLeaveTimer();
+    const generation = this.generation;
+    beginThinking();
+    void openLessonPlace(leaving.place).then((opened) => {
+      if (generation !== this.generation) return;
+      this.leaving = null;
+      if (opened) {
+        void this.start(this.restartPrompt(leaving.reason));
+        return;
+      }
+      if (leaving.callDropped) {
+        failCall(DISCONNECTED_MESSAGE);
+        return;
+      }
+      this.sendText(PAGES_NOT_OPENED_PROMPT, { hidden: true });
+    });
   }
 
   private async stepOnBoard(
@@ -732,6 +923,8 @@ class LiveLesson {
     generation: number
   ): Promise<string | null> {
     this.plan.start(number);
+    this.chapterDoneSaid = false;
+    if (number >= outline.steps.length - 1) planNextPartAhead();
     const teacherAsks = useSessionStore.getState().teacherAsks;
     const asked = this.plan.feedbackOwedOn();
     const step = await this.plan.stepWithin(number, LIVE_PLAN_STEP_WAIT_MS);
@@ -861,6 +1054,12 @@ class LiveLesson {
     if (this.farewellTimer === null) return;
     window.clearTimeout(this.farewellTimer);
     this.farewellTimer = null;
+  }
+
+  private clearLeaveTimer(): void {
+    if (this.leaveTimer === null) return;
+    window.clearTimeout(this.leaveTimer);
+    this.leaveTimer = null;
   }
 }
 

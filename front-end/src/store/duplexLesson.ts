@@ -7,6 +7,7 @@ import {
   DUPLEX_THINKING_LIMIT_MS,
   DUPLEX_TYPED_MOVE_MS,
   DUPLEX_USAGE_REPORT_SECONDS,
+  LESSON_TURN_GRACE_MS,
   LIVE_FAREWELL_GRACE_MS,
   LIVE_HEALTH_REPORT_LIMIT,
   LIVE_HEARING_HINT_MS,
@@ -28,18 +29,23 @@ import {
   BEGIN_WITHOUT_PLAN_NOW,
   DRAWING_FAILED_CONTEXT,
   GOODBYE_WORDS,
+  NEXT_PAGES_WORDS,
   NOTHING_NEW_CONTEXT,
   NO_PLAN_CONTEXT,
-  PAGES_DONE_WORDS,
+  PAGES_NOT_OPENED_CONTEXT,
   PAUSE_NOW,
+  PLACE_NOT_FOUND_CONTEXT,
   PRESENCE_NOW,
   REACT_TO_BOARD_NOW,
   RESUME_NOW,
   TEACH_WITHOUT_DRAWING_NOW,
+  chapterDoneWords,
   drawingContext,
   drawingWords,
   joinedSpeech,
   mostlySaid,
+  openingPlaceWords,
+  partTopicWords,
   stepContext,
   stepScript,
   stepWithoutDrawing,
@@ -49,14 +55,16 @@ import {
   withinAppendBudget
 } from "@/lib/duplexLesson";
 import { plannedBlock } from "@/lib/lessonPlan";
+import type { LessonPlace } from "@/lib/lessonRoute";
 import { lessonTeacher, videoTeacherChosen } from "@/lib/teacherVideo";
 import { DuplexConnection } from "@/services/live/DuplexConnection";
 import { LessonPlanBook } from "@/services/live/LessonPlanBook";
+import { lessonPlans } from "@/services/live/lessonPlans";
 import type { LiveCloseReason, LiveMicIssue } from "@/services/live/LiveConnection";
 import { SpeakingWatch } from "@/services/live/SpeakingWatch";
 import { SpokenBoardPacer } from "@/services/live/SpokenBoardPacer";
 import { teacherVideo } from "@/services/live/TeacherVideo";
-import { fetchLessonDrawing, fetchLessonOutline, fetchLessonStep } from "@/services/lessonPlanApi";
+import { fetchLessonDrawing } from "@/services/lessonPlanApi";
 import {
   chooseLessonMove,
   createDuplexSession,
@@ -84,6 +92,16 @@ import {
   showMicProblem,
   type SendOptions
 } from "./lessonCall";
+import {
+  findLessonPlace,
+  getLessonPlaceReady,
+  nextChapterPlace,
+  nextPartPlace,
+  openLessonPlace,
+  planNextPartAhead,
+  routeOfLesson,
+  type LessonRestart
+} from "./lessonPlace";
 import { lessonStage } from "./lessonStage";
 import { useSessionStore } from "./sessionStore";
 import { useSpeechStore } from "./speechStore";
@@ -94,8 +112,18 @@ const JUST_REPLY: LessonMove = { kind: "reply", step: null, idea: "", show: "" }
 const LINE_CHARS_KEPT = 1200;
 const ERROR_DETAIL_CHARS = 240;
 const DELIVERY_PAUSES_THAT_END_IT = 2;
+const OPENS_NEW_PAGES: ReadonlySet<DuplexOpening> = new Set<DuplexOpening>(["pages", "onward", "jump"]);
+const MOVES_THROUGH_THE_BOOK: ReadonlySet<DuplexOpening> = new Set<DuplexOpening>(["onward", "jump"]);
+const PICKS_UP_THE_STEP: ReadonlySet<DuplexOpening> = new Set<DuplexOpening>(["settings", "reconnect", "resume"]);
 
 type Timer = number | null;
+
+interface Leaving {
+  place: LessonPlace;
+  opening: DuplexOpening;
+  moving: boolean;
+  callDropped: boolean;
+}
 
 function stopTimer(timer: Timer): null {
   if (timer !== null) window.clearTimeout(timer);
@@ -131,12 +159,16 @@ class DuplexLesson {
   private learnerQuietTimer: Timer = null;
   private thinkingTimer: Timer = null;
   private farewellTimer: Timer = null;
+  private leaving: Leaving | null = null;
+  private leaveTimer: Timer = null;
+  private asleep = false;
+  private heldLeaving: Leaving | null = null;
   private hearingTimer: Timer = null;
   private lateWords: number[] = [];
   private readonly pacer = new SpokenBoardPacer((blockId, pieces) =>
     useBoardStore.getState().reveal(blockId, pieces)
   );
-  private readonly plan = new LessonPlanBook({ outline: fetchLessonOutline, step: fetchLessonStep });
+  private readonly plan = new LessonPlanBook(lessonPlans);
   private readonly teacherWatch = new SpeakingWatch(DUPLEX_TEACHER_QUIET_MS, (speaking) =>
     this.teacherSpeaking(speaking)
   );
@@ -156,7 +188,7 @@ class DuplexLesson {
       useBoardStore.getState().clear();
       this.reconnects = 0;
     }
-    if (fromTheStart || opening === "pages") this.onBoard = 0;
+    if (fromTheStart || OPENS_NEW_PAGES.has(opening)) this.onBoard = 0;
     this.think();
     const lesson = {
       documentId: loaded.document.id,
@@ -204,7 +236,7 @@ class DuplexLesson {
     await this.busyWith(() => this.open(connection, opening, generation));
   }
 
-  restart(reason: "pages" | "settings"): void {
+  restart(reason: LessonRestart): void {
     this.reconnects = 0;
     useSpeechStore.getState().resetPaused();
     useVoiceStore.getState().setMicMuted(false);
@@ -248,11 +280,16 @@ class DuplexLesson {
   }
 
   setPaused(paused: boolean): void {
+    if (!paused && this.asleep) {
+      this.wake();
+      return;
+    }
     const connection = this.connection;
     if (!connection || paused === this.paused) return;
     this.paused = paused;
     if (paused) {
       this.advanceTimer = stopTimer(this.advanceTimer);
+      this.leaveTimer = stopTimer(this.leaveTimer);
       connection.setMicEnabled(false);
       connection.setOutputMuted(true);
       connection.instruct(PAUSE_NOW);
@@ -262,8 +299,35 @@ class DuplexLesson {
     }
     connection.setMicEnabled(!useVoiceStore.getState().micMuted);
     connection.setOutputMuted(teacherVideo.isOn());
+    if (this.leaving) {
+      this.moveOn();
+      return;
+    }
     connection.instruct(RESUME_NOW);
     this.think();
+  }
+
+  rest(): void {
+    if (!this.connection) return;
+    const held = this.leaving;
+    this.teardown();
+    this.asleep = true;
+    this.heldLeaving = held;
+    lessonStage.releaseVideo();
+    useChatStore.setState({ isStreaming: false });
+    useVoiceStore.setState({ isListening: false, isUserSpeaking: false });
+  }
+
+  private wake(): void {
+    const held = this.heldLeaving;
+    this.asleep = false;
+    this.heldLeaving = null;
+    if (held) {
+      this.leaving = { ...held, moving: false, callDropped: true };
+      this.moveOn();
+      return;
+    }
+    void this.start("resume");
   }
 
   private async busyWith(work: () => Promise<void>): Promise<void> {
@@ -286,10 +350,10 @@ class DuplexLesson {
       connection.instruct(BEGIN_WITHOUT_PLAN_NOW);
       return;
     }
-    const resuming = opening === "settings" || opening === "reconnect";
+    const resuming = PICKS_UP_THE_STEP.has(opening);
     if (!resuming) {
       const turnsBefore = this.teacherWatch.turnsFinished();
-      connection.say(topicWords(outline.topic));
+      connection.say(MOVES_THROUGH_THE_BOOK.has(opening) ? partTopicWords(outline.topic) : topicWords(outline.topic));
       await Promise.all([
         this.plan.stepWithin(1, LIVE_PLAN_STEP_WAIT_MS),
         this.teacherTurnAfter(turnsBefore, generation)
@@ -314,7 +378,7 @@ class DuplexLesson {
 
   private delegated(delegationId: string): Promise<void> {
     const generation = this.generation;
-    if (!this.connection || !delegationId || this.paused) return Promise.resolve();
+    if (!this.connection || !delegationId || this.paused || this.leaving) return Promise.resolve();
     if (this.working > 0 || this.actingOnTypedWords()) return Promise.resolve();
     this.advanceTimer = stopTimer(this.advanceTimer);
     this.think();
@@ -359,6 +423,7 @@ class DuplexLesson {
     if (move.kind === "next") return this.teachStep(this.onBoard + 1, delegationId);
     if (move.kind === "step") return this.teachStep(move.step ?? this.onBoard + 1, delegationId);
     if (move.kind === "draw") return this.drawIdea(move, delegationId);
+    if (move.kind === "go") return this.goTo(move.idea, delegationId);
     if (move.kind === "end") {
       this.sayGoodbye(connection, delegationId);
       return;
@@ -374,11 +439,12 @@ class DuplexLesson {
     if (!connection || !outline) return;
     const outlined = outline.steps[number - 1];
     if (!outlined) {
-      this.pagesDone(connection, delegationId);
+      this.pagesFinished(connection, delegationId);
       return;
     }
     this.think();
     this.plan.start(number);
+    if (number >= outline.steps.length - 1) planNextPartAhead();
     const teacherAsks = useSessionStore.getState().teacherAsks;
     const feedbackOwed = this.learnerSpokeLast ? this.plan.stillAsked() : null;
     const step = await this.plan.stepWithin(number, LIVE_PLAN_STEP_WAIT_MS);
@@ -469,7 +535,17 @@ class DuplexLesson {
     return codeShownNote(block, outcome.output, outcome.problem, outcome.ran);
   }
 
-  private pagesDone(connection: DuplexConnection, delegationId: string | null): void {
+  private pagesFinished(connection: DuplexConnection, delegationId: string | null): void {
+    const onward = nextPartPlace();
+    if (onward) {
+      this.leave(connection, onward, "onward", NEXT_PAGES_WORDS, delegationId);
+      return;
+    }
+    const beyond = nextChapterPlace();
+    if (this.pagesDoneSaid && beyond) {
+      this.leave(connection, beyond, "onward", openingPlaceWords(beyond.route.title, beyond.page), delegationId);
+      return;
+    }
     if (this.pagesDoneSaid) {
       connection.think(NOTHING_NEW_CONTEXT, delegationId);
       connection.instruct(ANSWER_NOW);
@@ -477,7 +553,61 @@ class DuplexLesson {
     }
     this.pagesDoneSaid = true;
     this.plan.ask(null);
-    connection.say(PAGES_DONE_WORDS, delegationId);
+    if (beyond) useSessionStore.getState().bookmarkLesson(beyond.page);
+    connection.say(chapterDoneWords(routeOfLesson()?.title ?? "", beyond ? beyond.route.title : null), delegationId);
+  }
+
+  private async goTo(wanted: string, delegationId: string | null): Promise<void> {
+    const connection = this.connection;
+    const generation = this.generation;
+    if (!connection) return;
+    const place = await findLessonPlace(wanted);
+    if (generation !== this.generation) return;
+    if (!place) {
+      connection.think(PLACE_NOT_FOUND_CONTEXT, delegationId);
+      connection.instruct(ANSWER_NOW);
+      return;
+    }
+    this.leave(connection, place, "jump", openingPlaceWords(place.route.title, place.page), delegationId);
+  }
+
+  private leave(
+    connection: DuplexConnection,
+    place: LessonPlace,
+    opening: DuplexOpening,
+    words: string,
+    delegationId: string | null
+  ): void {
+    this.leaving = { place, opening, moving: false, callDropped: false };
+    this.plan.ask(null);
+    this.advanceTimer = stopTimer(this.advanceTimer);
+    getLessonPlaceReady(place);
+    connection.say(words, delegationId);
+    this.leaveTimer = stopTimer(this.leaveTimer);
+    this.leaveTimer = window.setTimeout(() => this.moveOn(), LESSON_TURN_GRACE_MS);
+  }
+
+  private moveOn(): void {
+    const leaving = this.leaving;
+    if (!leaving || leaving.moving || this.paused) return;
+    leaving.moving = true;
+    this.leaveTimer = stopTimer(this.leaveTimer);
+    const generation = this.generation;
+    this.think();
+    void openLessonPlace(leaving.place).then((opened) => {
+      if (generation !== this.generation) return;
+      this.leaving = null;
+      if (opened) {
+        void this.start(leaving.opening);
+        return;
+      }
+      if (leaving.callDropped) {
+        failCall(DISCONNECTED_MESSAGE);
+        return;
+      }
+      this.connection?.think(PAGES_NOT_OPENED_CONTEXT);
+      this.connection?.instruct(ANSWER_NOW);
+    });
   }
 
   private sayGoodbye(connection: DuplexConnection, delegationId: string | null): void {
@@ -593,6 +723,10 @@ class DuplexLesson {
       this.finishLesson();
       return;
     }
+    if (this.leaving) {
+      this.moveOn();
+      return;
+    }
     if (!this.stepDelivered()) return;
     this.continueLecture();
   }
@@ -612,7 +746,7 @@ class DuplexLesson {
   private continueLecture(): void {
     const session = useSessionStore.getState();
     if (!session.callMode || session.teacherAsks || session.awaitingPresence) return;
-    if (this.paused || this.pagesDoneSaid || this.working > 0 || !this.plan.givenOutline()) return;
+    if (this.paused || this.pagesDoneSaid || this.leaving || this.working > 0 || !this.plan.givenOutline()) return;
 
     const rounds = session.silentRounds + 1;
     useSessionStore.setState({ silentRounds: rounds });
@@ -653,10 +787,14 @@ class DuplexLesson {
 
   private teardown(): void {
     this.generation += 1;
+    this.asleep = false;
+    this.heldLeaving = null;
     this.advanceTimer = stopTimer(this.advanceTimer);
     this.learnerQuietTimer = stopTimer(this.learnerQuietTimer);
     this.thinkingTimer = stopTimer(this.thinkingTimer);
     this.farewellTimer = stopTimer(this.farewellTimer);
+    this.leaveTimer = stopTimer(this.leaveTimer);
+    this.leaving = null;
     this.lateWords.forEach((timer) => window.clearTimeout(timer));
     this.lateWords = [];
     this.clearHearingTrouble();
@@ -693,6 +831,15 @@ class DuplexLesson {
   private connectionClosed(reason: LiveCloseReason): void {
     if (reason === "microphone") {
       showMicProblem("stopped");
+      return;
+    }
+    if (this.paused) {
+      this.rest();
+      return;
+    }
+    if (this.leaving) {
+      this.leaving.callDropped = true;
+      this.moveOn();
       return;
     }
     if (!this.canReconnect()) {

@@ -14,6 +14,23 @@ export function pagesChangedPrompt(pages: ReadonlyArray<number>): string {
   );
 }
 
+export function nextPagesPrompt(pages: ReadonlyArray<number>): string {
+  const first = Math.min(...pages);
+  return (
+    `The lesson has moved on to the next pages of the book: ${pageList(pages)}. Carry on teaching now, ` +
+    `without a greeting and without going back over the earlier pages. ${MATERIAL_REMINDER} Begin with page ${first}.`
+  );
+}
+
+export function placeOpenedPrompt(pages: ReadonlyArray<number>, title: string): string {
+  const first = Math.min(...pages);
+  const opened = title ? `"${title}"` : "The part of the book I asked for";
+  return (
+    `${opened} is open now, as I asked. Start teaching it now, without a greeting. ` +
+    `This lesson covers ${pageList(pages)}. ${MATERIAL_REMINDER} Begin with page ${first}.`
+  );
+}
+
 export function settingsChangedPrompt(
   pages: ReadonlyArray<number>,
   currentPage: number | null
@@ -40,9 +57,12 @@ export interface LessonSoFar {
   learnerSaid: string;
 }
 
-export interface Reconnection extends LessonSoFar {
+export interface LessonStanding extends LessonSoFar {
   pages: ReadonlyArray<number>;
   onBoard: ReadonlyArray<string>;
+}
+
+export interface Reconnection extends LessonStanding {
   stoppedMidAnswer: boolean;
 }
 
@@ -65,21 +85,31 @@ export function lessonSoFar(messages: ReadonlyArray<SpokenMessage>): LessonSoFar
   };
 }
 
-export function reconnectedPrompt(lesson: Reconnection): string {
+function whereTheLessonStands(lesson: LessonStanding): string[] {
   const drawn = lesson.onBoard.filter(Boolean).slice(-DRAWINGS_NAMED);
-  const parts = [
-    "The call dropped for a moment and is back. Carry on teaching now, without a greeting.",
-    `This lesson covers ${pageList(lesson.pages)}. ${MATERIAL_REMINDER}`
-  ];
+  const parts = [`This lesson covers ${pageList(lesson.pages)}. ${MATERIAL_REMINDER}`];
   if (drawn.length > 0) {
     parts.push(`Already on the board, so do not draw these again: ${drawn.map((title) => `"${title}"`).join(", ")}.`);
   }
   if (lesson.learnerSaid) parts.push(`My last words to you were: "${lesson.learnerSaid}"`);
   if (lesson.teacherSaid) parts.push(`The last thing you said was: "${lesson.teacherSaid}"`);
-  parts.push(
+  return parts;
+}
+
+export function reconnectedPrompt(lesson: Reconnection): string {
+  return [
+    "The call dropped for a moment and is back. Carry on teaching now, without a greeting.",
+    ...whereTheLessonStands(lesson),
     lesson.stoppedMidAnswer
       ? 'You were stopped part-way through. Say one short sentence such as "Sorry, let me say that again", then give that explanation again from its start in different, simpler words.'
       : 'Say one short sentence such as "Sorry, where were we", then carry on from there.'
-  );
-  return parts.join(" ");
+  ].join(" ");
+}
+
+export function resumedPrompt(lesson: LessonStanding): string {
+  return [
+    "I paused the lesson for a while and I am back now. Carry on teaching, without greeting me again.",
+    ...whereTheLessonStands(lesson),
+    'Say one short sentence such as "Welcome back, let us carry on", then carry on from where you stopped.'
+  ].join(" ");
 }
