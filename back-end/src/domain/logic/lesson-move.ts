@@ -7,7 +7,15 @@ export interface ChosenMove {
   readonly show?: unknown;
 }
 
-const KINDS: ReadonlySet<string> = new Set<LessonMoveKind>(["next", "step", "draw", "go", "end", "reply"]);
+const KINDS: ReadonlySet<string> = new Set<LessonMoveKind>([
+  "next",
+  "step",
+  "draw",
+  "walk",
+  "go",
+  "end",
+  "reply"
+]);
 
 const SIMPLE = (kind: LessonMoveKind): LessonMove => ({ kind, step: null, idea: "", show: "" });
 
@@ -15,8 +23,9 @@ function textOf(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
-export function lessonMoveFrom(chosen: ChosenMove, stepCount: number): LessonMove {
+export function lessonMoveFrom(chosen: ChosenMove, stepCount: number, walkReady = false): LessonMove {
   const kind = typeof chosen.move === "string" && KINDS.has(chosen.move) ? (chosen.move as LessonMoveKind) : "reply";
+  if (kind === "walk" && !walkReady) return SIMPLE("reply");
   if (kind === "step") {
     const step = Number(chosen.step);
     return Number.isInteger(step) && step >= 1 && step <= stepCount ? { ...SIMPLE("step"), step } : SIMPLE("next");

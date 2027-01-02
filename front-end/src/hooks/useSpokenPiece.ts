@@ -5,16 +5,17 @@ import { useSpeechStore } from "@/store/speechStore";
 
 const LIT_FOR_MS = 10000;
 
-export function useSpokenPiece(blockId: string, piecesShown: number): number {
-  const onNewestBlock = useBoardStore((s) => s.blocks[s.blocks.length - 1]?.id === blockId);
+export function useSpokenPiece(blockId: string, piecesShown: number, explanation = blockId): number {
+  const beingExplained = useBoardStore((s) => s.explaining === blockId);
   const teacherSpeaking = useSpeechStore((s) => s.isSpeaking);
-  const [fadedAt, setFadedAt] = useState(NO_PIECE);
+  const [fadedAt, setFadedAt] = useState("");
+  const moment = `${explanation}:${piecesShown}`;
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setFadedAt(piecesShown), LIT_FOR_MS);
+    const timer = window.setTimeout(() => setFadedAt(moment), LIT_FOR_MS);
     return () => window.clearTimeout(timer);
-  }, [piecesShown]);
+  }, [moment]);
 
-  if (fadedAt === piecesShown) return NO_PIECE;
-  return spokenPiece(onNewestBlock, teacherSpeaking, piecesShown);
+  if (fadedAt === moment) return NO_PIECE;
+  return spokenPiece(beingExplained, teacherSpeaking, piecesShown);
 }

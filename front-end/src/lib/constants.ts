@@ -38,6 +38,7 @@ export const DUPLEX_ICE_WAIT_MS = 3000;
 export const DUPLEX_CLOSE_GRACE_MS = 300;
 export const DUPLEX_APPEND_TOKEN_BUDGET = 400;
 export const DUPLEX_LINES_FOR_THE_DIRECTOR = 8;
+export const GUESSED_OUTPUT_SEEN_MS = 1600;
 
 export const PRESENCE_CHECK_AFTER_ROUNDS = 3;
 

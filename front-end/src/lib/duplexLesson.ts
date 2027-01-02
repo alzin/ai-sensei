@@ -1,4 +1,5 @@
 import type { BoardBlock } from "@/lib/board/blocks";
+import { isGuessOpen } from "@/lib/board/outputGuess";
 import { spokenWordCount } from "@/lib/board/pieces";
 import { DUPLEX_APPEND_TOKEN_BUDGET } from "@/lib/constants";
 import { drawingOf, hintOf, type LessonCheck, type LessonOutline, type LessonStep } from "@/lib/lessonPlan";
@@ -56,6 +57,14 @@ export function mostlySaid(said: string, script: string): boolean {
   return spokenWordCount(said) >= spokenWordCount(script) * SHARE_OF_THE_WORDS_THAT_COUNTS;
 }
 
+const SAY_THEM_NOW = "The prepared words for it follow: say them now, every sentence, in this order.";
+
+function drawingThenNotes(drawing: string, notes: string[]): string {
+  const kept = notes.filter(Boolean).join("\n");
+  const room = Math.max(0, DUPLEX_APPEND_TOKEN_BUDGET - tokensIn(`${CUT_MARK}\n${kept}`));
+  return withinAppendBudget(`${withinAppendBudget(drawing, room)}\n${kept}`);
+}
+
 export interface StepContextInput {
   number: number;
   outline: LessonOutline;
@@ -69,6 +78,9 @@ function feedbackFirst(asked: LessonCheck): string {
   return `If the learner's last words were an answer to your question "${asked.question}", whose right answer is "${asked.answer}", and you have not told them how they did, say so in one short, kind sentence before the prepared words.`;
 }
 
+const OUTPUT_IS_HIDDEN =
+  "The question is about what this program prints, and the board keeps the output hidden. Never tell the learner the output: after a second miss, or when they ask to be shown, delegate, and the backend goes through the program with them.";
+
 function endingOf(check: LessonCheck | null, teacherAsks: boolean): string {
   if (!teacherAsks) return "After the prepared words, stop. Ask nothing.";
   if (!check) {
@@ -80,16 +92,15 @@ function endingOf(check: LessonCheck | null, teacherAsks: boolean): string {
 export function stepContext({ number, outline, step, block, teacherAsks, feedbackOwed }: StepContextInput): string {
   const outlined = outline.steps[number - 1]!;
   const last = number === outline.steps.length ? "This is the last idea of these pages." : "";
-  return withinAppendBudget(
+  return drawingThenNotes(
+    `The drawing for "${outlined.title}" (page ${outlined.page}) is on the learner's board now. The learner sees ${drawingOf(block)}`,
     [
-      `The drawing for "${outlined.title}" (page ${outlined.page}) is on the learner's board now. The learner sees ${drawingOf(block)}`,
       feedbackOwed ? feedbackFirst(feedbackOwed) : "",
-      "The prepared words for it follow: say them now, every sentence, in this order.",
+      SAY_THEM_NOW,
       endingOf(step.check, teacherAsks),
+      isGuessOpen(block) ? OUTPUT_IS_HIDDEN : "",
       last
     ]
-      .filter(Boolean)
-      .join("\n")
   );
 }
 
@@ -106,14 +117,14 @@ export function drawingContext(block: BoardBlock, unanswered: LessonCheck | null
   const after = unanswered
     ? `Your question "${unanswered.question}" is still waiting for the learner's answer: keep its answer, "${unanswered.answer}", to yourself. The prepared words end with that question.`
     : "After the prepared words, ask in a few words of your own whether that helps.";
-  return withinAppendBudget(
-    [
-      `A new drawing is on the learner's board now. The learner sees ${drawingOf(block)}`,
-      "The prepared words for it follow: say them now, every sentence, in this order.",
-      after
-    ].join("\n")
-  );
+  return drawingThenNotes(`A new drawing is on the learner's board now. The learner sees ${drawingOf(block)}`, [
+    SAY_THEM_NOW,
+    after
+  ]);
 }
+
+export const WALK_THROUGH_CONTEXT =
+  "You are going through the program on the board with the learner now, line by line, because they could not work out what it prints. Each line lights up as you speak of it, and the output appears piece by piece. The prepared words follow: say them now, every sentence, in this order. Afterwards, ask in a few words of your own whether it makes sense now.";
 
 export function drawingWords(step: LessonStep, unanswered: LessonCheck | null): string[] {
   return wordsInParts([...step.script, ...(unanswered ? [unanswered.question] : [])]);

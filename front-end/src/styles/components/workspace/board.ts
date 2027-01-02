@@ -1,3 +1,5 @@
+import type { CodeTone } from "@/lib/board/codeColours";
+
 export const board =
   "absolute inset-0 z-10 overflow-y-auto overscroll-contain bg-paper-strong font-board text-night scrollbar-thin";
 
@@ -55,15 +57,47 @@ export const codeHead =
 
 export const codeBody = "m-0 overflow-x-auto px-4 py-3";
 
-export const codeLine = "block min-h-[1.6em] whitespace-pre";
+export const codeLine =
+  "-mx-4 block min-h-[1.6em] whitespace-pre border-s-4 pe-4 ps-3 transition-[background-color,border-color] duration-300 ease-out";
 
-export const codeNumber = "me-4 inline-block w-5 select-none text-end text-[oklch(0.55_0.03_277)]";
+export const codeLineLit = "border-sun bg-[oklch(0.35_0.075_277)]";
+
+export const codeLineUnlit = "border-transparent";
+
+export const codeTone: Readonly<Record<CodeTone, string>> = {
+  plain: "",
+  word: "text-[oklch(0.82_0.11_310)]",
+  name: "text-[oklch(0.84_0.09_230)]",
+  text: "text-[oklch(0.86_0.12_150)]",
+  value: "text-[oklch(0.85_0.12_65)]",
+  note: "text-[oklch(0.75_0.03_277)]"
+};
+
+export const codeCopy =
+  "-my-1 -me-2 inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border-0 bg-transparent px-2.5 font-sans text-[0.8rem] font-bold normal-case tracking-normal text-[oklch(0.88_0.03_277)] hover:bg-[oklch(0.3_0.05_277)] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-sun";
+
+export const codeNumber = "me-4 inline-block w-5 select-none text-end text-[oklch(0.72_0.03_277)]";
 
 export const codeOutput =
   "border-t border-[oklch(0.32_0.05_277)] bg-[oklch(0.17_0.035_277)] px-4 py-3 animate-board-pop";
 
 export const codeOutputLabel =
-  "mb-1 block font-sans text-[0.7rem] font-bold uppercase tracking-[0.08em] text-sun";
+  "mb-1 flex items-center gap-2.5 font-sans text-[0.74rem] font-bold uppercase tracking-[0.08em] text-sun";
+
+export const guessedRight =
+  "inline-flex items-center gap-1 rounded-full bg-[oklch(0.86_0.12_150)] px-2 py-0.5 text-[0.74rem] normal-case tracking-normal text-night";
+
+export const guessForm = "m-0 grid gap-3 border-t border-[oklch(0.32_0.05_277)] px-4 pb-4 pt-3 font-sans";
+
+export const guessLabel = "text-[1rem] font-bold text-[oklch(0.94_0.012_86)]";
+
+export const guessField =
+  "block w-full max-w-[460px] resize-none rounded-xl border-2 border-[oklch(0.58_0.05_277)] bg-[oklch(0.17_0.035_277)] px-3 py-2 font-mono text-[1rem] leading-[1.6] text-[oklch(0.94_0.012_86)] placeholder:font-sans placeholder:text-[oklch(0.72_0.03_277)] focus-visible:border-sun focus-visible:outline-none";
+
+export const guessHint = "m-0 text-[0.95rem] leading-[1.45] text-[oklch(0.89_0.16_95)]";
+
+export const codeQuiet =
+  "inline-flex min-h-11 cursor-pointer items-center rounded-xl border-0 bg-transparent px-3 font-sans text-[0.92rem] font-bold text-[oklch(0.88_0.03_277)] underline decoration-[oklch(0.55_0.05_277)] underline-offset-4 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-sun";
 
 export const codeOutputText = "m-0 whitespace-pre-wrap text-[oklch(0.92_0.1_150)] [overflow-wrap:anywhere]";
 

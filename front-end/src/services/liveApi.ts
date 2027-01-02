@@ -102,12 +102,13 @@ export interface LessonMoveRequest {
   steps: string[];
   onBoard: number;
   asked: { question: string; answer: string } | null;
+  walkReady: boolean;
   spoken: SpokenLine[];
   brain?: string;
 }
 
 export interface LessonMove {
-  kind: "next" | "step" | "draw" | "go" | "end" | "reply";
+  kind: "next" | "step" | "draw" | "walk" | "go" | "end" | "reply";
   step: number | null;
   idea: string;
   show: string;

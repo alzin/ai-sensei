@@ -7,6 +7,7 @@ import {
   DUPLEX_THINKING_LIMIT_MS,
   DUPLEX_TYPED_MOVE_MS,
   DUPLEX_USAGE_REPORT_SECONDS,
+  GUESSED_OUTPUT_SEEN_MS,
   LESSON_TURN_GRACE_MS,
   LIVE_FAREWELL_GRACE_MS,
   LIVE_HEALTH_REPORT_LIMIT,
@@ -19,7 +20,9 @@ import {
   PRESENCE_CHECK_AFTER_ROUNDS
 } from "@/lib/constants";
 import type { BoardBlock } from "@/lib/board/blocks";
+import { followPieces, followSentences } from "@/lib/board/following";
 import { unreadableSteps } from "@/lib/board/math";
+import { openGuessOn, walkKey, type GuessedCode } from "@/lib/board/outputGuess";
 import { pieceTexts } from "@/lib/board/pieces";
 import { BOARD_SHOWN, codeShownNote, mathShownNote } from "@/lib/board/teacherNotes";
 import {
@@ -39,6 +42,7 @@ import {
   REACT_TO_BOARD_NOW,
   RESUME_NOW,
   TEACH_WITHOUT_DRAWING_NOW,
+  WALK_THROUGH_CONTEXT,
   WRAP_UP_NOW,
   chapterDoneWords,
   drawingContext,
@@ -53,7 +57,8 @@ import {
   stepWords,
   topicWords,
   typedByLearner,
-  withinAppendBudget
+  withinAppendBudget,
+  wordsInParts
 } from "@/lib/duplexLesson";
 import { plannedBlock } from "@/lib/lessonPlan";
 import type { LessonPlace } from "@/lib/lessonRoute";
@@ -76,7 +81,7 @@ import {
   type LiveHealthKind,
   type SpokenLine
 } from "@/services/liveApi";
-import { settleCodeOutput } from "./boardCode";
+import { settleCodeOutput, settleOpenGuesses } from "./boardCode";
 import { useBoardStore } from "./boardStore";
 import { useChatStore } from "./chatStore";
 import { useDocumentStore } from "./documentStore";
@@ -125,6 +130,10 @@ interface Leaving {
   opening: DuplexOpening;
   moving: boolean;
   callDropped: boolean;
+}
+
+function pause(ms: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
 
 function stopTimer(timer: Timer): null {
@@ -284,6 +293,29 @@ class DuplexLesson {
     return true;
   }
 
+  guessedOnBoard(note: string, settled: boolean): void {
+    if (settled) this.plan.ask(null);
+    else this.plan.hintGiven();
+    this.sendText(note, { hidden: true });
+  }
+
+  walkThrough(block: GuessedCode, delegationId: string | null = null): boolean {
+    const connection = this.connection;
+    if (!connection || this.paused || this.leaving) return false;
+    this.advanceTimer = stopTimer(this.advanceTimer);
+    this.keepLessonOpen();
+    this.plan.ask(null);
+    this.typedAt = performance.now();
+    this.think();
+    const sentences = block.guess.walk.map(({ said }) => said);
+    const script = sentences.join(" ");
+    useBoardStore.getState().walkThrough(block.id);
+    this.pacer.follow(walkKey(block.id), sentences, script, followSentences(sentences));
+    this.delivering = 0;
+    this.deliver(connection, script, WALK_THROUGH_CONTEXT, wordsInParts(sentences), delegationId);
+    return true;
+  }
+
   setMicMuted(muted: boolean): void {
     this.connection?.setMicEnabled(!muted);
   }
@@ -430,6 +462,7 @@ class DuplexLesson {
       steps: outline.steps.map((step) => step.title),
       onBoard: this.onBoard,
       asked: asked && { question: asked.question, answer: asked.answer },
+      walkReady: asked !== null && openGuessOn(useBoardStore.getState().blocks) !== null,
       spoken: this.lines.slice(-DUPLEX_LINES_FOR_THE_DIRECTOR),
       brain: lessonBrain()
     });
@@ -443,6 +476,8 @@ class DuplexLesson {
     if (move.kind === "step") return this.teachStep(move.step ?? this.onBoard + 1, delegationId);
     if (move.kind === "draw") return this.drawIdea(move, delegationId);
     if (move.kind === "go") return this.goTo(move.idea, delegationId);
+    const toWalk = move.kind === "walk" ? openGuessOn(useBoardStore.getState().blocks) : null;
+    if (toWalk && this.walkThrough(toWalk, delegationId)) return;
     if (move.kind === "end") {
       this.sayGoodbye(connection, delegationId);
       return;
@@ -466,7 +501,11 @@ class DuplexLesson {
     if (number >= outline.steps.length - 1) planNextPartAhead();
     const teacherAsks = useSessionStore.getState().teacherAsks;
     const feedbackOwed = this.learnerSpokeLast ? this.plan.stillAsked() : null;
-    const step = await this.plan.stepWithin(number, LIVE_PLAN_STEP_WAIT_MS);
+    const outputJustShown = settleOpenGuesses();
+    const [step] = await Promise.all([
+      this.plan.stepWithin(number, LIVE_PLAN_STEP_WAIT_MS),
+      outputJustShown ? pause(GUESSED_OUTPUT_SEEN_MS) : undefined
+    ]);
     if (generation !== this.generation) return;
     const block = step ? plannedBlock(step, crypto.randomUUID(), teacherAsks && step.check !== null).block : undefined;
     this.onBoard = number;
@@ -546,15 +585,19 @@ class DuplexLesson {
     const pieces = pieceTexts(block);
     const paced = pieces !== null && pieces.length > 1;
     useBoardStore.getState().add(block, paced);
-    if (paced) this.pacer.follow(block.id, pieces, script);
+    if (paced) {
+      this.pacer.follow(block.id, pieces, script, block.kind === "code" ? followSentences(pieces) : followPieces(pieces));
+    }
     if (block.kind === "math") return mathShownNote(await unreadableSteps(block.steps));
     if (block.kind !== "code") return BOARD_SHOWN;
+    if (block.guess) return BOARD_SHOWN;
     if (block.predict) return codeShownNote(block, "", "none", false);
     const outcome = await settleCodeOutput(block);
     return codeShownNote(block, outcome.output, outcome.problem, outcome.ran);
   }
 
   private pagesFinished(connection: DuplexConnection, delegationId: string | null): void {
+    settleOpenGuesses();
     const onward = nextPartPlace();
     if (onward) {
       this.leave(connection, onward, "onward", NEXT_PAGES_WORDS, delegationId);

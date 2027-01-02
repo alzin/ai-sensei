@@ -3,17 +3,19 @@ import type {
   LessonMaterialLoader,
   LessonMaterialRequest
 } from "@/application/services/lesson-material-loader";
-import type { LessonCheck, LessonOutline, LessonStep } from "@/domain/entities/lesson-plan";
+import type { LessonCheck, LessonOutline, LessonStep, OutputGuess } from "@/domain/entities/lesson-plan";
 import { NotFoundError, ValidationError } from "@/domain/errors/app-error";
+import { sameOutput, spokenOutput } from "@/domain/logic/code-walk";
 import { askedBrain } from "@/domain/logic/lesson-brains";
 import { offersTheAnswer, tellingWords, withSafeHint } from "@/domain/logic/lesson-check";
-import type { LessonPlanner } from "@/domain/services/lesson-planner";
+import type { AskedOutput, LessonPlanner, PlannedLessonStep } from "@/domain/services/lesson-planner";
 import type { Logger } from "@/domain/services/logger";
 
 export interface PrepareLessonStepInput extends LessonMaterialRequest {
   readonly language: string;
   readonly outline: LessonOutline;
   readonly step: number;
+  readonly teacherAsks?: boolean;
   readonly brain?: string;
 }
 
@@ -21,7 +23,10 @@ export class PrepareLessonStepUseCase {
   constructor(
     private readonly enabled: boolean,
     private readonly materials: Pick<LessonMaterialLoader, "load">,
-    private readonly planner: Pick<LessonPlanner, "step" | "questionSaysBack" | "question" | "hintGivesAway" | "hint">,
+    private readonly planner: Pick<
+      LessonPlanner,
+      "step" | "run" | "questionSaysBack" | "question" | "hintGivesAway" | "hint"
+    >,
     private readonly costTracker: Pick<CostTracker, "track">,
     private readonly logger: Logger
   ) { }
@@ -38,6 +43,7 @@ export class PrepareLessonStepUseCase {
       language: input.language,
       outline: input.outline,
       step: input.step,
+      mayAskForOutput: input.teacherAsks !== false,
       ...askedBrain(input)
     });
     await this.costTracker.track(input.userId, planned.usage);
@@ -49,10 +55,47 @@ export class PrepareLessonStepUseCase {
         `${planned.usage.model} · ` +
         `${Date.now() - startedAt}ms`
       );
-    const asked = outlined.check ? planned.value.check : null;
-    if (!asked) return { ...planned.value, check: null };
-    const toWorkOut = await this.withAQuestionToWorkOut(input, outlined.idea, planned.value.script, asked);
-    return { ...planned.value, check: await this.withAHint(input, planned.value.script, toWorkOut) };
+    const { guess, ...taught } = planned.value;
+    if (guess) return this.withTheOutputToGuess(input, taught, guess);
+    const asked = outlined.check ? taught.check : null;
+    if (!asked) return { ...taught, check: null };
+    const toWorkOut = await this.withAQuestionToWorkOut(input, outlined.idea, taught.script, asked);
+    return { ...taught, check: await this.withAHint(input, taught.script, toWorkOut) };
+  }
+
+  private async withTheOutputToGuess(
+    input: PrepareLessonStepInput,
+    taught: Omit<PlannedLessonStep, "guess">,
+    { prints, question, hint }: AskedOutput
+  ): Promise<LessonStep> {
+    const asked = { question, answer: spokenOutput(prints), hint };
+    const [ran, check] = await Promise.all([
+      this.ranByItself(input, taught),
+      this.withAHint(input, taught.script, asked)
+    ]);
+    const agreed = ran !== null && sameOutput(ran.prints, prints);
+    this.logger.scope("live").info(`lesson step ${input.step} · output to guess ${agreed ? "agreed on" : "left out"}`);
+    return agreed ? { ...taught, check, guess: ran } : { ...taught, check: null };
+  }
+
+  private async ranByItself(
+    input: PrepareLessonStepInput,
+    { board }: Pick<LessonStep, "board">
+  ): Promise<OutputGuess | null> {
+    try {
+      const ran = await this.planner.run({
+        language: input.language,
+        planLanguage: input.outline.language,
+        codeLanguage: String(board.args.language ?? ""),
+        code: String(board.args.code ?? ""),
+        ...askedBrain(input)
+      });
+      await this.costTracker.track(input.userId, ran.usage);
+      return ran.value;
+    } catch (error) {
+      this.logger.scope("live").warn(`program not run through for lesson step ${input.step}`, error);
+      return null;
+    }
   }
 
   private async withAQuestionToWorkOut(
