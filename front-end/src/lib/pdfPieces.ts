@@ -10,8 +10,6 @@ interface PiecesOfFileOptions {
   freshUrl?: () => Promise<string | null>;
 }
 
-class WholeFileSent extends Error {}
-
 export class PiecesOfFile extends pdfjs.PDFDataRangeTransport {
   readonly failed: Promise<never>;
   keepTrying = false;
@@ -45,7 +43,7 @@ export class PiecesOfFile extends pdfjs.PDFDataRangeTransport {
       try {
         return await this.read(begin, end);
       } catch (error) {
-        if (!this.keepTrying || this.options.signal.aborted || error instanceof WholeFileSent) throw error;
+        if (!this.keepTrying || this.options.signal.aborted) throw error;
         await new Promise((resolve) => setTimeout(resolve, Math.min(LONGEST_WAIT_MS, 500 * 2 ** (attempt - 1))));
         this.url = (await this.options.freshUrl?.().catch(() => null)) ?? this.url;
       }
@@ -59,8 +57,7 @@ export class PiecesOfFile extends pdfjs.PDFDataRangeTransport {
     });
     if (response.status !== 206) {
       await response.body?.cancel();
-      if (response.ok) throw new WholeFileSent("The book cannot be read in pieces.");
-      throw new Error(`The book could not be read (${response.status}).`);
+      throw new Error(`The book could not be read in pieces (${response.status}).`);
     }
     return new Uint8Array(await response.arrayBuffer());
   }

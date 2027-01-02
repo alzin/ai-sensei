@@ -29,8 +29,11 @@ class LocalPdf:
 def pages_already_read(path):
     if not path.exists():
         return set()
-    with path.open(encoding="utf-8") as kept:
-        return {json.loads(line)["page_number"] for line in kept if line.endswith("\n")}
+    kept = path.read_bytes()
+    complete = kept[: kept.rfind(b"\n") + 1]
+    if len(complete) < len(kept):
+        path.write_bytes(complete)
+    return {json.loads(line)["page_number"] for line in complete.splitlines()}
 
 
 def read(pdf_path, out_path, first=1, last=None, step=1):

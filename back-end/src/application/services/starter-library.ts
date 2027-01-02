@@ -72,6 +72,8 @@ export class StarterLibrary {
     try {
       const file = await this.files.get(CATALOGUE_KEY);
       this.known = file ? parsed<Catalogue>(file) : EMPTY;
+      this.overviews.clear();
+      this.blocks.clear();
     } catch (error) {
       this.readAgainAt = this.now() + RETRY_AFTER_MS;
       this.logger.scope("starter").warn("the starter books could not be listed", error);

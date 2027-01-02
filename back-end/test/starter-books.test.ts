@@ -215,6 +215,20 @@ test("a failed read of the shared text is tried again", async () => {
   assert.equal((await library.page(RIVERS, 1))?.text, "Spring");
 });
 
+test("corrected text and overviews are picked up when the catalogue is read again", async () => {
+  let now = 0;
+  const files = prepared();
+  const library = new StarterLibrary(sharedFiles(files).storage, silent, () => now);
+  assert.equal((await library.page(RIVERS, 1))?.text, "Spring");
+  await library.overview(RIVERS);
+  files["starter/rivers/pages/0.json"] = { "1": { text: "A clear spring" } };
+  files["starter/rivers/book.json"] = { ...overview, contents: [] };
+  assert.equal((await library.page(RIVERS, 1))?.text, "Spring");
+  now += 11 * 60_000;
+  assert.equal((await library.page(RIVERS, 1))?.text, "A clear spring");
+  assert.deepEqual(JSON.parse((await library.overview(RIVERS))!.body.toString()).contents, []);
+});
+
 test("the overview is shared and nothing is stored per learner", async () => {
   const { stateStore, rows } = setup();
   const overviews = new BookOverviews(stateStore);

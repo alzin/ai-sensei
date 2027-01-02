@@ -34,7 +34,12 @@ def prepare_pdf(source, outline, target):
         deflate_fonts=True,
         use_objstms=1,
     )
-    return len(doc)
+
+
+def is_current(prepared, source, outline):
+    if not prepared.exists() or prepared.stat().st_mtime < source.stat().st_mtime:
+        return False
+    return pymupdf.open(prepared).get_toc() == [[level, title, page] for title, page, level in outline]
 
 
 def draw_cover(source, page_number, target):
@@ -53,6 +58,13 @@ def page_blocks(text_files):
             kept = {"text": page["text"], **({"boxes": page["boxes"]} if page.get("boxes") else {})}
             blocks.setdefault((number - 1) // PAGES_PER_BLOCK, {})[str(number)] = kept
     return blocks
+
+
+def check_every_page_is_read(slug, blocks, page_count):
+    read = {int(number) for pages in blocks.values() for number in pages}
+    missing = sorted(set(range(1, page_count + 1)) - read)
+    if missing:
+        raise SystemExit(f"{slug}: {len(missing)} pages are not read yet, the first is page {missing[0]}")
 
 
 def teacher_contents(outline):
@@ -86,15 +98,17 @@ def main(pdf_folder, text_folder, out_folder):
         source = Path(pdf_folder) / slug / "book.pdf"
         folder = Path(out_folder) / "starter" / slug
         prepared = folder / "book.pdf"
-        page_count = prepare_pdf(source, outline, prepared) if not prepared.exists() else len(pymupdf.open(prepared))
+        if not is_current(prepared, source, outline):
+            prepare_pdf(source, outline, prepared)
+        page_count = len(pymupdf.open(prepared))
         if book["hasCover"]:
             draw_cover(source, book.get("coverPage", 1), PUBLIC / f"{slug}.webp")
         blocks = page_blocks(sorted(Path(text_folder).glob(f"{slug}-*.jsonl")))
+        check_every_page_is_read(slug, blocks, page_count)
         for number, pages in blocks.items():
             write_json(folder / "pages" / f"{number}.json", pages)
         write_json(folder / "book.json", overview_file(book["overview"], outline, page_count))
-        read = sum(len(pages) for pages in blocks.values())
-        print(slug, page_count, "pages,", read, "read,", round(prepared.stat().st_size / 1048576, 1), "MB", flush=True)
+        print(slug, page_count, "pages,", round(prepared.stat().st_size / 1048576, 1), "MB", flush=True)
         catalogue.append({
             "id": str(uuid.uuid5(uuid.NAMESPACE_URL, book["sourceUrl"])),
             "slug": slug,
