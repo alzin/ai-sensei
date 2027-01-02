@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { leaveFullscreen } from "@/lib/fullscreen";
 import { LESSON_TEXT_OFFERED } from "@/lib/lessonText";
 import { paths } from "@/routes/paths";
 import { useChatStore } from "@/store/chatStore";
@@ -9,20 +10,17 @@ import { useGuideStore } from "@/store/guideStore";
 import { useSessionStore } from "@/store/sessionStore";
 import { useSpeechStore } from "@/store/speechStore";
 import { useVoiceStore } from "@/store/voiceStore";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
 import type { PdfLoadProgress } from "@/hooks/pdf-viewer/usePdfDocument";
 
 export const DESKTOP_QUERY = "(min-width: 920px)";
 
 export function useWorkspaceState() {
   const callMode = useSessionStore((s) => s.callMode);
-  const speechLanguage = useSessionStore((s) => s.speechLanguage);
   const error = useSessionStore((s) => s.error);
   const selectedPages = useSessionStore((s) => s.selectedPages);
   const pageDialogOpen = useSessionStore((s) => s.pageDialogOpen);
   const showTranscript = useSessionStore((s) => LESSON_TEXT_OFFERED && s.showTranscript);
   const showCaption = useSessionStore((s) => LESSON_TEXT_OFFERED && s.showCaption);
-  const teacherAsks = useSessionStore((s) => s.teacherAsks);
   const pendingQuestion = useSessionStore((s) => s.pendingQuestion);
 
   const loadedDocument = useDocumentStore((s) => s.loadedDocument);
@@ -42,8 +40,9 @@ export function useWorkspaceState() {
   const micSupported = useVoiceStore((s) => s.isSupported);
   const micPermission = useVoiceStore((s) => s.permission);
 
-  const isDesktop = useMediaQuery(DESKTOP_QUERY);
   const navigate = useNavigate();
+
+  useEffect(() => leaveFullscreen, []);
 
   const documentId = loadedDocument?.document.id;
   const extraction = useDocumentStore((s) => documentId ? s.extraction[documentId] : undefined);
@@ -84,13 +83,11 @@ export function useWorkspaceState() {
 
   return {
     callMode,
-    speechLanguage,
     error,
     selectedPages,
     pageDialogOpen,
     showTranscript,
     showCaption,
-    teacherAsks,
     pendingQuestion,
     loadedDocument,
     activePage,
@@ -103,9 +100,7 @@ export function useWorkspaceState() {
     isListening,
     isTranscribing,
     micSupported,
-    isDesktop,
     micBlocked: micPermission === "denied",
-    restartDisabled: messages.length === 0 && !callMode,
     showLoadingCover: !boardReady || uploadState === "processing",
     loadProgress: uploadState === "processing" ? null : loadProgress,
     pageCount: loadedDocument?.document.pageCount ?? 0,
@@ -117,5 +112,3 @@ export function useWorkspaceState() {
     documentStore
   };
 }
-
-export type WorkspaceState = ReturnType<typeof useWorkspaceState>;

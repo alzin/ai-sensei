@@ -7,11 +7,14 @@ import {
   NOT_STARTED,
   WELCOME_PROMPT,
   afterTheHint,
+  chapterDoneNote,
   deliveryInstructions,
   drawingNotes,
   greetingPrompt,
   ideaToDraw,
   noSuchStepNote,
+  openPlaceInstructions,
+  placeToOpen,
   planUnderWay,
   saysTheAnswer,
   saysTheHint,
@@ -228,8 +231,8 @@ describe("the teacher's notes for a prepared step", () => {
 
   it("tells the teacher when the pages are done", () => {
     const last = notes({ number: 3, step: { ...bendStep, check: null } }).split("\n").at(-1)!;
-    assert.match(last, /This is the last step/);
-    assert.match(last, /open the pages menu to add more\.$/);
+    assert.match(last, /This is the last step of these pages/);
+    assert.match(last, /call teach_step with the next step number and the app turns to the next pages of the book\.$/);
   });
 });
 
@@ -283,9 +286,32 @@ describe("what the teacher asked for when she teaches a step", () => {
     assert.equal(stepNumberOf("nope"), 0);
   });
 
-  it("says the pages are done when she asks past the last step", () => {
-    assert.match(noSuchStepNote(4, outline), /The plan has 3 steps and you have taught them all/);
-    assert.match(noSuchStepNote(0, outline), /There is no step 0\. The plan has steps 1 to 3\./);
+  it("says when a step is not in the plan", () => {
+    assert.match(noSuchStepNote(0, outline), /^Not shown\. There is no step 0\. The plan has steps 1 to 3\.$/);
+  });
+
+  it("asks before going on when a chapter is finished", () => {
+    const note = chapterDoneNote(3, "Rivers", "Tides");
+    assert.match(note, /^Not shown\. You have taught all 3 steps, and that was the last page of "Rivers"\./);
+    assert.match(note, /say that "Tides" comes next in the book, and ask whether to go on to it\./);
+    assert.match(note, /When they agree, call teach_step with step 4 again and the app opens it\.$/);
+  });
+
+  it("says so when the book is finished", () => {
+    const note = chapterDoneNote(3, "", null);
+    assert.match(note, /the last page of this part of the book\. It is also the end of the book\./);
+    assert.doesNotMatch(note, /call teach_step/);
+  });
+
+  it("reads where the learner wants to go", () => {
+    assert.equal(placeToOpen('{"topic":" the chapter on tides "}'), "the chapter on tides");
+    assert.equal(placeToOpen('{"topic":7}'), "");
+    assert.equal(placeToOpen("not json"), "");
+  });
+
+  it("announces the place in one sentence", () => {
+    assert.match(openPlaceInstructions("Tides", 20), /^Say exactly one short sentence telling the learner that you are opening "Tides" now/);
+    assert.match(openPlaceInstructions("", 20), /that you are opening page 20 now/);
   });
 
   it("lets her draw a step herself when its drawing is not ready", () => {

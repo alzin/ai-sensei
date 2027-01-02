@@ -11,7 +11,12 @@ import { PrepareLessonPagesUseCase } from "@/application/use-cases/documents/pre
 import { ExtractDocumentPagesUseCase } from "@/application/use-cases/documents/extract-document-pages.use-case";
 import { CompressStoredPdfUseCase } from "@/application/use-cases/documents/compress-stored-pdf.use-case";
 import { RunExtractionJobUseCase } from "@/application/use-cases/documents/run-extraction-job.use-case";
+import { BookOverviews } from "@/application/services/book-overviews";
 import { DocumentPagesStore } from "@/application/services/document-pages-store";
+import { DescribeBookUseCase } from "@/application/use-cases/live/describe-book.use-case";
+import { FindBookPlaceUseCase } from "@/application/use-cases/live/find-book-place.use-case";
+import { BookController } from "@/infrastructure/http/controllers/book.controller";
+import { OpenAiBookGuideService } from "@/infrastructure/services/ai/openai-book-guide.service";
 import { ExtractionLease } from "@/application/services/extraction-lease";
 import { PageExtractionDriver } from "@/application/services/page-extraction-driver";
 import { PageExtractionWatcher } from "@/application/services/page-extraction-watcher";
@@ -143,6 +148,7 @@ export async function buildContainer(): Promise<Container> {
   const pdfPageCounter = new PdfiumPageRenderer();
 
   const stateStore = new MigratingStateStore(new PostgresStateStore(dataSource), fileStorage);
+  const bookOverviews = new BookOverviews(stateStore);
   const documentPagesStore = new DocumentPagesStore(
     stateStore,
     logger,
@@ -226,7 +232,12 @@ export async function buildContainer(): Promise<Container> {
   const documentFileUrlSigner = new DocumentFileUrlSigner(fileStorage, ENV_CONFIG.DOCUMENT_URL_TTL_SECONDS);
   const getDocument = new GetDocumentUseCase(documentRepository, documentFileUrlSigner);
   const listDocuments = new ListDocumentsUseCase(documentRepository);
-  const deleteDocument = new DeleteDocumentUseCase(documentRepository, fileStorage, documentPagesStore);
+  const deleteDocument = new DeleteDocumentUseCase(
+    documentRepository,
+    fileStorage,
+    documentPagesStore,
+    bookOverviews
+  );
   const endLessonSession = new EndLessonSessionUseCase(pageCache);
   const pageExtractionDriver = new PageExtractionDriver(
     fileStorage,
@@ -298,7 +309,8 @@ export async function buildContainer(): Promise<Container> {
     loadLessonPages,
     liveSessionService,
     liveVoices,
-    logger
+    logger,
+    bookOverviews
   );
   const duplexSessionService = new OpenAiDuplexSessionService(ENV_CONFIG);
   const duplexOffered = duplexSessionService.enabled && ENV_CONFIG.LIVE_LESSON_PLAN;
@@ -307,7 +319,8 @@ export async function buildContainer(): Promise<Container> {
     loadLessonPages,
     duplexSessionService,
     liveVoices,
-    logger
+    logger,
+    bookOverviews
   );
   const lessonBrains = new LessonBrains(ENV_CONFIG.OPENAI_LESSON_PLAN_MODEL, ENV_CONFIG.OPENAI_BRAIN_MODELS);
   const chooseLessonMove = new ChooseLessonMoveUseCase(
@@ -317,8 +330,26 @@ export async function buildContainer(): Promise<Container> {
     logger
   );
   const recordDuplexUsage = new RecordDuplexUsageUseCase(duplexSessionService, costTracker);
-  const lessonMaterials = new LessonMaterialLoader(documentRepository, loadLessonPages);
+  const lessonMaterials = new LessonMaterialLoader(documentRepository, loadLessonPages, bookOverviews);
   const lessonPlanner = new OpenAiLessonPlannerService(ENV_CONFIG, lessonBrains);
+  const bookGuide = new OpenAiBookGuideService(ENV_CONFIG, lessonBrains);
+  const describeBook = new DescribeBookUseCase(
+    ENV_CONFIG.LIVE_LESSON_PLAN,
+    documentRepository,
+    loadLessonPages,
+    bookGuide,
+    bookOverviews,
+    costTracker,
+    logger
+  );
+  const findBookPlace = new FindBookPlaceUseCase(
+    ENV_CONFIG.LIVE_LESSON_PLAN,
+    documentRepository,
+    bookGuide,
+    bookOverviews,
+    costTracker,
+    logger
+  );
   const planLiveLesson = new PlanLiveLessonUseCase(
     ENV_CONFIG.LIVE_LESSON_PLAN,
     lessonMaterials,
@@ -399,6 +430,7 @@ export async function buildContainer(): Promise<Container> {
       drawLessonIdea
     ),
     duplex: new DuplexController(startDuplexLesson, chooseLessonMove, recordDuplexUsage),
+    book: new BookController(describeBook, findBookPlace),
     transcription: new TranscriptionController(transcribeAudio),
     auth: new AuthController(
       getGoogleAuthUrl,

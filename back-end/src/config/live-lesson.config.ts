@@ -18,6 +18,7 @@ export const LIVE_TOOL_BOARD_GRAPH = "board_graph";
 export const LIVE_TOOL_BOARD_SKETCH = "board_sketch";
 export const LIVE_TOOL_TEACH_STEP = "teach_step";
 export const LIVE_TOOL_DRAW_IDEA = "draw_idea";
+export const LIVE_TOOL_OPEN_CHAPTER = "open_chapter";
 
 const BOARD_HEADING = { type: "string", description: "A title of a few words." };
 const SKETCH_TONE = {
@@ -155,7 +156,8 @@ export const LIVE_LESSON_TOOLS: ReadonlyArray<Record<string, unknown>> = Object.
     name: LIVE_TOOL_TEACH_STEP,
     description:
       "Start one step of the LESSON PLAN. It puts the drawing prepared for that step on the board and returns your notes: " +
-      "what the learner now sees and what to say about it. Call it before you explain the step.",
+      "what the learner now sees and what to say about it. Call it before you explain the step. " +
+      "After the last step, call it with the next number: the app then turns to the next pages of the book.",
     parameters: {
       type: "object",
       properties: {
@@ -461,6 +463,24 @@ export const LIVE_LESSON_TOOLS: ReadonlyArray<Record<string, unknown>> = Object.
         }
       },
       required: ["kind"]
+    }
+  },
+  {
+    type: "function",
+    name: LIVE_TOOL_OPEN_CHAPTER,
+    description:
+      "Open another part of the learner's book: another chapter, another topic of the book, or a page number. " +
+      "Call it only when the learner asks to go there.",
+    parameters: {
+      type: "object",
+      properties: {
+        topic: {
+          type: "string",
+          description:
+            'What the learner wants to open, in their own words: a chapter\'s name, a topic, "the next chapter" or "page 50".'
+        }
+      },
+      required: ["topic"]
     }
   },
   {

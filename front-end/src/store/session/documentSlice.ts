@@ -10,16 +10,9 @@ export const createDocumentSessionSlice: StateCreator<
   [],
   DocumentSessionSlice
 > = (set, get) => ({
-  clearChat: () => {
-    useChatStore.getState().resetMessages();
-    useDocumentStore.getState().applyReference(null);
-    set({ hasIntroduced: false, error: null, micProblem: null, pendingQuestion: null });
-    haltCall(set, get);
-  },
-
   handleUpload: async (file) => {
     useChatStore.getState().resetMessages();
-    set({ selectedPages: [1], pageDialogOpen: false });
+    set({ selectedPages: [1], lessonRoute: null, pageDialogOpen: false });
     return useDocumentStore.getState().uploadFile(file);
   },
 
@@ -33,6 +26,7 @@ export const createDocumentSessionSlice: StateCreator<
     set({
       hasIntroduced: false,
       selectedPages: [1],
+      lessonRoute: null,
       pageDialogOpen: false,
       pendingQuestion: null
     });
@@ -45,6 +39,7 @@ export const createDocumentSessionSlice: StateCreator<
     set({
       hasIntroduced: false,
       selectedPages: [1],
+      lessonRoute: null,
       pageDialogOpen: false,
       error: null,
       micProblem: null,

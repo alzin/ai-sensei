@@ -91,10 +91,12 @@ export const choiceRest = "opacity-55 !shadow-none";
 
 export const questionHint = "m-0 mt-3 font-sans text-[0.9rem] text-muted";
 
-export const tools = "absolute top-4 z-30 flex items-center gap-2 start-[76px] max-[919px]:start-[64px]";
+export const tools = "absolute top-3 z-30 flex items-center gap-1.5 start-[52px]";
 
-export const toolButton =
-  "inline-flex h-10 items-center rounded-xl border-2 border-night bg-paper-strong text-[0.85rem] font-bold tracking-[0.01em] text-night shadow-[0_3px_0_var(--color-night)] transition-[transform,box-shadow] duration-100 ease-out [&:active:not(:disabled)]:translate-y-[3px] [&:active:not(:disabled)]:shadow-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+export const quietTool =
+  "inline-flex h-8 shrink-0 items-center justify-center rounded-full bg-[oklch(0.2_0.02_277/0.62)] text-[0.8rem] font-bold tracking-[0.01em] text-white backdrop-blur-sm transition-[background-color,transform] duration-150 ease-out hover:bg-[oklch(0.2_0.02_277/0.82)] active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent before:absolute before:-inset-1.5 before:content-['']";
+
+export const quietToolCalling = "bg-sun! text-night!";
 
 export const highlighted =
   "rounded-[0.3em_0.15em_0.35em_0.1em] bg-[oklch(0.9_0.14_95_/_0.78)] px-[0.18em] text-inherit [box-decoration-break:clone] [-webkit-box-decoration-break:clone]";

@@ -181,6 +181,7 @@ test("every live tool the page can draw is offered to the teacher", () => {
     "board_table",
     "board_math",
     "board_graph",
+    "open_chapter",
     "end_lesson"
   ]);
 });

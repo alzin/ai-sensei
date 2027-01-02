@@ -102,6 +102,7 @@ test("the opening line names the picked language, or the language of the pages",
   assert.match(duplexOpeningLine("greeting", ""), /the language the lesson material is written in/);
   assert.match(duplexOpeningLine("pages", "en"), /other pages/);
   assert.match(duplexOpeningLine("reconnect", "en"), /pick up where you stopped/);
+  assert.match(duplexOpeningLine("resume", "en"), /has just come back/);
 });
 
 test("the session asks the app what to do next and opens with the greeting", () => {

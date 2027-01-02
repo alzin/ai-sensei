@@ -11,8 +11,8 @@ import {
   puck,
   ring,
   ringByState,
-  thinkingDots,
-  thinkingPill
+  statusPill,
+  thinkingDots
 } from "@/styles/components/workspace/teacher/floatingTutor";
 import { TeacherAvatar } from "./TeacherAvatar";
 import { TeacherVideoScreen } from "./TeacherAvatar/TeacherVideoScreen";
@@ -23,9 +23,10 @@ const STORAGE_KEY = "tutorPuckPos";
 interface FloatingTutorProps {
   state: AvatarState;
   thinking?: boolean;
+  paused?: boolean;
 }
 
-export function FloatingTutor({ state, thinking = false }: FloatingTutorProps) {
+export function FloatingTutor({ state, thinking = false, paused = false }: FloatingTutorProps) {
   const { t } = useTranslation();
   const { ref, pos, dragging, handlers } = useDraggable(STORAGE_KEY, () => ({
     x: Number.MAX_SAFE_INTEGER,
@@ -76,9 +77,13 @@ export function FloatingTutor({ state, thinking = false }: FloatingTutorProps) {
       </span>
 
       {thinking ? (
-        <div className={thinkingPill} role="status" aria-live="polite">
+        <div className={statusPill} role="status" aria-live="polite">
           {t("teacher.thinking")}
           <ThinkingDots className={thinkingDots} />
+        </div>
+      ) : paused ? (
+        <div className={statusPill} role="status" aria-live="polite">
+          {t("teacher.status.paused")}
         </div>
       ) : null}
     </div>

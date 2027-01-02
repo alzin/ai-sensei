@@ -1,13 +1,15 @@
 import { NotFoundError, ValidationError } from "@/domain/errors/app-error";
 import type { DocumentRepository } from "@/domain/repositories/document-repository";
 import type { FileStorage } from "@/domain/services/file-storage";
+import type { BookOverviews } from "@/application/services/book-overviews";
 import type { DocumentPagesStore } from "@/application/services/document-pages-store";
 
 export class DeleteDocumentUseCase {
   constructor(
     private readonly repository: DocumentRepository,
     private readonly fileStorage: FileStorage,
-    private readonly pagesStore: DocumentPagesStore
+    private readonly pagesStore: DocumentPagesStore,
+    private readonly bookOverviews: Pick<BookOverviews, "delete">
   ) { }
 
   async execute(documentId: unknown, userId: string): Promise<void> {
@@ -22,6 +24,7 @@ export class DeleteDocumentUseCase {
 
     await this.fileStorage.delete(document.storagePath);
     await this.pagesStore.delete(userId, documentId);
+    await this.bookOverviews.delete(userId, documentId);
     await this.repository.delete(documentId, userId);
   }
 }

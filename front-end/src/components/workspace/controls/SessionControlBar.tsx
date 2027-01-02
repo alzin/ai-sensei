@@ -1,20 +1,12 @@
+import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { DESKTOP_QUERY } from "@/hooks/workspace/useWorkspaceState";
 import { useSessionStore } from "@/store/sessionStore";
 import { CallControls } from "./CallControls";
-import { SettingsMenu } from "./SettingsMenu";
 import { StartCallButton } from "./StartCallButton";
 
-interface SessionControlBarProps {
-  large?: boolean;
-  showMenu?: boolean;
-}
-
-export function SessionControlBar({ large = false, showMenu = true }: SessionControlBarProps) {
+export function SessionControlBar() {
   const callMode = useSessionStore((s) => s.callMode);
+  const isDesktop = useMediaQuery(DESKTOP_QUERY);
 
-  return (
-    <>
-      {showMenu ? <SettingsMenu large={large} /> : null}
-      {callMode ? <CallControls large={large} /> : <StartCallButton large={large} />}
-    </>
-  );
+  return callMode ? <CallControls /> : <StartCallButton large={isDesktop} />;
 }

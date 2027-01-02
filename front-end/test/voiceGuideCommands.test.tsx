@@ -51,6 +51,24 @@ test("the library understands continue, upload and a document's name", () => {
   assert.equal(parseLibraryCommand(["what is the weather"], "en", documents), null);
 });
 
+test("the lesson start understands a chapter by its number, its title, or continue", () => {
+  const chapters = ["Rivers", "Spring tides", "Bridges"];
+  assert.deepEqual(parsePageDialogCommand(["chapter two"], "en", 40, chapters), { kind: "chapter", index: 1 });
+  assert.deepEqual(parsePageDialogCommand(["the one about bridges"], "en", 40, chapters), {
+    kind: "chapter",
+    index: 2
+  });
+  assert.deepEqual(parsePageDialogCommand(["page 12"], "en", 40, chapters), { kind: "pages", pages: [12] });
+  assert.deepEqual(parsePageDialogCommand(["continue"], "en", 40, chapters), { kind: "continue" });
+  assert.deepEqual(parsePageDialogCommand(["第二章"], "ja", 40, ["川", "潮", "橋"]), { kind: "chapter", index: 1 });
+});
+
+test("a spoken chapter number follows the numbers printed in the contents", () => {
+  const chapters = ["Introduction", "1. Rivers", "2. Tides"];
+  assert.deepEqual(parsePageDialogCommand(["chapter 2"], "en", 40, chapters), { kind: "chapter", index: 2 });
+  assert.deepEqual(parsePageDialogCommand(["chapter 3"], "en", 40), { kind: "pages", pages: [3] });
+});
+
 test("the page picker understands pages, start and cancel", () => {
   assert.deepEqual(parsePageDialogCommand(["pages 2 to 3"], "en", 10), {
     kind: "pages",

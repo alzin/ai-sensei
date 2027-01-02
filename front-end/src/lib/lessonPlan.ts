@@ -5,6 +5,7 @@ import { BOARD_NOT_SHOWN } from "@/lib/board/teacherNotes";
 
 export const TOOL_TEACH_STEP = "teach_step";
 export const TOOL_DRAW_IDEA = "draw_idea";
+export const TOOL_OPEN_CHAPTER = "open_chapter";
 
 export interface LessonOutlineStep {
   title: string;
@@ -141,11 +142,43 @@ export function plannedBlock(step: LessonStep, id: string, learnerAnswers: boole
 }
 
 export function noSuchStepNote(step: number, outline: LessonOutline): string {
-  const last = outline.steps.length;
-  if (step > last) {
-    return `${BOARD_NOT_SHOWN} The plan has ${last} steps and you have taught them all. Tell the learner these pages are done and that they can open the pages menu to add more.`;
+  return `${BOARD_NOT_SHOWN} There is no step ${step}. The plan has steps 1 to ${outline.steps.length}.`;
+}
+
+const ONE_SENTENCE_ONLY = "in the language you have been speaking. Say nothing else.";
+
+function named(title: string, otherwise: string): string {
+  return title ? `"${title}"` : otherwise;
+}
+
+export const NEXT_PAGES_NOTE =
+  "You have taught every step of these pages. The app is turning to the next pages of the book now.";
+export const TURN_PAGES_INSTRUCTIONS = `Say exactly one short sentence telling the learner that you are turning to the next pages now, ${ONE_SENTENCE_ONLY}`;
+export const PLACE_OPENING_NOTE = "That part of the book is being opened now.";
+export const PLACE_NOT_FOUND_NOTE = `${BOARD_NOT_SHOWN} That part could not be found in the book's contents. Tell the learner so in one short sentence and ask them to name the chapter, the topic or the page number another way.`;
+export const SET_ASIDE_NOTE = `${BOARD_NOT_SHOWN} Set aside while another part of the book is looked up.`;
+export const PAGES_NOT_OPENED_PROMPT =
+  "The next pages could not be opened just now. Tell me so in one short sentence and ask whether to try again.";
+
+export function openPlaceInstructions(title: string, page: number): string {
+  return `Say exactly one short sentence telling the learner that you are opening ${named(title, `page ${page}`)} now, ${ONE_SENTENCE_ONLY}`;
+}
+
+export function chapterDoneNote(steps: number, finished: string, next: string | null): string {
+  const done = `${BOARD_NOT_SHOWN} You have taught all ${steps} steps, and that was the last page of ${named(finished, "this part of the book")}.`;
+  if (next === null) {
+    return `${done} It is also the end of the book. Tell the learner so, congratulate them in one sentence, and ask whether they would like to look at anything again.`;
   }
-  return `${BOARD_NOT_SHOWN} There is no step ${step}. The plan has steps 1 to ${last}.`;
+  return `${done} Tell the learner so in one sentence, say that ${named(next, "the next part")} comes next in the book, and ask whether to go on to it. When they agree, call ${TOOL_TEACH_STEP} with step ${steps + 1} again and the app opens it.`;
+}
+
+export function placeToOpen(argumentsJson: string): string {
+  try {
+    const parsed = JSON.parse(argumentsJson) as { topic?: unknown };
+    return typeof parsed.topic === "string" ? parsed.topic.trim() : "";
+  } catch {
+    return "";
+  }
 }
 
 export function stepWithoutDrawingNote(step: number, outlined: LessonOutlineStep): string {
@@ -222,7 +255,7 @@ export function saysTheHint(said: string, asked: LessonCheck): boolean {
 
 function endingOf(check: LessonCheck | null, teacherAsks: boolean, isLast: boolean): string {
   const finished = isLast
-    ? " This is the last step: once it is understood, tell the learner these pages are done and that they can open the pages menu to add more."
+    ? ` This is the last step of these pages: once it is understood, call ${TOOL_TEACH_STEP} with the next step number and the app turns to the next pages of the book.`
     : "";
   if (!teacherAsks) return `Then stop. Do not ask anything.${finished}`;
   if (check) {

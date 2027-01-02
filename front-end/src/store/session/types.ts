@@ -1,4 +1,5 @@
 import type { LessonMode, MicProblem, SpeechLanguage, TeacherLook, TeacherVideoStatus } from "@/types";
+import type { LessonRoute } from "@/lib/lessonRoute";
 
 export interface UiSlice {
   error: string | null;
@@ -38,6 +39,8 @@ export interface CallSlice {
   duplexCall: boolean;
   hasIntroduced: boolean;
   selectedPages: number[];
+  lessonRoute: LessonRoute | null;
+  lessonBookmarks: Record<string, number>;
   pageDialogOpen: boolean;
   pageDialogDraft: number[] | null;
   preparingPages: boolean;
@@ -45,23 +48,22 @@ export interface CallSlice {
   teacherAsks: boolean;
   silentRounds: number;
   awaitingPresence: boolean;
-  toggleTeacherAsks: () => void;
   handleVoiceTranscript: (transcript: string, asksForHelp?: boolean) => void;
   maybeContinueCall: () => void;
   handleMicToggle: () => void;
   endCall: () => void;
   handleCallToggle: () => Promise<void>;
-  openPageDialog: () => void;
   openPageDialogFor: (pages: number[]) => void;
   closePageDialog: () => void;
   warmTeacherVideoForDialog: () => void;
-  submitPageSelection: (pages: number[]) => Promise<void>;
+  submitPageSelection: (pages: number[], route?: LessonRoute) => Promise<void>;
+  showLessonPart: (pages: number[], route: LessonRoute | null) => void;
+  bookmarkLesson: (page: number) => void;
   retryPreparePages: () => Promise<void>;
   cancelPreparePages: () => void;
 }
 
 export interface DocumentSessionSlice {
-  clearChat: () => void;
   handleUpload: (file: File | null) => Promise<string | null>;
   handleSwitchDocument: (documentId: string) => Promise<void>;
   closeDocument: () => void;

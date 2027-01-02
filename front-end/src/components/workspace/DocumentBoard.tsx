@@ -58,7 +58,7 @@ function DocumentBoardComponent({
         "relative h-full min-h-0 bg-paper",
         isPdf
           ? "overflow-hidden p-0"
-          : "overflow-auto p-[clamp(12px,2vw,22px)] max-[919px]:pb-[calc(env(safe-area-inset-bottom)+136px)]"
+          : "overflow-auto p-[clamp(12px,2vw,22px)] pb-[calc(env(safe-area-inset-bottom)+136px)]"
       )}
     >
       {isPdf && fileUrl ? (

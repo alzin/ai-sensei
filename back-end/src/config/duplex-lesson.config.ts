@@ -9,7 +9,7 @@ export const DUPLEX_MATERIAL_TOKEN_BUDGET = 9000;
 export const DUPLEX_MOVE_TIMEOUT_MS = 7000;
 export const DUPLEX_MOVE_MAX_OUTPUT_TOKENS = 400;
 export const DUPLEX_MOVE_REASONING_EFFORT = "low";
-export const DUPLEX_OPENINGS = ["greeting", "pages", "settings", "reconnect"] as const;
+export const DUPLEX_OPENINGS = ["greeting", "pages", "settings", "reconnect", "resume", "onward", "jump"] as const;
 
 export type DuplexOpening = (typeof DUPLEX_OPENINGS)[number];
 
@@ -18,6 +18,7 @@ export interface DuplexInstructionOptions {
   readonly teacher?: LiveTeacher;
   readonly language: string;
   readonly lessonMaterial: string;
+  readonly bookBrief?: string;
 }
 
 const MATERIAL_CUT_NOTE = "\n[The pages go on. The lesson backend has the rest.]";
@@ -86,6 +87,7 @@ Delegation policy:
 Backend tools:
 - Lesson steps: puts the next step's drawing on the board and gives you the words to say. It can also go back to an earlier step.
 - New drawings: draws a new picture, example, piece of code or table from the learner's pages when they ask to see something.
+- The book: turns to the next pages when these are finished, and opens another chapter, topic or page of the learner's book when they ask to go there.
 - Ending: closes the call when the learner wants to stop.
 
 Delegate to the backend when:
@@ -93,6 +95,7 @@ Delegate to the backend when:
 - The learner has answered your question correctly, right after your one sentence of feedback.
 - The learner asks to see a drawing, an example, code or a table, asks for a different picture, or asks to go back to an earlier step.
 - The learner asks about something that the drawing on the board and your notes do not cover.
+- The learner asks to study another part of the book: another chapter, another topic or a page number.
 - The learner clearly asks to stop, or says goodbye.
 
 Do not delegate when:
@@ -102,7 +105,7 @@ Do not delegate when:
 
 Delegate to the backend before teaching anything new. While you wait, say at most a word or two, such as "Alright." Do not guess the next idea and do not start it yourself.
 Never mention the backend, your notes, steps, a plan or tools, and never say that you are drawing or writing: to the learner it is simply the lesson.
-When the backend says the pages are finished, tell the learner they can open the pages menu to add more pages, and keep the call open.
+The backend turns the pages for you. When it gives you words about turning to the next pages, or about a chapter being finished, say them in one or two short sentences and keep the call open. Never tell the learner to pick pages themselves.
 `;
 
 export function buildDuplexTutorInstructions(options: DuplexInstructionOptions): string {
@@ -114,6 +117,7 @@ export function buildDuplexTutorInstructions(options: DuplexInstructionOptions):
       options.allowAsking ? askingBlock : lectureBlock,
       answeringBlock,
       delegationBlock,
+      options.bookBrief,
       withinTokenBudget(options.lessonMaterial, DUPLEX_MATERIAL_TOKEN_BUDGET)
     ]
       .filter(Boolean)
@@ -132,7 +136,13 @@ const OPENING_LINES: Readonly<Record<DuplexOpening, (spoken: string) => string>>
   settings: (spoken) =>
     `The learner has just changed how the lesson runs. Tell them now in ${spoken}, in one short sentence, that you will carry on that way. Then pause and wait.`,
   reconnect: (spoken) =>
-    `The call dropped for a moment and is back. Tell the learner now in ${spoken}, in one short sentence, that you are back and will pick up where you stopped. Then pause and wait.`
+    `The call dropped for a moment and is back. Tell the learner now in ${spoken}, in one short sentence, that you are back and will pick up where you stopped. Then pause and wait.`,
+  resume: (spoken) =>
+    `The learner paused the lesson for a while and has just come back. Welcome them back now in ${spoken}, in a few words, and say you will pick up where you stopped. Then pause and wait.`,
+  onward: (spoken) =>
+    `The lesson has just moved on to the next pages of the learner's book. Tell them now in ${spoken}, in a few words, that the next pages are open. Then pause and wait.`,
+  jump: (spoken) =>
+    `The learner asked to study another part of their book, and it is open now. Tell them now in ${spoken}, in a few words, that it is open. Then pause and wait.`
 });
 
 export function duplexOpeningLine(opening: DuplexOpening, language: string): string {
@@ -143,7 +153,7 @@ export function duplexOpeningLine(opening: DuplexOpening, language: string): str
 export const LESSON_MOVE_SCHEMA: Record<string, unknown> = {
   type: "object",
   properties: {
-    move: { type: "string", enum: ["next", "step", "draw", "end", "reply"] },
+    move: { type: "string", enum: ["next", "step", "draw", "go", "end", "reply"] },
     step: { type: ["integer", "null"] },
     idea: { type: ["string", "null"] },
     show: { type: ["string", "null"] }
@@ -157,10 +167,11 @@ export function lessonMoveInstructions(writtenIn: string): string {
 - "next": the learner is ready for the next step. They answered the open question with the right meaning, or said to go on, that it makes sense, or to skip.
 - "step": the learner asked to go back to, repeat, or jump to one step of the plan. Give its number in "step".
 - "draw": the learner asked to see something that is not on the board: a picture, an example, code, a table, a comparison, or an explanation of something the step on the board does not cover. Write "idea": one sentence saying what the learner should understand. Write "show": one sentence saying what the drawing should show. Write both in ${writtenIn || LANGUAGE_OF_THE_PAGES}.
+- "go": the learner asks to study another part of the book instead of these pages: another chapter, another topic of the book, or a page number, such as "let's do the chapter on loops", "skip ahead to the next chapter" or "open page 50". Write "idea": what they want to open, in their own words.
 - "end": the learner clearly wants to stop the lesson, or said goodbye.
 - "reply": none of these. The teacher should simply answer the learner in words.
 
-Go by the learner's last words first. When an open question has just been answered, the teacher only asks you after a right answer, so choose "next" unless the learner asked for something else. Leave "step", "idea" and "show" null when the move does not use them.`;
+Go by the learner's last words first. When the teacher has just said that these pages or this chapter are finished and the learner wants to carry on, choose "next". When an open question has just been answered, the teacher only asks you after a right answer, so choose "next" unless the learner asked for something else. Leave "step", "idea" and "show" null when the move does not use them.`;
 }
 
 export function lessonMoveInput(request: LessonMoveRequest): string {

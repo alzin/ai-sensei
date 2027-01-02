@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import type { DiagramBlock } from "@/lib/board/blocks";
 import {
+  chapterDoneWords,
   drawingContext,
   drawingWords,
   joinedSpeech,
   mostlySaid,
+  openingPlaceWords,
   stepContext,
   stepWords,
   tokensIn,
@@ -227,5 +229,23 @@ describe("drawing while her words arrive as she says them", () => {
       pass(400);
     }
     assert.deepEqual(shown, [2]);
+  });
+});
+
+describe("moving through the book in a natural conversation", () => {
+  it("asks before going on when a chapter is finished", () => {
+    assert.equal(
+      chapterDoneWords("Rivers", "Tides"),
+      'That was the last idea of "Rivers". Next in the book comes "Tides". Shall we go on to it?'
+    );
+  });
+
+  it("says so when the book is finished", () => {
+    assert.match(chapterDoneWords("", null), /^That was the last idea of this part of the book\. That is the end of the book\./);
+  });
+
+  it("names the place it opens, by title or by page", () => {
+    assert.equal(openingPlaceWords("Tides", 20), 'Now we open "Tides".');
+    assert.equal(openingPlaceWords("", 20), "Now we open page 20.");
   });
 });

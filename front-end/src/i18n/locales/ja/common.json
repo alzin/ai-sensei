@@ -1,13 +1,7 @@
 {
   "common": {
     "cancel": "キャンセル",
-    "on": "オン",
-    "off": "オフ",
-    "fullscreen": "全画面表示",
-    "exitFullscreen": "全画面表示を終了",
     "transcript": "文字起こし",
-    "teachingPages": "学習ページ",
-    "restartLesson": "レッスンを再開",
     "loading": "読み込み中"
   },
   "language": {
@@ -136,11 +130,6 @@
       "body": "「{{name}}」をライブラリから完全に削除します。この操作は元に戻せません。",
       "confirm": "削除"
     },
-    "restart": {
-      "title": "レッスンを再開しますか？",
-      "body": "現在のチャットを消去し、最初から新しいセッションを開始します。この操作は元に戻せません。",
-      "confirm": "消去して再開"
-    },
     "mic": {
       "title": "マイクをオンにしてください",
       "body": "ブラウザがマイクへのアクセスをブロックしているため、音声レッスンであなたの声を聞き取れません。ブラウザは自動的に再度許可を求めません。ブラウザの設定から再度有効にしてください：",
@@ -152,18 +141,20 @@
       "gotIt": "OK"
     },
     "pages": {
-      "title": "レッスンのページを選択",
-      "body": "最大 {{max}} ページまで選べます。講師は最初のページから1つずつ説明し、各アイデアを理解したか確認してから次に進みます。",
-      "selected": "{{count}} / {{max}} 選択中",
-      "teaching": "学習ページ {{pages}}",
-      "pageLabel": "{{page}} ページ",
-      "pageAtMost": "選択できるのは最大 {{max}} ページです",
-      "updatePages": "ページを更新",
+      "title": "どこから始めますか?",
+      "body": "章を選ぶか、前回の続きから始めましょう。講師が数ページずつ説明し、ページも講師がめくります。",
+      "continueFrom": "{{page}}ページから続ける",
+      "continueHint": "前回はここまで進みました",
+      "chapters": "章",
+      "noContents": "この本には目次がないため、講師が順番に説明します。始めるページを選んでください。",
+      "findingChapters": "この本の章を探しています…",
+      "startOnPage": "開始ページ",
+      "orStartOnPage": "または開始ページを指定",
+      "ofPages": "/ {{count}}",
+      "startsAt": "{{page}}ページから始めます",
+      "updatePages": "ここへ移動",
       "startLesson": "レッスンを開始",
       "readingFirst": "最初のページを読み取り中…",
-      "pageExtracting": "{{page}} ページを読み取り中…",
-      "pageUnread": "{{page}} ページ(レッスン開始時に読み取ります)",
-      "pageFailed": "前回このページは読み取れませんでした。選ぶともう一度試します。",
       "teacherTitle": "先生を選ぶ",
       "teacherClassic": "ヒロ",
       "teacherClassicHint": "おなじみのキャラクター",
@@ -181,11 +172,7 @@
       "brainTitle": "先生の頭脳",
       "brainHint": "レッスンを組み立て、次の一歩を選ぶモデル",
       "liveUnavailable": "ただいまライブレッスンを開始できません。数分後にもう一度お試しください。",
-      "liveUnsupported": "このブラウザではライブレッスンを利用できません。最新の Chrome、Edge、Safari、Firefox で AI Sensei を開いてください。",
-      "pickBy": "ページの選び方",
-      "byContents": "目次",
-      "byNumbers": "ページ番号",
-      "sectionLonger": "この項目は{{end}}ページまで続きます。最初の{{max}}ページから始めます。"
+      "liveUnsupported": "このブラウザではライブレッスンを利用できません。最新の Chrome、Edge、Safari、Firefox で AI Sensei を開いてください。"
     },
     "preparing": {
       "startTitle": "レッスンを準備しています",
@@ -227,9 +214,7 @@
     },
     "session": {
       "start": "セッションを開始",
-      "end": "セッションを終了",
-      "startAria": "音声セッションを開始",
-      "endAria": "音声セッションを終了"
+      "startAria": "音声セッションを開始"
     },
     "micMute": {
       "on": "マイクをミュート",
@@ -241,22 +226,9 @@
       "pauseAria": "講師の音声を一時停止",
       "resumeAria": "講師の音声を再開"
     },
-    "settings": {
-      "open": "セッション設定",
-      "close": "設定を閉じる"
-    },
-    "liveCaptions": "ライブ字幕",
-    "teacherAsks": "先生が質問する"
-  },
-  "workspaceMenu": {
-    "menu": "メニュー",
-    "lessonControls": "レッスンコントロール",
-    "lessonControlsMenu": "レッスンコントロールメニュー",
-    "captions": "字幕",
-    "menuAria": "レッスンコントロール"
+    "liveCaptions": "ライブ字幕"
   },
   "teacher": {
-    "title": "AI講師",
     "transcriptEmpty": "まだ会話がありません。レッスンの文字起こしはここに表示されます。",
     "thinking": "考え中",
     "micUnsupported": "このブラウザではマイクがサポートされていません。",
@@ -278,17 +250,9 @@
     },
     "avatarLabel": "AI講師 — ドラッグして移動",
     "dragTitle": "ドラッグして講師を移動",
-    "videoJoining": "エミが参加しています…",
     "status": {
       "paused": "一時停止中",
-      "listeningNow": "聞いています — 今すぐ話してください",
-      "cantHear": "声がよく聞こえません — マイクに近づくか、返事ボタンを押してください",
-      "transcribing": "文字起こし中…",
-      "thinkingDoc": "資料をもとに考えています…",
-      "speaking": "話しています",
-      "onCall": "通話中",
-      "tapStart": "「通話」をタップしてレッスンを開始",
-      "tapContinue": "「通話」をタップして続ける"
+      "cantHear": "声がよく聞こえません — マイクに近づくか、返事ボタンを押してください"
     },
     "unavailable": {
       "status": "一時的な問題",
@@ -326,7 +290,6 @@
   "workspace": {
     "backToDocuments": "資料に戻る",
     "documentBoard": "資料ボード",
-    "teacherCall": "講師との音声通話",
     "loadingDocument": "資料を読み込み中",
     "loadingHint": "ページを取得してボードを準備しています…",
     "loadingDownloading": "ドキュメントをダウンロードしています…",
@@ -385,7 +348,7 @@
       "libraryEmpty": "ようこそ!アップロードの枠をタップして、PDFを選んでください。準備ができたら始めましょう。",
       "libraryReturning": "おかえりなさい!「続ける」と言えば最新の資料を開きます。新しい資料は「アップロード」と言ってください。",
       "tapUpload": "わかりました。アップロードの枠をタップして、PDFを選んでください。",
-      "pickPages": "今日はどのページを学びますか?「1ページから3ページ」のように言うか、ページをタップしてください。",
+      "pickPages": "今日はどこから始めますか?章の名前かページ番号を言うか、「続きから」と言ってください。",
       "starting": "いいですね。始めましょう。",
       "noMatch": "すみません、聞き取れませんでした。もう一度お願いします。",
       "useButtons": "大丈夫です。ボタンを使ってください。"

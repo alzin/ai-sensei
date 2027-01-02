@@ -1,14 +1,15 @@
+import { useTranslation } from "react-i18next";
 import { DocumentBoard } from "../DocumentBoard";
 import { DocumentLoadingOverlay } from "../DocumentLoadingOverlay";
-import { WorkspaceMenu } from "../WorkspaceMenu";
+import { CallOverlay } from "../teacher/CallOverlay";
 import { QuestionPopup } from "../teacher/QuestionPopup";
-import { DesktopLayout } from "./DesktopLayout";
-import { MobileLayout } from "./MobileLayout";
+import { BackButton } from "./BackButton";
 import { useWorkspaceState } from "@/hooks/workspace/useWorkspaceState";
 import { useSpacebarPause } from "@/hooks/workspace/useSpacebarPause";
 import { useLiveAvailability } from "@/hooks/teacher/useLiveAvailability";
 
 export function TeachingWorkspace() {
+  const { t } = useTranslation();
   const vm = useWorkspaceState();
   const { loadedDocument, session } = vm;
 
@@ -17,62 +18,54 @@ export function TeachingWorkspace() {
 
   if (!loadedDocument) return null;
 
-  const documentBoard = (
-    <DocumentBoard
-      fileUrl={loadedDocument.fileUrl}
-      mimeType={loadedDocument.document.mimeType}
-      activePage={vm.activePage}
-      highlight={vm.highlight}
-      activeCitationKey={vm.activeCitationKey}
-      onReady={vm.handleBoardReady}
-      onProgress={vm.handleLoadProgress}
-    />
-  );
+  return (
+    <main dir="ltr" className="relative min-h-0 flex-1 overflow-hidden bg-panel" data-workspace>
+      <section className="relative h-full overflow-hidden" aria-label={t("workspace.documentBoard")}>
+        <BackButton onBack={vm.handleBack} />
+        <DocumentBoard
+          fileUrl={loadedDocument.fileUrl}
+          mimeType={loadedDocument.document.mimeType}
+          activePage={vm.activePage}
+          highlight={vm.highlight}
+          activeCitationKey={vm.activeCitationKey}
+          onReady={vm.handleBoardReady}
+          onProgress={vm.handleLoadProgress}
+        />
+        <QuestionPopup
+          question={vm.pendingQuestion}
+          isListening={vm.isListening}
+          isTranscribing={vm.isTranscribing}
+          onDismiss={session.dismissQuestion}
+        />
+      </section>
 
-  const loadingCover = vm.showLoadingCover ? (
-    <div className="absolute inset-0 z-60 bg-paper">
-      <DocumentLoadingOverlay progress={vm.loadProgress} />
-    </div>
-  ) : null;
+      <CallOverlay
+        messages={vm.messages}
+        caption={vm.caption}
+        isStreaming={vm.isStreaming}
+        isSpeaking={vm.isSpeaking}
+        isListening={vm.isListening}
+        isTranscribing={vm.isTranscribing}
+        micSupported={vm.micSupported}
+        micBlocked={vm.micBlocked}
+        callMode={vm.callMode}
+        error={vm.error}
+        pageCount={vm.pageCount}
+        selectedPages={vm.selectedPages}
+        pageDialogOpen={vm.pageDialogOpen}
+        extraction={vm.extraction}
+        showTranscript={vm.showTranscript}
+        showCaption={vm.showCaption}
+        onToggleTranscript={session.toggleTranscript}
+        onClosePageDialog={session.closePageDialog}
+        onSubmitPageSelection={session.submitPageSelection}
+      />
 
-  const workspaceMenu = (
-    <WorkspaceMenu
-      showTranscript={vm.showTranscript}
-      showCaption={vm.showCaption}
-      teacherAsks={vm.teacherAsks}
-      teacherAsksDisabled={vm.callMode}
-      restartDisabled={vm.restartDisabled}
-      onEditPages={session.openPageDialog}
-      onToggleTranscript={session.toggleTranscript}
-      onToggleCaption={session.toggleCaption}
-      onToggleTeacherAsks={session.toggleTeacherAsks}
-      onRestart={session.clearChat}
-    />
-  );
-
-  const questionPopup = (
-    <QuestionPopup
-      question={vm.pendingQuestion}
-      isListening={vm.isListening}
-      isTranscribing={vm.isTranscribing}
-      onDismiss={session.dismissQuestion}
-    />
-  );
-
-  return vm.isDesktop ? (
-    <DesktopLayout
-      vm={vm}
-      documentBoard={documentBoard}
-      workspaceMenu={workspaceMenu}
-      loadingCover={loadingCover}
-      questionPopup={questionPopup}
-    />
-  ) : (
-    <MobileLayout
-      vm={vm}
-      documentBoard={documentBoard}
-      loadingCover={loadingCover}
-      questionPopup={questionPopup}
-    />
+      {vm.showLoadingCover ? (
+        <div className="absolute inset-0 z-60 bg-paper">
+          <DocumentLoadingOverlay progress={vm.loadProgress} />
+        </div>
+      ) : null}
+    </main>
   );
 }
