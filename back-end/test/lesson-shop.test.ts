@@ -50,6 +50,7 @@ function shopWith(changes: { open?: boolean; key?: string }): LessonShop {
     payments: changes.key === "" ? new StripePayments(settings) : new StripePayments(settings, stripe),
     users: { findById: async (id: string) => (id === "ghost" ? null : { id, email: `${id}@example.com`, name: id }) } as never,
     plansPage: "http://app.test/plans",
+    sellerPage: "http://app.test/tokushoho",
     logger
   });
 }
@@ -118,6 +119,15 @@ test("a pass gives its minutes once, whichever of the page and Stripe's message 
   const [grant] = (await allowances.read("amy")).grants;
   const days = (grant!.expiresAt!.getTime() - Date.now()) / DAY_MS;
   assert.ok(days > 149 && days <= 150);
+});
+
+test("the payment page links to this app's own seller page, in the learner's language", async () => {
+  const noteFor = async (language: string) => {
+    const url = await shop.buy({ userId: "nia", offer: "pass", currency: "jpy", language });
+    return fake.sessions.get(url.split("/").pop()!)!.custom_text.submit.message as string;
+  };
+  assert.match(await noteFor("ja"), /\[AI Senseiの特定商取引法に基づく表記\]\(http:\/\/app\.test\/tokushoho\)$/);
+  assert.match(await noteFor("ar"), /\[Seller and purchase details for AI Sensei\]\(http:\/\/app\.test\/tokushoho\)$/);
 });
 
 test("a second pass adds to the first", async () => {

@@ -44,6 +44,12 @@ function buyingNote(offer: OfferId, language: string): string {
     : `${videoMinutes} lesson minutes with a video teacher, valid for ${PASS_VALID_DAYS} days. One payment; it does not renew.`;
 }
 
+function sellerLink(url: string, language: string): string {
+  return language === "ja"
+    ? `[AI Senseiの特定商取引法に基づく表記](${url})`
+    : `[Seller and purchase details for AI Sensei](${url})`;
+}
+
 export class StripePayments implements PaymentProvider {
   private readonly catalogue: StripeCatalogue | null;
 
@@ -69,6 +75,7 @@ export class StripePayments implements PaymentProvider {
   async checkoutUrl(request: CheckoutRequest): Promise<string> {
     const { monthly } = OFFERS[request.offer];
     const metadata = { app: APP_TAG, userId: request.userId, offer: request.offer };
+    const note = `${buyingNote(request.offer, request.language)} ${sellerLink(request.sellerUrl, request.language)}`;
     const session = await this.api().checkout.sessions.create({
       mode: monthly ? "subscription" : "payment",
       customer: request.customerId,
@@ -76,7 +83,7 @@ export class StripePayments implements PaymentProvider {
       currency: request.currency,
       line_items: [{ price: await this.catalogue!.priceOf(request.offer), quantity: 1 }],
       locale: PAGE_LANGUAGES[request.language] ?? "auto",
-      custom_text: { submit: { message: buyingNote(request.offer, request.language) } },
+      custom_text: { submit: { message: note } },
       metadata,
       ...(monthly ? { subscription_data: { metadata } } : { payment_intent_data: { metadata } }),
       success_url: request.successUrl,
