@@ -250,7 +250,7 @@ export function LoginPage() {
         </section>
       </main>
 
-      <footer className="border-t-2 border-night/10 py-6 max-sm:pb-32 text-center text-[0.8rem] text-muted">
+      <footer className="border-t-2 border-night/10 py-6 max-lg:pb-32 text-center text-[0.8rem] text-muted">
         <p className="m-0">{t("login.footer")}</p>
         <Link
           to={paths.seller}
