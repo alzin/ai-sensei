@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { ReplyChips } from "@/components/workspace/teacher/ReplyChips";
 import { ReplyField } from "@/components/workspace/teacher/ReplyField";
 import { LESSON_REPLIES } from "@/lib/quickReplies";
+import { cx } from "@/lib/uiClasses";
 import { useChatStore } from "@/store/chatStore";
 import { useSessionStore } from "@/store/sessionStore";
 import { useSpeechStore } from "@/store/speechStore";
@@ -14,18 +15,17 @@ export function LessonDock() {
   const lessonStarted = useChatStore((s) => s.messages.length > 0);
   const paused = useSpeechStore((s) => s.agentPaused);
 
-  if (questionOpen) return <CallControls />;
-
   const closed = !lessonStarted || paused;
+  const tuckedAway = questionOpen && "hidden!";
   return (
     <div className={dock} role="group" aria-label={t("quickReplies.aria")}>
-      <ReplyChips replies={LESSON_REPLIES} disabled={closed} className={dockChips} />
-      <CallControls className={dockBar}>
+      <ReplyChips replies={LESSON_REPLIES} disabled={closed} className={cx(dockChips, tuckedAway)} />
+      <CallControls className={cx(!questionOpen && dockBar)}>
         <ReplyField
           look="night"
           placeholder={t("quickReplies.placeholder")}
           disabled={closed}
-          className="min-w-0 flex-1"
+          className={cx("min-w-0 flex-1", tuckedAway)}
         />
       </CallControls>
     </div>

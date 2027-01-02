@@ -2,18 +2,31 @@ import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { enterFullscreen, leaveFullscreen } from "../src/lib/fullscreen";
 
-type Listener = () => void;
+type Listener = (event?: { key: string }) => void;
+type Answer = boolean | "later";
 
-function fakeBrowser(answers: boolean[], alreadyFull = false) {
+function fakeBrowser(answers: Answer[], alreadyFull = false) {
   const listeners = new Map<string, Set<Listener>>();
   const counts = { requests: 0, exits: 0 };
+  const held: Array<() => void> = [];
   const page = {
     requestFullscreen: () => {
-      const allowed = answers[counts.requests] ?? false;
+      const answer = answers[counts.requests] ?? false;
       counts.requests += 1;
-      if (!allowed) return Promise.reject(new Error("refused"));
-      fakeDocument.fullscreenElement = page;
-      return Promise.resolve();
+      if (!answer) return Promise.reject(new Error("refused"));
+      const open = () => {
+        fakeDocument.fullscreenElement = page;
+      };
+      if (answer === true) {
+        open();
+        return Promise.resolve();
+      }
+      return new Promise<void>((resolve) => {
+        held.push(() => {
+          open();
+          resolve();
+        });
+      });
     }
   };
   const fakeDocument = {
@@ -38,7 +51,10 @@ function fakeBrowser(answers: boolean[], alreadyFull = false) {
   Object.defineProperty(globalThis, "window", { value: fakeWindow, configurable: true });
   return {
     counts,
-    gesture: (name: string) => [...(listeners.get(name) ?? [])].forEach((listener) => listener()),
+    gesture: (name: string, event?: { key: string }) =>
+      [...(listeners.get(name) ?? [])].forEach((listener) => listener(event)),
+    grantHeld: () => held.splice(0).forEach((grant) => grant()),
+    isFull: () => fakeDocument.fullscreenElement !== null,
     waiting: () => [...listeners.values()].reduce((total, group) => total + group.size, 0)
   };
 }
@@ -116,4 +132,35 @@ test("leaving the lesson closes full screen", async () => {
   await settled();
   leaveFullscreen();
   assert.equal(browser.counts.exits, 1);
+});
+
+test("pressing Escape does not use up a retry", async () => {
+  const browser = fakeBrowser([false, true]);
+  enterFullscreen();
+  await settled();
+  for (let press = 0; press < 5; press += 1) browser.gesture("keydown", { key: "Escape" });
+  await settled();
+  assert.equal(browser.counts.requests, 1);
+  assert.equal(browser.waiting(), 2);
+  browser.gesture("click");
+  await settled();
+  assert.equal(browser.counts.requests, 2);
+});
+
+test("full screen granted after the lesson was left is closed again", async () => {
+  const browser = fakeBrowser(["later"]);
+  enterFullscreen();
+  leaveFullscreen();
+  browser.grantHeld();
+  await settled();
+  assert.equal(browser.counts.exits, 1);
+  assert.equal(browser.isFull(), false);
+});
+
+test("a refusal that arrives after the lesson was left is not retried", async () => {
+  const browser = fakeBrowser([false]);
+  enterFullscreen();
+  leaveFullscreen();
+  await settled();
+  assert.equal(browser.waiting(), 0);
 });

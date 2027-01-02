@@ -378,10 +378,10 @@ class LiveLesson {
     useVoiceStore.setState({ isListening: false, isUserSpeaking: false });
   }
 
-  sendText(text: string, options: SendOptions = {}): void {
+  sendText(text: string, options: SendOptions = {}): boolean {
     const trimmed = text.trim();
     const connection = this.connection;
-    if (!connection || !trimmed) return;
+    if (!connection || !trimmed) return false;
 
     this.clearContinueTimer();
     this.interruptTeacher(connection);
@@ -398,6 +398,7 @@ class LiveLesson {
     const waiting = options.asksForHelp ? this.plan.stillAsked() : null;
     if (waiting) connection.addLearnerText(whileTheQuestionWaits(waiting));
     connection.sendLearnerText(trimmed, options.spokenOnly);
+    return true;
   }
 
   setMicMuted(muted: boolean): void {

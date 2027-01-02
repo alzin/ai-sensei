@@ -8,7 +8,7 @@ export interface LessonEngine {
   start(): Promise<void>;
   restart(reason: LessonRestart): void;
   stop(): void;
-  sendText(text: string, options?: SendOptions): void;
+  sendText(text: string, options?: SendOptions): boolean;
   setMicMuted(muted: boolean): void;
   setPaused(paused: boolean): void;
   rest(): void;

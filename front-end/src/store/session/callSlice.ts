@@ -133,16 +133,13 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
 
     handleVoiceTranscript: (transcript, asksForHelp = false) => {
       const trimmed = transcript.trim();
-      if (!trimmed) return;
+      if (!trimmed) return false;
 
       if (get().silentRounds !== 0 || get().awaitingPresence) {
         set({ silentRounds: 0, awaitingPresence: false });
       }
 
-      if (get().liveCall) {
-        lessonEngine().sendText(trimmed, { asksForHelp });
-        return;
-      }
+      if (get().liveCall) return lessonEngine().sendText(trimmed, { asksForHelp });
 
       if (get().pendingQuestion) set({ pendingQuestion: null });
       if (get().callMode) {
@@ -151,6 +148,7 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
       }
       useSpeechStore.getState().showUserCaption(trimmed);
       useChatStore.getState().sendMessage(trimmed);
+      return true;
     },
 
     maybeContinueCall: () => {

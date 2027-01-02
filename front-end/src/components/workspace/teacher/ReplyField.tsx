@@ -24,8 +24,7 @@ export function ReplyField({ placeholder, look = "paper", disabled = false, clas
     event.preventDefault();
     const trimmed = text.trim();
     if (!trimmed || disabled) return;
-    setText("");
-    reply(trimmed);
+    if (reply(trimmed)) setText("");
   };
 
   return (

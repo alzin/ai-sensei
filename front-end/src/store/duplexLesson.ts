@@ -254,10 +254,10 @@ class DuplexLesson {
     useVoiceStore.setState({ isListening: false, isUserSpeaking: false });
   }
 
-  sendText(text: string, options: SendOptions = {}): void {
+  sendText(text: string, options: SendOptions = {}): boolean {
     const trimmed = text.trim();
     const connection = this.connection;
-    if (!connection || !trimmed) return;
+    if (!connection || !trimmed) return false;
 
     this.advanceTimer = stopTimer(this.advanceTimer);
     this.keepLessonOpen();
@@ -267,12 +267,13 @@ class DuplexLesson {
     if (options.hidden) {
       connection.think(withinAppendBudget(trimmed));
       connection.instruct(REACT_TO_BOARD_NOW);
-      return;
+      return true;
     }
     this.heard("learner", trimmed);
     this.learnerSpokeLast = true;
     connection.think(typedByLearner(trimmed));
     void this.busyWith(() => this.typed(connection));
+    return true;
   }
 
   setMicMuted(muted: boolean): void {
