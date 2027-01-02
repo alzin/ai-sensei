@@ -333,7 +333,7 @@ export const LIVE_LESSON_TOOLS: ReadonlyArray<Record<string, unknown>> = Object.
         code: { type: "string", description: "The code, with line breaks and indentation." },
         expected_output: {
           type: "string",
-          description: "What the code prints. Needed for every language except JavaScript."
+          description: "What the page shows that the code prints, for a language other than JavaScript. Leave it out when the page does not show it."
         },
         learner_predicts: {
           type: "boolean",

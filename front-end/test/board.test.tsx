@@ -14,6 +14,8 @@ import {
 } from "@/lib/board/blocks";
 import { layoutDiagram } from "@/lib/board/diagramLayout";
 import { codeShownNote, learnerChoseNote } from "@/lib/board/teacherNotes";
+import { settleCodeOutput } from "@/store/boardCode";
+import { useBoardStore } from "@/store/boardStore";
 
 const draft = (tool: string, args: unknown) => boardBlockFromTool(tool, JSON.stringify(args), "b1");
 
@@ -106,6 +108,50 @@ describe("board blocks from the teacher's tool calls", () => {
     if (block?.kind !== "code") return assert.fail("expected a code block");
     assert.match(codeShownNote(block, "3", "none", true), /Output:\n3/);
     assert.match(codeShownNote(block, "", "timeout", true), /too long/);
+  });
+
+  it("never claims that code printed nothing when its output is unknown", async () => {
+    for (const learner_predicts of [false, true]) {
+      const { block } = draft(BOARD_TOOL_CODE, {
+        language: "python",
+        code: "for day in [1, 2]:\n    print('Day', day)",
+        learner_predicts
+      });
+      if (block?.kind !== "code") return assert.fail("expected a code block");
+      assert.equal(block.predict, false);
+      useBoardStore.getState().clear();
+      useBoardStore.getState().add(block);
+      const outcome = await settleCodeOutput(block);
+      const [shown] = useBoardStore.getState().blocks;
+      assert.equal(shown.kind === "code" && shown.output, null);
+      assert.match(codeShownNote(block, outcome.output, outcome.problem, outcome.ran), /without output/);
+    }
+  });
+
+  it("shows the output that the page gives for code it cannot run", async () => {
+    const { block } = draft(BOARD_TOOL_CODE, {
+      language: "python",
+      code: "print(2 + 2)",
+      expected_output: "4\n",
+      learner_predicts: true
+    });
+    if (block?.kind !== "code") return assert.fail("expected a code block");
+    assert.equal(block.predict, true);
+    useBoardStore.getState().clear();
+    useBoardStore.getState().add(block);
+    await settleCodeOutput(block);
+    const [shown] = useBoardStore.getState().blocks;
+    assert.equal(shown.kind === "code" && shown.output, "4");
+  });
+
+  it("turns a book's curly quotes into quotes that code accepts", () => {
+    const codeOf = (code: string) => {
+      const { block } = draft(BOARD_TOOL_CODE, { language: "python", code });
+      return block?.kind === "code" ? block.code : null;
+    };
+    assert.equal(codeOf("print(’{:d} eggs’.format(6))"), "print('{:d} eggs'.format(6))");
+    assert.equal(codeOf("print(“It’s noon”)"), "print(\"It's noon\")");
+    assert.equal(codeOf("print('It’s noon')"), "print('It’s noon')");
   });
 
   it("marks a question settled only on the right choice", () => {

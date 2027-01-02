@@ -24,7 +24,7 @@ export function codeShownNote(block: CodeBlock, output: string, problem: RunProb
   if (ran) return `Shown and run on the board. ${outputNote(output, problem)}`;
   return output.trim()
     ? "Shown with your expected output. It was not run: only JavaScript runs on the board."
-    : "Shown without output. It was not run: only JavaScript runs on the board.";
+    : "Shown without output and without a button, because only JavaScript runs on the board. To talk about what it prints, work it out from the code aloud.";
 }
 
 export function mathShownNote(unreadable: number[]): string {
