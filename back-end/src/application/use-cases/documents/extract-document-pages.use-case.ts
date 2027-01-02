@@ -21,6 +21,13 @@ export interface ExtractDocumentPagesInput {
 const HEARTBEAT_MS = 15_000;
 const UPLOAD_GRACE_MS = 30_000;
 
+function alreadyRead(pageCount: number): PageExtractionEvent {
+  return {
+    event: "progress",
+    data: { pageCount, extracted: prereadPages(pageCount), failed: [], extracting: [], done: true }
+  };
+}
+
 export class ExtractDocumentPagesUseCase {
   constructor(
     private readonly repository: DocumentRepository,
@@ -43,6 +50,12 @@ export class ExtractDocumentPagesUseCase {
     }
 
     const queue = new AsyncEventQueue<PageExtractionEvent>();
+    if (document.starter) {
+      queue.push(alreadyRead(document.pageCount));
+      queue.push({ event: "done", data: {} });
+      queue.end();
+      return queue;
+    }
     void this.run(
       {
         userId: input.userId,

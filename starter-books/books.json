@@ -1,0 +1,306 @@
+[
+  {
+    "slug": "japanese",
+    "title": "Japanese",
+    "hasCover": false,
+    "author": "Wikibooks contributors",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "sourceUrl": "https://en.wikibooks.org/wiki/Japanese",
+    "overview": {
+      "title": "Japanese",
+      "about": "An open introduction to Japanese that covers the writing system, pronunciation, grammar and everyday words. It explains one topic at a time, with short tables and example sentences rather than a fixed course.",
+      "audience": "Written for English speakers who are starting Japanese, with no earlier knowledge expected.",
+      "chapterLines": [
+        "What this book is, how to study with it, and notes for its writers.",
+        "What kind of language Japanese is and where it is spoken.",
+        "First useful situations and phrases to try out.",
+        "How kana and kanji work together, and how English words are written.",
+        "The sounds of Japanese, pitch accent and regional dialects.",
+        "Nouns, verbs, adjectives, particles and the patterns that build sentences.",
+        "Everyday words by theme, from animals and food to numbers and time."
+      ]
+    }
+  },
+  {
+    "slug": "grammar",
+    "title": "Brehe's Grammar Anatomy",
+    "hasCover": true,
+    "coverPage": 2,
+    "author": "Steven Brehe",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "sourceUrl": "https://oer.galileo.usg.edu/english-textbooks/20/",
+    "overview": {
+      "title": "Brehe's Grammar Anatomy",
+      "about": "A friendly tour of how English sentences are built, from subjects and verbs to clauses, verbals and punctuation. Each short chapter explains one idea with plenty of examples and ends with exercises that have answers at the back.",
+      "audience": "Written for students, writers and teachers who want to understand English grammar from the ground up.",
+      "chapterLines": [
+        "The list of chapters.",
+        "What grammar really is, and why it is more than a list of rules.",
+        "The two basic parts of every sentence.",
+        "How nouns and verbs work and how they agree.",
+        "How verbs show time, with principal parts and irregular forms.",
+        "Words that describe nouns, and how to recognise them.",
+        "Words that modify verbs, adjectives and whole sentences.",
+        "How prepositions build phrases and what those phrases do.",
+        "Personal pronouns, their forms, and agreement with what they stand for.",
+        "How different verbs are completed by objects and other complements.",
+        "Joining words, phrases and clauses with conjunctions.",
+        "Combining clauses into simple, compound and complex sentences.",
+        "Clauses that describe nouns, with who, which and that.",
+        "Clauses that do the work of a noun.",
+        "How to tell adverbial, relative and nominal clauses apart.",
+        "Active and passive voice, and the complements that go with them.",
+        "Kinds of nouns and the jobs they do in a sentence.",
+        "Interjections, and a look back at the eight parts of speech.",
+        "Verb forms in -ing and -ed used as nouns and adjectives.",
+        "What infinitives are and the many places they can stand.",
+        "Reflexive, demonstrative, indefinite and other pronouns.",
+        "Useful leftovers that did not fit in the earlier chapters.",
+        "The main punctuation marks and when to use them.",
+        "Answers to the exercises, chapter by chapter.",
+        "Short definitions of the grammar terms in the book.",
+        "Where to find each topic."
+      ]
+    }
+  },
+  {
+    "slug": "prelude",
+    "title": "Active Prelude to Calculus",
+    "hasCover": true,
+    "author": "Matthew Boelkins",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "sourceUrl": "https://activecalculus.org/prelude/",
+    "overview": {
+      "title": "Active Prelude to Calculus",
+      "about": "A precalculus book about functions: how quantities change together, and how circular, exponential, trigonometric, polynomial and rational functions behave. It teaches through questions and activities, always pointing at what calculus will need.",
+      "audience": "Written for students who plan to take calculus and have completed high school algebra.",
+      "chapterLines": [
+        "Thanks, the aims of the book, and how to read it actively.",
+        "Functions as relationships, rates of change, and linear and quadratic models.",
+        "Motion around a circle, and the sine and cosine functions it creates.",
+        "Exponential growth and decay, the number e, and logarithms.",
+        "Right triangles, tangent, inverse functions, finding angles, and identities.",
+        "Long-run behaviour, polynomials, and rational functions with their key features.",
+        "Where to find each topic."
+      ]
+    }
+  },
+  {
+    "slug": "calculus",
+    "title": "Active Calculus",
+    "hasCover": true,
+    "author": "Matthew Boelkins, David Austin, Christina Safranski, Steven Schlicker",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "sourceUrl": "https://activecalculus.org/single/",
+    "overview": {
+      "title": "Active Calculus, 2nd Edition",
+      "about": "A full first course in single-variable calculus, from the idea of velocity to Taylor series. Each section opens with a question, then builds the idea through short activities, examples and exercises.",
+      "audience": "Written for college students in their first two semesters of calculus who know algebra, functions and trigonometry.",
+      "chapterLines": [
+        "Thanks, the aims of the book, and how to read it actively.",
+        "Velocity, limits and what the derivative means at a point and as a function.",
+        "Rules for finding derivatives of products, quotients, compositions and inverses.",
+        "Related rates, limits, extreme values and optimization with derivatives.",
+        "Distance from velocity, Riemann sums and the Fundamental Theorem of Calculus.",
+        "Antiderivatives, substitution, integration by parts and numerical integration.",
+        "Areas, volumes, mass, work and improper integrals.",
+        "Equations about rates of change, solved by pictures, Euler's method and separation.",
+        "Approximating functions with polynomials, geometric sums and power series.",
+        "A short table of integrals.",
+        "Where to find each topic."
+      ]
+    }
+  },
+  {
+    "slug": "analysis",
+    "title": "Basic Analysis I",
+    "hasCover": false,
+    "author": "Jiří Lebl",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "sourceUrl": "https://www.jirka.org/ra/",
+    "overview": {
+      "title": "Basic Analysis I: Introduction to Real Analysis, Volume I",
+      "about": "A first course in real analysis that proves the results calculus takes for granted, starting from the real numbers and ending with metric spaces. It moves through definitions, theorems, proofs and exercises at a steady pace.",
+      "audience": "Written for students who know calculus and have met basic proofs.",
+      "chapterLines": [
+        "Title and author.",
+        "What analysis is about, and the sets and functions used throughout.",
+        "What makes the real numbers complete, with bounds, intervals and decimals.",
+        "Limits of sequences, Bolzano–Weierstrass, Cauchy sequences and series.",
+        "Limits of functions, continuity, and the extreme and intermediate value theorems.",
+        "The derivative, the mean value theorem, Taylor's theorem and inverse functions.",
+        "Defining the integral, the fundamental theorem, logarithms, exponentials and improper integrals.",
+        "Pointwise and uniform convergence, swapping limits, and Picard's theorem.",
+        "Distance in general: open sets, completeness, compactness and fixed points.",
+        "Books to read next.",
+        "Where to find each topic.",
+        "The symbols used in the book."
+      ]
+    }
+  },
+  {
+    "slug": "statistics",
+    "title": "OpenIntro Statistics",
+    "hasCover": false,
+    "author": "David Diez, Mine Çetinkaya-Rundel, Christopher Barr",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "sourceUrl": "https://www.openintro.org/book/os/",
+    "overview": {
+      "title": "OpenIntro Statistics, Fourth Edition",
+      "about": "A first course in applied statistics, from collecting and describing data to inference and regression. It works through real data sets with examples, guided practice and exercises.",
+      "audience": "Written for undergraduates, and also used in high schools and graduate courses; only basic algebra is needed.",
+      "chapterLines": [
+        "The list of chapters and how the book is organised.",
+        "What data look like, and how samples and experiments collect them.",
+        "Describing numerical and categorical data with summaries and graphs.",
+        "The rules of probability, conditional probability and random variables.",
+        "The normal, geometric, binomial, negative binomial and Poisson distributions.",
+        "How estimates vary, confidence intervals and hypothesis tests.",
+        "Inference for proportions, and chi-square tests.",
+        "Comparing means with the t-distribution, power and ANOVA.",
+        "Fitting lines, residuals, least squares and inference for the slope.",
+        "Models with several predictors, model selection and logistic regression.",
+        "Solutions to the odd-numbered exercises.",
+        "Where the data sets in the book come from.",
+        "Tables for the normal, t and chi-square distributions."
+      ]
+    }
+  },
+  {
+    "slug": "physics",
+    "title": "Conceptual Physics",
+    "hasCover": true,
+    "author": "Benjamin Crowell",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "sourceUrl": "https://www.lightandmatter.com/cp/",
+    "overview": {
+      "title": "Conceptual Physics",
+      "about": "A short physics course built on a few big ideas: symmetry, conservation laws, relativity, fields, light and waves. It favours clear reasoning, pictures and everyday examples over heavy calculation.",
+      "audience": "Written for students who want to understand physics with only light mathematics.",
+      "chapterLines": [
+        "The list of chapters and sections.",
+        "Symmetry, conservation of mass and energy, gravity, and mass as energy.",
+        "Inertia, momentum, force, motion and work.",
+        "Spinning things, torque and why angular momentum is conserved.",
+        "Einstein's view of space and time, and what it does to motion.",
+        "Atoms, charge, circuits, voltage and resistance.",
+        "Electric and magnetic fields, electromagnetism and induction.",
+        "How light travels in rays, reflects and forms images.",
+        "Vibrations, wave motion, sound, light and periodic waves.",
+        "Where the pictures come from.",
+        "Hints and answers for the problems."
+      ]
+    }
+  },
+  {
+    "slug": "python",
+    "title": "Programming for Computations – Python",
+    "hasCover": true,
+    "author": "Svein Linge, Hans Petter Langtangen",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://link.springer.com/book/10.1007/978-3-030-16877-3",
+    "overview": {
+      "title": "Programming for Computations – Python, Second Edition",
+      "about": "An introduction to programming in Python through solving mathematical problems with numerical methods. It starts with very small programs and builds up to integrals, equations and differential equations, with attention to testing the code.",
+      "audience": "Written for beginners in programming who know some calculus, such as science and engineering students.",
+      "chapterLines": [
+        "Title page, preface and the list of chapters and exercises.",
+        "Writing and running first programs, with variables, libraries and plots.",
+        "Working interactively, and using variables, arrays and random numbers.",
+        "Repeating steps with loops and making choices with branches.",
+        "Writing functions, and planning a program step by step.",
+        "Lists, handling errors, symbolic maths, modules, files and timing.",
+        "The trapezoidal and midpoint methods, and how to test numerical code.",
+        "Brute force, Newton's, secant and bisection methods for finding roots.",
+        "Simulating tanks, populations, disease and oscillations with differential equations.",
+        "Computing how temperature spreads through a rod with finite differences.",
+        "Setting up Python and running programs and notebooks.",
+        "Sources used in the book.",
+        "Where to find each topic."
+      ]
+    }
+  },
+  {
+    "slug": "cs188",
+    "title": "Introduction to Artificial Intelligence",
+    "hasCover": false,
+    "author": "Nikhil Sharma, Josh Hug, Jacky Liang, Henry Zhu",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "sourceUrl": "https://inst.eecs.berkeley.edu/~cs188/textbook/",
+    "overview": {
+      "title": "Introduction to Artificial Intelligence (UC Berkeley CS 188)",
+      "about": "The course textbook for Berkeley's introduction to artificial intelligence, from search and games to probability, machine learning and logic. Each chapter explains the idea, gives the algorithm and works through small examples such as Pacman.",
+      "audience": "Written for computer science students who can program and know some probability.",
+      "chapterLines": [
+        "Who wrote this book and how it is kept up to date.",
+        "Agents, state spaces, and uninformed, informed and local search.",
+        "Problems made of variables and constraints, and how to solve them quickly.",
+        "Playing against others with minimax, expectimax and tree search.",
+        "Acting under uncertainty with Markov decision processes and value iteration.",
+        "Learning to act from experience, with and without a model.",
+        "Representing and answering questions about probability with Bayes nets.",
+        "Choosing actions by expected utility and the value of information.",
+        "Tracking hidden states over time with Markov models and particle filtering.",
+        "Naive Bayes, perceptrons, regression, optimization and neural networks.",
+        "Agents that reason with propositional and first-order logic."
+      ]
+    }
+  },
+  {
+    "slug": "d2l",
+    "title": "Dive into Deep Learning",
+    "hasCover": true,
+    "author": "Alexander J. Smola, Aston Zhang, Zachary C. Lipton, Mu Li",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "sourceUrl": "https://d2l.ai/",
+    "overview": {
+      "title": "Dive into Deep Learning, Second Edition",
+      "about": "A large, hands-on book on deep learning, from linear regression to transformers, reinforcement learning and diffusion models. It teaches each idea with text, mathematics and runnable code side by side.",
+      "audience": "Written for students, engineers and researchers who know basic mathematics and some Python.",
+      "chapterLines": [
+        "Preface, installation, notation and a first look at machine learning.",
+        "Tensors, data handling, and the linear algebra, calculus and probability needed.",
+        "A first model: linear regression, its training, generalization and weight decay.",
+        "Predicting categories with softmax regression, and when predictions stop holding.",
+        "Networks with hidden layers, backpropagation, initialization and dropout.",
+        "Building models from modules, managing parameters, memory and GPUs.",
+        "Why convolutions suit images, and how they are built into LeNet.",
+        "From AlexNet to ResNet and ConvNeXt, with modern training recipes.",
+        "Text as sequences, tokens, language models and recurrent networks.",
+        "Gradient descent, momentum, Adam, Muon, schedules and batch size.",
+        "Queries, keys and values, multiple heads, positions and the cost of attention.",
+        "Transformer blocks, GPT, caching, vision transformers, scaling laws and experts.",
+        "Gated networks, linear recurrences, state space models and hybrids.",
+        "Hardware, compilation, memory, and training on many GPUs.",
+        "Decision processes, dynamic programming, exploration and policy gradients.",
+        "Actor-critic methods, PPO, deep Q-networks, planning and offline learning.",
+        "Generators against discriminators, their objectives, and keeping training stable.",
+        "Generating data by removing noise, with samplers and latent diffusion.",
+        "Word embeddings, subwords and pretraining BERT.",
+        "Sentiment analysis, language inference and fine-tuning BERT.",
+        "Augmentation, fine-tuning, object detection, segmentation and style transfer.",
+        "Vectors, matrices as maps, eigenvalues and low-rank approximation.",
+        "Derivatives, matrix calculus, automatic differentiation and integrals.",
+        "Curvature, convexity, stochastic and adaptive methods, constraints and duality.",
+        "Random variables, distributions, likelihood, Bayesian methods and generalization.",
+        "Entropy, divergences, compression and mutual information.",
+        "Differential equations, solvers, continuous flows and flow matching.",
+        "Notebooks, cloud, hardware, distributed training and serving models.",
+        "Distributions over functions, and predicting with uncertainty.",
+        "Searching for good settings, in parallel and with early stopping.",
+        "Matrix factorization, ranking, and feature-rich and sequence-aware recommendation.",
+        "Sources cited in the book."
+      ]
+    }
+  }
+]

@@ -163,9 +163,19 @@
     "noChapters": "No chapter list in this book. Your teacher takes you through it in order.",
     "more": "More for {{title}}",
     "fromBeginning": "Start from the beginning",
-    "deleteBook": "Delete book"
+    "deleteBook": "Delete book",
+    "credit": "By {{author}}",
+    "original": "Original",
+    "adapted": "Adapted",
+    "adaptedHow": "Smaller images and chapter links added",
+    "removeBook": "Remove from shelf"
   },
   "dialogs": {
+    "removeStarter": {
+      "title": "Take this book off your shelf?",
+      "body": "“{{name}}” is a free book that came with AI Sensei. It leaves your shelf for good; your own books stay as they are.",
+      "confirm": "Remove"
+    },
     "delete": {
       "title": "Delete document?",
       "body": "This permanently removes “{{name}}” from your library. This action cannot be undone.",

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { openPieces, PiecesOfFile } from "@/lib/pdfPieces";
 import { pdfjs, pdfjsWasmUrl } from "@/lib/pdfWorker";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 
@@ -61,6 +62,13 @@ async function downloadDocument(
   return complete;
 }
 
+const PIECE_BYTES = 256 * 1024;
+
+export interface ReadInPieces {
+  size: number;
+  freshUrl: () => Promise<string | null>;
+}
+
 interface DocumentState {
   url: string;
   pdf: PDFDocumentProxy | null;
@@ -71,7 +79,8 @@ export function usePdfDocument(
   fileUrl: string,
   onLoaded?: () => void,
   onProgress?: (progress: PdfLoadProgress) => void,
-  onExpired?: () => void
+  onExpired?: () => void,
+  inPieces: ReadInPieces | null = null
 ) {
   const [state, setState] = useState<DocumentState>({
     url: fileUrl,
@@ -81,6 +90,7 @@ export function usePdfDocument(
   const onLoadedRef = useRef(onLoaded);
   const onProgressRef = useRef(onProgress);
   const onExpiredRef = useRef(onExpired);
+  const inPiecesRef = useRef(inPieces);
   // Re-sign at most once per URL, so a genuinely broken document can't loop.
   const refreshedRef = useRef<string | null>(null);
 
@@ -88,6 +98,7 @@ export function usePdfDocument(
     onLoadedRef.current = onLoaded;
     onProgressRef.current = onProgress;
     onExpiredRef.current = onExpired;
+    inPiecesRef.current = inPieces;
   });
 
   useEffect(() => {
@@ -95,21 +106,37 @@ export function usePdfDocument(
     const controller = new AbortController();
     let task: ReturnType<typeof pdfjs.getDocument> | null = null;
 
+    const openPieceByPiece = async ({ size, freshUrl }: ReadInPieces): Promise<PDFDocumentProxy | null> => {
+      const pieces = new PiecesOfFile({ url: fileUrl, size, signal: controller.signal, freshUrl });
+      const opening = openPieces(pieces, PIECE_BYTES);
+      task = opening;
+      try {
+        const doc = await Promise.race([opening.promise, pieces.failed]);
+        pieces.keepTrying = true;
+        return doc;
+      } catch {
+        void opening.destroy();
+        return null;
+      }
+    };
+
+    const openWhole = async (): Promise<PDFDocumentProxy | null> => {
+      const data = await downloadDocument(fileUrl, controller.signal, (loaded, total) => {
+        if (cancelled) return;
+        const ratio = total > 0 ? Math.min(1, loaded / total) : null;
+        onProgressRef.current?.({ loaded, total, ratio });
+      });
+      if (cancelled) return null;
+      const opening = pdfjs.getDocument({ data, wasmUrl: pdfjsWasmUrl });
+      task = opening;
+      return opening.promise;
+    };
+
     void (async () => {
       try {
-        const data = await downloadDocument(
-          fileUrl,
-          controller.signal,
-          (loaded, total) => {
-            if (cancelled) return;
-            const ratio = total > 0 ? Math.min(1, loaded / total) : null;
-            onProgressRef.current?.({ loaded, total, ratio });
-          }
-        );
-        if (cancelled) return;
-
-        task = pdfjs.getDocument({ data, wasmUrl: pdfjsWasmUrl });
-        const doc = await task.promise;
+        const inPieces = inPiecesRef.current;
+        const doc = (inPieces ? await openPieceByPiece(inPieces) : null) ?? (cancelled ? null : await openWhole());
+        if (!doc) return;
         if (cancelled) {
           void doc.destroy();
           return;
@@ -137,7 +164,6 @@ export function usePdfDocument(
       void task?.destroy();
     };
   }, [fileUrl]);
-
 
   const settled = state.url === fileUrl ? state : null;
   return { pdf: settled?.pdf ?? null, error: settled?.error ?? null };

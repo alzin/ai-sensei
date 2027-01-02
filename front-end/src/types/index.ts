@@ -17,6 +17,15 @@ export type VideoTeacherLook = "simli" | "higgs";
 export type TeacherVideoStatus = "off" | "starting" | "on";
 export type AvatarState = "idle" | "idle-call" | "listening" | "thinking" | "speaking";
 
+export interface StarterCard {
+  slug: string;
+  cover: string | null;
+  author: string;
+  license: string;
+  licenseUrl: string;
+  sourceUrl: string;
+}
+
 export interface DocumentRecord {
   id: string;
   title: string;
@@ -28,6 +37,7 @@ export interface DocumentRecord {
   status?: "ready" | "failed";
   updatedAt?: string;
   createdAt?: string;
+  starter?: StarterCard;
 }
 
 export type DocumentSummary = DocumentRecord;

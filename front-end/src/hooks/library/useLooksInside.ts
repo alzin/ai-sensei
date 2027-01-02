@@ -23,7 +23,10 @@ async function lookInside(id: string, signal: AbortSignal): Promise<void> {
 }
 
 export function useLooksInside(library: DocumentSummary[]): void {
-  const ids = library.map((doc) => doc.id).join(" ");
+  const ids = library
+    .filter((doc) => !doc.starter)
+    .map((doc) => doc.id)
+    .join(" ");
 
   useEffect(() => {
     if (!ids) return;

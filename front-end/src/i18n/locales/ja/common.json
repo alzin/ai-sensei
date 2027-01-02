@@ -162,9 +162,19 @@
     "noChapters": "この本には目次がありません。先生が順番に教えます。",
     "more": "{{title}} のメニュー",
     "fromBeginning": "最初から始める",
-    "deleteBook": "本を削除"
+    "deleteBook": "本を削除",
+    "credit": "著者: {{author}}",
+    "original": "原本",
+    "adapted": "改変あり",
+    "adaptedHow": "画像を軽くし、章へのリンクを追加",
+    "removeBook": "本棚から外す"
   },
   "dialogs": {
+    "removeStarter": {
+      "title": "この本を本棚から外しますか？",
+      "body": "「{{name}}」はAI Senseiに最初から入っている無料の本です。外すと本棚に戻せません。自分で追加した本はそのまま残ります。",
+      "confirm": "外す"
+    },
     "delete": {
       "title": "資料を削除しますか？",
       "body": "「{{name}}」をライブラリから完全に削除します。この操作は元に戻せません。",

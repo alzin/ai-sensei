@@ -6,6 +6,7 @@ import {
   chapterSpans,
   countsByFilter,
   findInBooks,
+  hasBeenHere,
   pagesFromBeginning,
   pagesFromEntry,
   shelvesOf,
@@ -18,7 +19,7 @@ import {
   type ReadingRecord
 } from "@/lib/bookshelf";
 import type { OutlineEntry } from "@/lib/documentOutline";
-import type { DocumentSummary } from "@/types";
+import type { DocumentSummary, StarterCard } from "@/types";
 
 const rivers: OutlineEntry[] = [
   { title: "Chapter 1. Springs", page: 1, level: 1 },
@@ -52,6 +53,31 @@ test("a bookmark makes a book one you are reading, at that page", () => {
 
 test("a started book always shows a little progress", () => {
   assert.ok(shelfBook("a", "Rivers", { bookmarks: { a: 1 }, finished: [] }).progress > 0);
+});
+
+const card: StarterCard = {
+  slug: "rivers",
+  cover: "/starter/rivers.webp",
+  author: "R. Brook",
+  license: "CC BY 4.0",
+  licenseUrl: "https://example.org/license",
+  sourceUrl: "https://example.org/book"
+};
+
+test("a starter book wears its prepared cover, whatever was remembered before", () => {
+  const remembered = { ...unknownDetails("a"), cover: "data:old", coverKnown: true };
+  const shelved = toBook({ ...doc("a", "Rivers"), starter: card }, nothingRead, remembered, "Untitled");
+  assert.equal(shelved.cover, "/starter/rivers.webp");
+  assert.equal(shelved.starter?.author, "R. Brook");
+  assert.equal(shelfBook("b", "Notes").starter, null);
+});
+
+test("starter books alone do not make someone a returning learner", () => {
+  const starter = (reading: ReadingRecord) => toBook({ ...doc("a", "Rivers"), starter: card }, reading, undefined, "Untitled");
+  assert.equal(hasBeenHere([]), false);
+  assert.equal(hasBeenHere([starter(nothingRead)]), false);
+  assert.equal(hasBeenHere([starter({ bookmarks: { a: 3 }, finished: [] })]), true);
+  assert.equal(hasBeenHere([starter(nothingRead), shelfBook("b", "Notes")]), true);
 });
 
 test("a finished book is full, whatever its last bookmark", () => {

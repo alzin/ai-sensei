@@ -22,9 +22,11 @@ export class DeleteDocumentUseCase {
       throw new NotFoundError("Document not found.");
     }
 
-    await this.fileStorage.delete(document.storagePath);
-    await this.pagesStore.delete(userId, documentId);
-    await this.bookOverviews.delete(userId, documentId);
+    if (!document.starter) {
+      await this.fileStorage.delete(document.storagePath);
+      await this.pagesStore.delete(userId, documentId);
+      await this.bookOverviews.delete(userId, documentId);
+    }
     await this.repository.delete(documentId, userId);
   }
 }
