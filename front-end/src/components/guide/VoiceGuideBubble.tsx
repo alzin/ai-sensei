@@ -2,7 +2,7 @@ import { Mic } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { AvatarFace } from "@/components/workspace/teacher/TeacherAvatar/AvatarFace";
 import { VideoTeacherFace } from "@/components/workspace/teacher/TeacherAvatar/VideoTeacherFace";
-import { videoTeacherPicked } from "@/lib/teacherVideo";
+import { drawnTeacher, videoTeacherPicked } from "@/lib/teacherVideo";
 import { liveLesson } from "@/store/liveLesson";
 import { cx } from "@/lib/uiClasses";
 import { useGuideStore } from "@/store/guideStore";
@@ -20,7 +20,7 @@ export function VoiceGuideBubble({ className }: VoiceGuideBubbleProps) {
   const heard = useGuideStore((s) => s.heard);
   const phase = useGuideStore((s) => s.phase);
   const listenAgain = useGuideStore((s) => s.listenAgain);
-  const teacher = useSessionStore((s) => s.teacherLook);
+  const teacher = useSessionStore(drawnTeacher);
   const onVideo = useSessionStore((s) => videoTeacherPicked(s, liveLesson.isSupported()));
 
   if (!enabled || !line) return null;

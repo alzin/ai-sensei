@@ -10,12 +10,14 @@ import {
   AVATAR_TOKEN_TIMEOUT_MS
 } from "@/config/live-lesson.config";
 import { UpstreamError } from "@/domain/errors/app-error";
-import type { AvatarSession, AvatarSessionService } from "@/domain/services/avatar-session-service";
+import type { AvatarSession, AvatarSessionService, VideoTeacher } from "@/domain/services/avatar-session-service";
 
 const SESSIONS_URL = "https://api.boson.ai/v1/avatar/sessions";
 const AVATAR_IDENTITY = "teacher";
 const LESSON_IDENTITY = "lesson";
 const ROOM_DOES_NOT_WAIT_FOR_IT = { kind: "agent" };
+const CLAIRE_AVATAR_ID = "builtin_claire_v1";
+const JAMES_AVATAR_ID = "builtin_james_v1";
 
 type HiggsAvatarConfig = Pick<
   EnvConfig,
@@ -23,18 +25,22 @@ type HiggsAvatarConfig = Pick<
 >;
 
 export class HiggsAvatarSessionService implements AvatarSessionService {
-  constructor(private readonly config: HiggsAvatarConfig) { }
+  private readonly avatarIds: Readonly<Record<VideoTeacher, string>>;
+
+  constructor(private readonly config: HiggsAvatarConfig) {
+    this.avatarIds = { video: config.BOSON_AVATAR_ID, claire: CLAIRE_AVATAR_ID, james: JAMES_AVATAR_ID };
+  }
 
   get enabled(): boolean {
     const { BOSON_API_KEY, BOSON_AVATAR_ID, LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET } = this.config;
     return [BOSON_API_KEY, BOSON_AVATAR_ID, LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET].every(Boolean);
   }
 
-  async createSession(): Promise<AvatarSession> {
+  async createSession(teacher: VideoTeacher): Promise<AvatarSession> {
     const roomName = `lesson-${randomUUID()}`;
     const response = await this.call(SESSIONS_URL, AVATAR_ROOM_START_TIMEOUT_MS, {
       method: "POST",
-      body: JSON.stringify(this.sessionRequest(roomName))
+      body: JSON.stringify(this.sessionRequest(roomName, this.avatarIds[teacher]))
     });
     if (!response?.ok) {
       throw new UpstreamError(`The video teacher could not be started (${response?.status ?? "no answer"}).`);
@@ -62,9 +68,9 @@ export class HiggsAvatarSessionService implements AvatarSessionService {
     }
   }
 
-  private sessionRequest(roomName: string): Record<string, unknown> {
+  private sessionRequest(roomName: string, avatarId: string): Record<string, unknown> {
     return {
-      avatar_id: this.config.BOSON_AVATAR_ID,
+      avatar_id: avatarId,
       transport: {
         type: "livekit",
         url: this.config.LIVEKIT_URL,

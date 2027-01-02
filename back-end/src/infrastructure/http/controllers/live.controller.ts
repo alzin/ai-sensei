@@ -62,7 +62,10 @@ export class LiveController {
   };
 
   avatar = async (req: Request, res: Response): Promise<void> => {
-    const session = await this.startAvatarSession.execute({ userId: req.auth!.userId });
+    const session = await this.startAvatarSession.execute({
+      userId: req.auth!.userId,
+      teacher: req.body?.teacher
+    });
     res.set("Cache-Control", "no-store").json(session);
   };
 

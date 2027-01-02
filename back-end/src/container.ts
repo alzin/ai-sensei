@@ -303,7 +303,8 @@ export async function buildContainer(): Promise<Container> {
   );
   const liveVoices = {
     default: ENV_CONFIG.OPENAI_SPEECH_VOICE,
-    female: ENV_CONFIG.OPENAI_REALTIME_VOICE_FEMALE
+    female: ENV_CONFIG.OPENAI_REALTIME_VOICE_FEMALE,
+    male: ENV_CONFIG.OPENAI_REALTIME_VOICE_MALE
   };
   const liveSessionService = new OpenAiLiveSessionService(ENV_CONFIG);
   const startLiveLesson = new StartLiveLessonUseCase(

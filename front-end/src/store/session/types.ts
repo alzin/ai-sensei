@@ -1,4 +1,4 @@
-import type { LessonMode, MicProblem, SpeechLanguage, TeacherLook, TeacherVideoStatus, VideoTeacherLook } from "@/types";
+import type { LessonMode, MicProblem, SpeechLanguage, TeacherLook, TeacherVideoStatus, VideoTeacher, VideoTeacherLook } from "@/types";
 import type { LessonRoute } from "@/lib/lessonRoute";
 
 export interface UiSlice {
@@ -11,6 +11,7 @@ export interface UiSlice {
   teacherOnVideo: boolean;
   videoTeacherAvailable: boolean;
   videoTeacherLook: VideoTeacherLook;
+  videoTeacher: VideoTeacher;
   teacherSmall: boolean;
   setTeacherSmall: (small: boolean) => void;
   teacherVideo: TeacherVideoStatus;
@@ -29,7 +30,8 @@ export interface UiSlice {
   toggleTranscript: () => void;
   setTranscript: (open: boolean) => void;
   toggleCaption: () => void;
-  setTeacherLook: (look: TeacherLook, onVideo?: boolean) => void;
+  setTeacherLook: (look: TeacherLook) => void;
+  pickVideoTeacher: (teacher: VideoTeacher) => void;
   setLessonMode: (mode: LessonMode) => void;
   setBrainModel: (model: string) => void;
   loadLiveAvailability: () => Promise<void>;

@@ -1,9 +1,10 @@
 import { NotFoundError } from "@/domain/errors/app-error";
-import type { AvatarSession, AvatarSessionService } from "@/domain/services/avatar-session-service";
+import type { AvatarSession, AvatarSessionService, VideoTeacher } from "@/domain/services/avatar-session-service";
 import type { Logger } from "@/domain/services/logger";
 
 export interface StartAvatarSessionInput {
   readonly userId: string;
+  readonly teacher?: VideoTeacher;
 }
 
 export interface LiveLessonSwitch {
@@ -21,8 +22,9 @@ export class StartAvatarSessionUseCase {
     if (!this.liveLessons.enabled || !this.sessions.enabled) {
       throw new NotFoundError("The video teacher is not available.");
     }
-    const session = await this.sessions.createSession();
-    this.logger.scope("live").info(`video teacher session started for user ${input.userId}`);
+    const teacher = input.teacher ?? "video";
+    const session = await this.sessions.createSession(teacher);
+    this.logger.scope("live").info(`video teacher session started for user ${input.userId} · ${teacher}`);
     return session;
   }
 }

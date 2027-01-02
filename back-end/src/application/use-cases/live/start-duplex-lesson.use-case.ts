@@ -1,12 +1,11 @@
 import type { BookOverviews } from "@/application/services/book-overviews";
 import type { LoadLessonPagesUseCase } from "@/application/use-cases/documents/load-lesson-pages.use-case";
-import type { LiveVoices } from "@/application/use-cases/live/start-live-lesson.use-case";
 import {
   buildDuplexTutorInstructions,
   duplexOpeningLine,
   type DuplexOpening
 } from "@/config/duplex-lesson.config";
-import type { LiveTeacher } from "@/config/prompt.config";
+import { liveVoiceOf, type LiveTeacher, type LiveVoices } from "@/config/prompt.config";
 import { BOOK_WAIT_FOR_A_CALL_MS, bookBriefForVoice } from "@/config/book-guide.config";
 import { NotFoundError } from "@/domain/errors/app-error";
 import { buildLessonMaterial } from "@/domain/logic/lesson-material";
@@ -67,7 +66,7 @@ export class StartDuplexLessonUseCase {
     const answer = await this.sessions.connect({
       instructions,
       openingLine: duplexOpeningLine(input.opening ?? "greeting", input.language),
-      voice: teacher === "classic" ? this.voices.default : this.voices.female,
+      voice: liveVoiceOf(teacher, this.voices),
       offerSdp: input.sdp
     });
 

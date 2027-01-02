@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { drawnTeacher } from "@/lib/teacherVideo";
 import { useGuideStore } from "@/store/guideStore";
 import { useSessionStore } from "@/store/sessionStore";
 import { toGuideLanguage } from "./commands";
@@ -51,7 +52,7 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
 export function useGuideStep({ active, line, onHeard }: GuideStepOptions): void {
   const { i18n } = useTranslation();
   const enabled = useGuideStore((s) => s.enabled);
-  const teacher = useSessionStore((s) => s.teacherLook);
+  const teacher = useSessionStore(drawnTeacher);
   const language = toGuideLanguage(i18n.resolvedLanguage ?? i18n.language);
 
   const handler = useRef(onHeard);

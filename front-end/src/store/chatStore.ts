@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { drawnTeacher } from "@/lib/teacherVideo";
 import { streamChat } from "@/services/chatApi";
 import { ChatStreamFatalError, runChatStream } from "./chatStreamRunner";
 import { useDocumentStore } from "./documentStore";
@@ -116,7 +117,7 @@ export const useChatStore = create<ChatStore>((set, get) => {
         messages: history,
         selectedPages: useSessionStore.getState().selectedPages,
         teacherAsks: useSessionStore.getState().teacherAsks,
-        teacher: useSessionStore.getState().teacherLook
+        teacher: drawnTeacher(useSessionStore.getState())
       };
 
       try {

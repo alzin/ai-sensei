@@ -4,7 +4,9 @@ import { BOOK_WANTED_MAX_CHARS } from "@/config/book-guide.config";
 import { MAX_LESSON_PAGES } from "@/config/constant.config";
 import { DUPLEX_OPENINGS } from "@/config/duplex-lesson.config";
 import { LESSON_PLAN_MAX_STEPS } from "@/config/lesson-plan.config";
+import { LIVE_TEACHERS } from "@/config/prompt.config";
 import { BOOK_CONTENTS_MAX_ENTRIES } from "@/domain/logic/book-contents";
+import { VIDEO_TEACHERS } from "@/domain/services/avatar-session-service";
 import { handleValidationErrors } from "./handle-validation-errors";
 
 const MAX_QUOTE_LENGTH = 600;
@@ -170,22 +172,19 @@ export const livePlanDrawingValidation: RequestHandler[] = [
   handleValidationErrors
 ];
 
+const teacher: ValidationChain = body("teacher")
+  .optional()
+  .isIn([...LIVE_TEACHERS])
+  .withMessage(`teacher must be one of ${LIVE_TEACHERS.join(", ")}.`);
+
 export const liveSessionValidation: RequestHandler[] = [
   documentId,
   ...selectedPages,
   language,
   teacherAsks,
-  body("teacher")
-    .optional()
-    .isIn(["classic", "human", "video"])
-    .withMessage("teacher must be classic, human or video."),
+  teacher,
   handleValidationErrors
 ];
-
-const teacher: ValidationChain = body("teacher")
-  .optional()
-  .isIn(["classic", "human", "video"])
-  .withMessage("teacher must be classic, human or video.");
 
 export const duplexSessionValidation: RequestHandler[] = [
   documentId,
@@ -290,6 +289,14 @@ export const liveUsageValidation: RequestHandler[] = [
   tokenCount("audioInputTokens"),
   tokenCount("cachedAudioInputTokens"),
   tokenCount("audioOutputTokens"),
+  handleValidationErrors
+];
+
+export const liveAvatarValidation: RequestHandler[] = [
+  body("teacher")
+    .optional()
+    .isIn([...VIDEO_TEACHERS])
+    .withMessage(`teacher must be one of ${VIDEO_TEACHERS.join(", ")}.`),
   handleValidationErrors
 ];
 
