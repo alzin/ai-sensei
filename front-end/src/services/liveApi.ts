@@ -1,5 +1,5 @@
-import { api, extractErrorMessage } from "@/services/apiBase";
-import type { DocumentReference, LessonTeacher, SpeechLanguage } from "@/types";
+import { api, extractErrorMessage, resolveApiUrl } from "@/services/apiBase";
+import type { DocumentReference, LessonTeacher, SpeechLanguage, VideoTeacherLook } from "@/types";
 
 export interface LiveSessionPayload {
   documentId: string;
@@ -57,6 +57,7 @@ export interface LiveConfig {
   enabled: boolean;
   only: boolean;
   videoTeacher: boolean;
+  videoTeacherLook: VideoTeacherLook;
   duplex: boolean;
   brains: string[];
 }
@@ -97,6 +98,7 @@ export async function fetchLiveConfig(): Promise<LiveConfig | null> {
       enabled?: boolean;
       only?: boolean;
       avatar?: boolean;
+      avatarLook?: string;
       duplex?: boolean;
       brains?: unknown;
     }>("/api/live/config");
@@ -104,6 +106,7 @@ export async function fetchLiveConfig(): Promise<LiveConfig | null> {
       enabled: data.enabled === true,
       only: data.only === true,
       videoTeacher: data.avatar === true,
+      videoTeacherLook: data.avatarLook === "higgs" ? "higgs" : "simli",
       duplex: data.duplex === true,
       brains: Array.isArray(data.brains) ? data.brains.filter((brain) => typeof brain === "string") : []
     };
@@ -151,13 +154,39 @@ export function reportDuplexUsage(seconds: number): Promise<void> {
   );
 }
 
-export async function createTeacherVideoSession(): Promise<string | null> {
+export interface TeacherVideoRoom {
+  sessionId: string;
+  url: string;
+  token: string;
+  avatarIdentity: string;
+}
+
+const END_ROOM_PATH = "/api/live/avatar/end";
+
+export type TeacherVideoSession = { sessionToken: string } | { room: TeacherVideoRoom };
+
+export async function createTeacherVideoSession(): Promise<TeacherVideoSession | null> {
   try {
-    const { data } = await api.post<{ sessionToken?: string }>("/api/live/avatar");
-    return data.sessionToken || null;
+    const { data } = await api.post<{ sessionToken?: string; room?: TeacherVideoRoom }>("/api/live/avatar");
+    if (data.room) return { room: data.room };
+    return data.sessionToken ? { sessionToken: data.sessionToken } : null;
   } catch {
     return null;
   }
+}
+
+export async function endTeacherVideoRoom(room: TeacherVideoRoom): Promise<void> {
+  await api.post(END_ROOM_PATH, { sessionId: room.sessionId }).catch(() => { });
+}
+
+export function endTeacherVideoRoomOnLeave(room: TeacherVideoRoom): void {
+  void fetch(resolveApiUrl(END_ROOM_PATH) ?? END_ROOM_PATH, {
+    method: "POST",
+    keepalive: true,
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sessionId: room.sessionId })
+  }).catch(() => { });
 }
 
 export async function resolveLiveHighlight(

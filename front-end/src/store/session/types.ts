@@ -1,4 +1,4 @@
-import type { LessonMode, MicProblem, SpeechLanguage, TeacherLook, TeacherVideoStatus } from "@/types";
+import type { LessonMode, MicProblem, SpeechLanguage, TeacherLook, TeacherVideoStatus, VideoTeacherLook } from "@/types";
 import type { LessonRoute } from "@/lib/lessonRoute";
 
 export interface UiSlice {
@@ -10,6 +10,9 @@ export interface UiSlice {
   teacherLook: TeacherLook;
   teacherOnVideo: boolean;
   videoTeacherAvailable: boolean;
+  videoTeacherLook: VideoTeacherLook;
+  teacherSmall: boolean;
+  setTeacherSmall: (small: boolean) => void;
   teacherVideo: TeacherVideoStatus;
   lessonMode: LessonMode;
   liveAvailable: boolean;

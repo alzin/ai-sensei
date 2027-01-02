@@ -250,6 +250,10 @@
       "retry": "Try again"
     },
     "avatarLabel": "AI teacher — drag to reposition",
+    "videoLabel": "AI teacher on video",
+    "smaller": "Smaller",
+    "makeSmaller": "Make the teacher smaller",
+    "makeBigger": "Make the teacher bigger",
     "dragTitle": "Drag to move the teacher",
     "status": {
       "paused": "Paused",

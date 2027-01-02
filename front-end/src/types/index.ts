@@ -7,6 +7,8 @@ export type CaptionSpeaker = "teacher" | "user";
 export type TeacherLook = "classic" | "human";
 export type LessonTeacher = TeacherLook | "video";
 export type LessonMode = "classic" | "live" | "duplex";
+export type VideoTeacherLook = "simli" | "higgs";
+
 export type TeacherVideoStatus = "off" | "starting" | "on";
 export type AvatarState = "idle" | "idle-call" | "listening" | "thinking" | "speaking";
 

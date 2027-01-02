@@ -7,6 +7,9 @@ import { BackButton } from "./BackButton";
 import { useWorkspaceState } from "@/hooks/workspace/useWorkspaceState";
 import { useSpacebarPause } from "@/hooks/workspace/useSpacebarPause";
 import { useLiveAvailability } from "@/hooks/teacher/useLiveAvailability";
+import { useTeacherBeside } from "@/hooks/teacher/useTeacherBeside";
+import { cx } from "@/lib/uiClasses";
+import { lessonBeside, roomBeside } from "@/styles/components/workspace/teacher/besideTutor";
 
 export function TeachingWorkspace() {
   const { t } = useTranslation();
@@ -15,12 +18,20 @@ export function TeachingWorkspace() {
 
   useSpacebarPause();
   useLiveAvailability();
+  const beside = useTeacherBeside();
 
   if (!loadedDocument) return null;
 
   return (
-    <main dir="ltr" className="relative min-h-0 flex-1 overflow-hidden bg-panel" data-workspace>
-      <section className="relative h-full overflow-hidden" aria-label={t("workspace.documentBoard")}>
+    <main
+      dir="ltr"
+      className={cx("relative min-h-0 flex-1 overflow-hidden bg-panel", beside && roomBeside)}
+      data-workspace
+    >
+      <section
+        className={cx("relative h-full overflow-hidden", beside && lessonBeside)}
+        aria-label={t("workspace.documentBoard")}
+      >
         <BackButton onBack={vm.handleBack} />
         <DocumentBoard
           fileUrl={loadedDocument.fileUrl}

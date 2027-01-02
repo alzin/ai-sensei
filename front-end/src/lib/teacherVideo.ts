@@ -1,6 +1,25 @@
-import type { LessonMode, LessonTeacher, TeacherLook, TeacherVideoStatus } from "@/types";
+import type {
+  LessonMode,
+  LessonTeacher,
+  TeacherLook,
+  TeacherVideoStatus,
+  VideoTeacherLook
+} from "@/types";
 
-export const VIDEO_TEACHER_FACE = "/teachers/emi.jpg";
+export const VIDEO_TEACHER_FACES: Record<VideoTeacherLook, string> = {
+  simli: "/teachers/emi.jpg",
+  higgs: "/teachers/emi-higgs.jpg"
+};
+
+export const VIDEO_TEACHER_CROPS: Record<VideoTeacherLook, string> = {
+  simli: "object-center",
+  higgs: "object-[50%_25%]"
+};
+
+export const VIDEO_TEACHER_CLOSE_UPS: Record<VideoTeacherLook, string> = {
+  simli: "origin-[50%_36%] scale-[1.55]",
+  higgs: ""
+};
 
 export type VideoTeacherStage = "hidden" | "resting" | "joining" | "live";
 
@@ -44,6 +63,10 @@ export function videoTeacherWelcomes(offer: VideoTeacherOffer, liveSupported: bo
 
 export function lessonTeacher(choice: VideoTeacherChoice): LessonTeacher {
   return videoTeacherChosen(choice) ? "video" : choice.teacherLook;
+}
+
+export function standsBeside(look: VideoTeacherLook, stage: VideoTeacherStage, wide: boolean): boolean {
+  return wide && look === "higgs" && stage !== "hidden";
 }
 
 export function videoTeacherStage(view: VideoTeacherView, liveSupported: boolean): VideoTeacherStage {

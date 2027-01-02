@@ -15,7 +15,6 @@ import {
   LIVE_PLAN_WAIT_MS,
   LIVE_RECONNECT_LIMIT,
   LIVE_RECONNECT_SETTLE_MS,
-  LIVE_TEACHER_VIDEO_LAG_MS,
   LIVE_WELCOME_POLL_MS,
   PRESENCE_CHECK_AFTER_ROUNDS
 } from "@/lib/constants";
@@ -694,7 +693,7 @@ class DuplexLesson {
     const timer = window.setTimeout(() => {
       this.lateWords = this.lateWords.filter((pending) => pending !== timer);
       if (generation === this.generation) this.teacherWords(delta);
-    }, LIVE_TEACHER_VIDEO_LAG_MS);
+    }, teacherVideo.lagMs());
     this.lateWords.push(timer);
   }
 

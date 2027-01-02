@@ -293,6 +293,14 @@ export const liveUsageValidation: RequestHandler[] = [
   handleValidationErrors
 ];
 
+export const liveAvatarEndValidation: RequestHandler[] = [
+  body("sessionId")
+    .isString()
+    .matches(/^[\w-]{1,128}$/)
+    .withMessage("sessionId must name a video teacher session."),
+  handleValidationErrors
+];
+
 export const liveHealthValidation: RequestHandler[] = [
   body("kind").isIn(HEALTH_KINDS).withMessage("kind must be a known health report."),
   body("detail")

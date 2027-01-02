@@ -250,6 +250,10 @@
       "retry": "Erneut versuchen"
     },
     "avatarLabel": "KI-Lehrer – zum Verschieben ziehen",
+    "videoLabel": "KI-Lehrer im Video",
+    "smaller": "Kleiner",
+    "makeSmaller": "Lehrer verkleinern",
+    "makeBigger": "Lehrer vergrößern",
     "dragTitle": "Ziehen, um den Lehrer zu verschieben",
     "status": {
       "paused": "Pausiert",

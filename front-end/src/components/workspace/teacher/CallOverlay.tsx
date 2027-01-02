@@ -3,6 +3,7 @@ import type { LessonRoute } from "@/lib/lessonRoute";
 import { LESSON_TEXT_OFFERED } from "@/lib/lessonText";
 import type { ChatMessage, ExtractionState, SpeechCaption } from "@/types";
 import { SessionControlBar } from "@/components/workspace/controls/SessionControlBar";
+import { BesideTutor } from "./BesideTutor";
 import { FloatingTutor } from "./FloatingTutor";
 import { MicPermissionDialog } from "./MicPermissionDialog";
 import { MicProblemCard } from "./MicProblemCard";
@@ -14,9 +15,12 @@ import { CaptionStrip } from "./TeacherPanel/CaptionStrip";
 import { MicStatusBanner } from "./TeacherPanel/MicStatusBanner";
 import { deriveOrbState } from "./TeacherPanel/status";
 import { useMicDialog } from "@/hooks/teacher/useMicDialog";
+import { useTeacherBeside } from "@/hooks/teacher/useTeacherBeside";
 import { useThinkingCue } from "@/hooks/teacher/useThinkingCue";
 import { useSpeechStore } from "@/store/speechStore";
 import { useVoiceStore } from "@/store/voiceStore";
+import { cx } from "@/lib/uiClasses";
+import { controlsBeside } from "@/styles/components/workspace/teacher/besideTutor";
 
 const hearingNote =
   "pointer-events-none max-w-[min(440px,100%)] rounded-xl bg-[oklch(0.2_0.02_277/0.82)] px-3 py-1.5 text-center text-[0.8rem] font-semibold leading-snug text-white backdrop-blur-sm";
@@ -82,13 +86,20 @@ export function CallOverlay({
   const orbState = deriveOrbState(status);
   const isThinking = useThinkingCue(status);
   const paused = callMode && isPaused;
+  const beside = useTeacherBeside();
+  const Tutor = beside ? BesideTutor : FloatingTutor;
   const cannotHear = callMode && isListening && hearingTrouble && !isPaused;
 
   return (
     <>
-      <FloatingTutor state={orbState} thinking={isThinking} paused={paused} />
+      <Tutor state={orbState} thinking={isThinking} paused={paused} />
 
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex flex-col items-center gap-2 px-3 pb-[calc(env(safe-area-inset-bottom)+12px)]">
+      <div
+        className={cx(
+          "pointer-events-none fixed bottom-0 start-0 z-40 flex flex-col items-center gap-2 px-3 pb-[calc(env(safe-area-inset-bottom)+12px)]",
+          beside ? controlsBeside : "end-0"
+        )}
+      >
         {error ? <TutorRestingState variant="overlay" /> : null}
 
         <MicProblemCard variant="overlay" />

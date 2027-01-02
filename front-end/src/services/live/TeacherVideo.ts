@@ -1,24 +1,24 @@
-import type { SimliClient } from "simli-client";
-import { LIVE_TEACHER_VIDEO_FROZEN_CHECKS, LIVE_TEACHER_VIDEO_WATCH_MS } from "@/lib/constants";
+import {
+  LIVE_TEACHER_VIDEO_FROZEN_CHECKS,
+  LIVE_TEACHER_VIDEO_LAG_MS,
+  LIVE_TEACHER_VIDEO_WATCH_MS
+} from "@/lib/constants";
+import type { TeacherVideoSession } from "@/services/liveApi";
 import { unlockAudioPlayback } from "@/services/speech/audioUnlock";
+import { RoomVideoLink } from "./RoomVideoLink";
+import { SimliVideoLink } from "./SimliVideoLink";
 import { TeacherVoiceTap } from "./TeacherVoiceTap";
+import type { VideoLink } from "./VideoLink";
 
-function release(client: SimliClient): void {
-  void client.stop().catch(() => { });
-  // simli-client opens an AudioContext per client and never closes it
-  const leaked = (client as unknown as { audioContext?: AudioContext }).audioContext;
-  void leaked?.close().catch(() => { });
-}
-
-const SCREEN_CLASS = "h-full w-full object-cover";
+const SCREEN_CLASS = "h-full w-full object-cover object-[50%_25%]";
 const BACKSTAGE_CLASS = "pointer-events-none fixed left-0 top-0 h-px w-px overflow-hidden opacity-0";
 
 export class TeacherVideo {
   private screenElement: HTMLVideoElement | null = null;
   private speakerElement: HTMLAudioElement | null = null;
   private backstageElement: HTMLDivElement | null = null;
-  private client: SimliClient | null = null;
-  private connecting: SimliClient | null = null;
+  private link: VideoLink | null = null;
+  private connecting: VideoLink | null = null;
   private tap: TeacherVoiceTap | null = null;
   private watchdog: number | null = null;
   private attempt = 0;
@@ -35,7 +35,11 @@ export class TeacherVideo {
   }
 
   isOn(): boolean {
-    return this.client !== null;
+    return this.link !== null;
+  }
+
+  lagMs(): number {
+    return this.link?.lagMs ?? LIVE_TEACHER_VIDEO_LAG_MS;
   }
 
   unlock(): void {
@@ -47,45 +51,32 @@ export class TeacherVideo {
     unlockAudioPlayback(speaker);
   }
 
-  async start(sessionToken: string, onLost: () => void): Promise<boolean> {
+  async start(session: TeacherVideoSession, onLost: () => void): Promise<boolean> {
     this.stop();
     const attempt = this.attempt;
-    let client: SimliClient | null = null;
-    let tap: TeacherVoiceTap | null = null;
-    try {
-      const { SimliClient: Client, LogLevel } = await import("simli-client");
-      if (attempt !== this.attempt) return false;
-      if (!this.screen().isConnected) this.sendBackstage();
-      client = new Client(sessionToken, this.screen(), this.speaker(), null, LogLevel.ERROR);
-      this.connecting = client;
-      await client.start();
-      if (attempt !== this.attempt) throw new Error("stopped while connecting");
-      const started = client;
-      tap = new TeacherVoiceTap((pcm) => started.sendAudioData(pcm));
-      await tap.start();
-    } catch {
-      tap?.close();
-      if (client) release(client);
-      return false;
-    } finally {
-      if (this.connecting === client) this.connecting = null;
-    }
-    if (!client || !tap) return false;
-    if (attempt !== this.attempt) {
-      tap.close();
-      release(client);
-      return false;
-    }
-    const live = client;
-    this.client = live;
-    this.tap = tap;
+    if (!this.screen().isConnected) this.sendBackstage();
+    const link = this.linkTo(session);
+    const tap = new TeacherVoiceTap((pcm) => link.send(pcm), link.chunkSamples);
     const lost = (): void => {
-      if (this.client !== live) return;
+      if (this.link !== link) return;
       this.stop();
       onLost();
     };
-    live.on("stop", lost);
-    live.on("error", lost);
+    this.connecting = link;
+    try {
+      await link.open(lost);
+      if (attempt !== this.attempt) throw new Error("stopped while connecting");
+      await tap.start();
+      if (attempt !== this.attempt) throw new Error("stopped while connecting");
+    } catch {
+      tap.close();
+      link.close();
+      return false;
+    } finally {
+      if (this.connecting === link) this.connecting = null;
+    }
+    this.link = link;
+    this.tap = tap;
     this.watch(lost);
     return true;
   }
@@ -99,24 +90,30 @@ export class TeacherVideo {
   }
 
   skip(): void {
-    this.client?.ClearBuffer();
+    this.link?.skip();
   }
 
   stop(): void {
     this.attempt += 1;
-    const client = this.client;
+    const link = this.link;
     const connecting = this.connecting;
-    this.client = null;
+    this.link = null;
     this.connecting = null;
     this.tap?.close();
     this.tap = null;
-    if (client) release(client);
-    if (connecting) release(connecting);
+    link?.close();
+    connecting?.close();
     this.speakerElement?.pause();
     if (this.speakerElement) this.speakerElement.srcObject = null;
     if (this.screenElement) this.screenElement.srcObject = null;
     if (this.watchdog !== null) window.clearInterval(this.watchdog);
     this.watchdog = null;
+  }
+
+  private linkTo(session: TeacherVideoSession): VideoLink {
+    return "room" in session
+      ? new RoomVideoLink(session.room, this.screen(), this.speaker())
+      : new SimliVideoLink(session.sessionToken, this.screen(), this.speaker());
   }
 
   private watch(onGone: () => void): void {

@@ -4,6 +4,11 @@ export const LIVE_MAX_OUTPUT_TOKENS = 2000;
 export const AVATAR_MAX_SESSION_SECONDS = 3600;
 export const AVATAR_MAX_IDLE_SECONDS = 300;
 export const AVATAR_TOKEN_TIMEOUT_MS = 10_000;
+export const AVATAR_ROOM_MAX_SECONDS = 1800;
+export const AVATAR_ROOM_TOKEN_SPARE_SECONDS = 300;
+export const AVATAR_ROOM_START_TIMEOUT_MS = 20_000;
+export const AVATAR_ROOM_UNUSED_SECONDS = 30;
+export const AVATAR_ROOM_DESERTED_SECONDS = 10;
 
 export const LIVE_TOOL_SHOW_ON_PAGE = "show_on_page";
 export const LIVE_TOOL_END_LESSON = "end_lesson";

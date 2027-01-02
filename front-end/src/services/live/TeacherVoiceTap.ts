@@ -1,12 +1,11 @@
 export const TEACHER_VOICE_SAMPLE_RATE = 16000;
-const CHUNK_SAMPLES = 3000;
 const PROCESSOR_NAME = "teacher-voice-tap";
 
 const PROCESSOR_SOURCE = `
 class TeacherVoiceTap extends AudioWorkletProcessor {
-  constructor() {
+  constructor(options) {
     super();
-    this.chunk = new Int16Array(${CHUNK_SAMPLES});
+    this.chunk = new Int16Array(options.processorOptions.chunkSamples);
     this.filled = 0;
   }
   process(inputs) {
@@ -33,7 +32,10 @@ export class TeacherVoiceTap {
   private source: MediaStreamAudioSourceNode | null = null;
   private closed = false;
 
-  constructor(private readonly onChunk: (pcm: Uint8Array) => void) { }
+  constructor(
+    private readonly onChunk: (pcm: Uint8Array) => void,
+    private readonly chunkSamples: number
+  ) { }
 
   async start(): Promise<void> {
     const context = new AudioContext({ sampleRate: TEACHER_VOICE_SAMPLE_RATE });
@@ -48,7 +50,9 @@ export class TeacherVoiceTap {
     }
     await context.resume();
     if (this.closed) return;
-    const node = new AudioWorkletNode(context, PROCESSOR_NAME);
+    const node = new AudioWorkletNode(context, PROCESSOR_NAME, {
+      processorOptions: { chunkSamples: this.chunkSamples }
+    });
     node.port.onmessage = (event: MessageEvent<ArrayBuffer>) => {
       if (!this.closed) this.onChunk(new Uint8Array(event.data));
     };

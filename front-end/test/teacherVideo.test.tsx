@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   lessonTeacher,
+  standsBeside,
   videoTeacherChosen,
   videoTeacherOffered,
   videoTeacherStage,
@@ -81,4 +82,12 @@ test("the video teacher welcomes visitors only where she can teach", () => {
   assert.equal(videoTeacherWelcomes(liveOnlySite, true), true);
   assert.equal(videoTeacherWelcomes({ ...liveOnlySite, videoTeacherAvailable: false }, true), false);
   assert.equal(videoTeacherWelcomes({ ...liveOnlySite, liveAvailable: false }, true), false);
+});
+
+test("the portrait teacher stands beside the lesson only where there is room", () => {
+  assert.equal(standsBeside("higgs", "live", true), true);
+  assert.equal(standsBeside("higgs", "resting", true), true);
+  assert.equal(standsBeside("higgs", "live", false), false);
+  assert.equal(standsBeside("higgs", "hidden", true), false);
+  assert.equal(standsBeside("simli", "live", true), false);
 });
