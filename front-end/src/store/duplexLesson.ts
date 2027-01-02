@@ -28,6 +28,7 @@ import {
   BEGIN_WITHOUT_PLAN_NOW,
   DRAWING_FAILED_CONTEXT,
   GOODBYE_WORDS,
+  MINUTES_ENDING_CONTEXT,
   NEXT_PAGES_WORDS,
   NOTHING_NEW_CONTEXT,
   NO_PLAN_CONTEXT,
@@ -38,6 +39,7 @@ import {
   REACT_TO_BOARD_NOW,
   RESUME_NOW,
   TEACH_WITHOUT_DRAWING_NOW,
+  WRAP_UP_NOW,
   chapterDoneWords,
   drawingContext,
   drawingWords,
@@ -66,7 +68,7 @@ import { teacherVideo } from "@/services/live/TeacherVideo";
 import { fetchLessonDrawing } from "@/services/lessonPlanApi";
 import {
   chooseLessonMove,
-  createDuplexSession,
+  answerDuplexLesson,
   reportDuplexUsage,
   reportLiveHealth,
   type DuplexOpening,
@@ -74,7 +76,6 @@ import {
   type LiveHealthKind,
   type SpokenLine
 } from "@/services/liveApi";
-import { MicrophoneError } from "@/services/voice/microphoneAccess";
 import { settleCodeOutput } from "./boardCode";
 import { useBoardStore } from "./boardStore";
 import { useChatStore } from "./chatStore";
@@ -83,14 +84,16 @@ import {
   DISCONNECTED_MESSAGE,
   appendMessage,
   beginThinking,
+  countLesson,
   failCall,
-  failMicrophone,
+  failLessonStart,
   lessonBrain,
   markOnPage,
   patchMessage,
   showMicProblem,
   type SendOptions
 } from "./lessonCall";
+import { lessonClock } from "./lessonClock";
 import {
   findLessonPlace,
   getLessonPlaceReady,
@@ -139,6 +142,7 @@ class DuplexLesson {
   private deliveryPauses = 0;
   private pagesDoneSaid = false;
   private ending = false;
+  private wrappingUp = false;
   private paused = false;
   private learnerSpokeLast = false;
   private lines: SpokenLine[] = [];
@@ -210,14 +214,18 @@ class DuplexLesson {
     const videoReady = lessonStage.startVideo(videoTeacherChosen(session));
     this.connection = connection;
     try {
-      await connection.open((sdp) =>
-        createDuplexSession({ ...lesson, teacher: lessonTeacher(session), opening, sdp })
-      );
+      await connection.open(async (sdp) => {
+        const answer = await answerDuplexLesson(
+          { ...lesson, teacher: lessonTeacher(session), opening },
+          { sdp, continues: lessonClock.lesson() }
+        );
+        countLesson(answer, generation === this.generation, () => this.minutesRunningOut());
+        return answer.sdp;
+      });
     } catch (error) {
       if (generation !== this.generation) return;
       this.connection = null;
-      if (error instanceof MicrophoneError) failMicrophone(error.failure);
-      else failCall(error instanceof Error ? error.message : "The live lesson could not start.");
+      failLessonStart(error);
       return;
     }
     if (generation !== this.generation) {
@@ -244,6 +252,7 @@ class DuplexLesson {
 
   stop(): void {
     this.teardown();
+    lessonClock.finish();
     lessonStage.releaseVideo();
     useChatStore.setState({
       isStreaming: false,
@@ -311,6 +320,7 @@ class DuplexLesson {
     if (!this.connection) return;
     const held = this.leaving;
     this.teardown();
+    lessonClock.finish();
     this.asleep = true;
     this.heldLeaving = held;
     lessonStage.releaseVideo();
@@ -328,6 +338,15 @@ class DuplexLesson {
       return;
     }
     void this.start("resume");
+  }
+
+  private minutesRunningOut(): void {
+    const connection = this.connection;
+    if (!connection || this.paused) return;
+    this.wrappingUp = true;
+    this.advanceTimer = stopTimer(this.advanceTimer);
+    connection.think(MINUTES_ENDING_CONTEXT);
+    connection.instruct(WRAP_UP_NOW);
   }
 
   private async busyWith(work: () => Promise<void>): Promise<void> {
@@ -747,7 +766,7 @@ class DuplexLesson {
   private continueLecture(): void {
     const session = useSessionStore.getState();
     if (!session.callMode || session.teacherAsks || session.awaitingPresence) return;
-    if (this.paused || this.pagesDoneSaid || this.leaving || this.working > 0 || !this.plan.givenOutline()) return;
+    if (this.wrappingUp || this.paused || this.pagesDoneSaid || this.leaving || this.working > 0 || !this.plan.givenOutline()) return;
 
     const rounds = session.silentRounds + 1;
     useSessionStore.setState({ silentRounds: rounds });
@@ -814,6 +833,7 @@ class DuplexLesson {
     this.deliveryScript = "";
     this.deliverySaid = "";
     this.ending = false;
+    this.wrappingUp = false;
     this.paused = false;
     this.pagesDoneSaid = false;
     this.learnerSpokeLast = false;

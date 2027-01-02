@@ -2,6 +2,7 @@ import { BookOpen, Check, History, Phone, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { VoiceGuideBubble } from "@/components/guide/VoiceGuideBubble";
+import { StartMinutes } from "@/components/minutes/StartMinutes";
 import { ContentsList } from "@/components/workspace/contents/ContentsList";
 import { useEscapeKey } from "@/hooks/useEscapeKey";
 import { currentEntryIndex, sectionIndexForPages } from "@/lib/documentOutline";
@@ -231,6 +232,8 @@ export function PageSelectionDialog({
           ) : null}
 
           <TeacherPicker />
+
+          <StartMinutes />
 
           {callMode ? null : <LessonModePicker />}
 

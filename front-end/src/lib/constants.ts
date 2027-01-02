@@ -3,9 +3,12 @@ export const GREETING_PROMPT = "START THE LESSON";
 export const CONTINUE_PROMPT = "CONTINUE";
 export const PRESENCE_PROMPT = "CHECK_PRESENCE";
 export const LIVE_RESUME_PROMPT = "I paused you. Pick up from the sentence where you were cut off.";
+export const MINUTES_ENDING_PROMPT =
+  "A note from the app, not from the learner: the learner's lesson minutes run out in about forty seconds. Finish kindly now, in two or three short sentences in the language you have been speaking: say that today's minutes are nearly over, name the one thing worth remembering, and say that their place is saved. Ask nothing and start nothing new.";
 export const LIVE_FAREWELL_GRACE_MS = 12000;
 export const LESSON_TURN_GRACE_MS = 9000;
 export const LESSON_REST_AFTER_PAUSE_MS = 120000;
+export const COUNTED_LESSON_REST_AFTER_PAUSE_MS = 20000;
 export const LIVE_RECONNECT_GRACE_MS = 8000;
 export const LIVE_RECONNECT_LIMIT = 3;
 export const LIVE_RECONNECT_SETTLE_MS = 10000;

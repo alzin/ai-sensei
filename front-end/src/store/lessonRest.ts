@@ -1,4 +1,4 @@
-import { LESSON_REST_AFTER_PAUSE_MS } from "@/lib/constants";
+import { COUNTED_LESSON_REST_AFTER_PAUSE_MS, LESSON_REST_AFTER_PAUSE_MS } from "@/lib/constants";
 
 let restTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -8,10 +8,10 @@ export function cancelLessonRest(): void {
   restTimer = null;
 }
 
-export function restLessonIfPauseLasts(rest: () => void): void {
+export function restLessonIfPauseLasts(rest: () => void, counted = false): void {
   cancelLessonRest();
   restTimer = setTimeout(() => {
     restTimer = null;
     rest();
-  }, LESSON_REST_AFTER_PAUSE_MS);
+  }, counted ? COUNTED_LESSON_REST_AFTER_PAUSE_MS : LESSON_REST_AFTER_PAUSE_MS);
 }

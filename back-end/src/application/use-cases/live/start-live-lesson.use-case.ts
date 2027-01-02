@@ -5,7 +5,9 @@ import { buildLessonMaterial } from "@/domain/logic/lesson-material";
 import { normalizeLessonPages } from "@/domain/logic/lesson-page-selection";
 import type { DocumentRepository } from "@/domain/repositories/document-repository";
 import type {
+  LiveCallAnswer,
   LiveSessionCredentials,
+  LiveSessionRequest,
   LiveSessionService
 } from "@/domain/services/live-session-service";
 import type { Logger } from "@/domain/services/logger";
@@ -32,6 +34,14 @@ export class StartLiveLessonUseCase {
   ) { }
 
   async execute(input: StartLiveLessonInput): Promise<LiveSessionCredentials> {
+    return this.sessions.createSession(await this.prepare(input));
+  }
+
+  async answer(input: StartLiveLessonInput, offerSdp: string): Promise<LiveCallAnswer> {
+    return this.sessions.answerCall(await this.prepare(input), offerSdp);
+  }
+
+  private async prepare(input: StartLiveLessonInput): Promise<LiveSessionRequest> {
     const log = this.logger.scope("live");
     if (!this.sessions.enabled) {
       throw new NotFoundError("The live lesson is not available.");
@@ -61,16 +71,10 @@ export class StartLiveLessonUseCase {
       bookBrief: bookBriefForVoice(book ?? null, selectedPages)
     });
 
-    const credentials = await this.sessions.createSession({
-      instructions,
-      voice: liveVoiceOf(teacher, this.voices),
-      language: input.language
-    });
-
     log.info(
-      `live lesson on document ${document.id} · model=${credentials.model} · ` +
+      `live lesson on document ${document.id} · model=${this.sessions.model} · ` +
       `pages=[${selectedPages.join(", ")}] · instructions=${instructions.length} chars`
     );
-    return credentials;
+    return { instructions, voice: liveVoiceOf(teacher, this.voices), language: input.language };
   }
 }

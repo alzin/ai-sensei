@@ -6,6 +6,7 @@ import { useBoardStore } from "@/store/boardStore";
 import { useOutlineStore } from "@/store/outlineStore";
 import { tools } from "@/styles/components/workspace/board";
 import type { DocumentReference } from "@/types";
+import { LessonMinutes } from "@/components/minutes/LessonMinutes";
 import { BoardViewSwitch } from "@/components/workspace/board/BoardViewSwitch";
 import { LessonBoard } from "@/components/workspace/board/LessonBoard";
 import { ContentsButton } from "@/components/workspace/contents/ContentsButton";
@@ -84,6 +85,7 @@ function DocumentBoardComponent({
       <div className={tools}>
         <ContentsButton />
         <BoardViewSwitch />
+        <LessonMinutes />
       </div>
       <ContentsPanel visiblePage={visiblePage} />
 

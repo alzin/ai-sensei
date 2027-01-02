@@ -8,10 +8,8 @@ import { PreconditionFailedError } from "@/domain/errors/app-error";
 import type { Logger } from "@/domain/services/logger";
 import type { StateStore } from "@/domain/services/state-store";
 import { MigratingStateStore } from "@/infrastructure/services/storage/migrating-state-store";
-import {
-  PostgresStateStore,
-  type SqlRunner
-} from "@/infrastructure/services/storage/postgres-state-store";
+import type { SqlRunner } from "@/infrastructure/database/sql";
+import { PostgresStateStore } from "@/infrastructure/services/storage/postgres-state-store";
 
 const silent: Logger = {
   info: () => undefined,

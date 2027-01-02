@@ -50,9 +50,11 @@ export class HiggsAvatarSessionService implements AvatarSessionService {
     return [BOSON_API_KEY, BOSON_AVATAR_ID, LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET].every(Boolean);
   }
 
-  async createSession(teacher: VideoTeacher): Promise<AvatarSession> {
+  async createSession(teacher: VideoTeacher, longestSeconds = AVATAR_ROOM_MAX_SECONDS): Promise<AvatarSession> {
     const roomName = `lesson-${randomUUID()}`;
-    const sessionId = await this.openSession(JSON.stringify(this.sessionRequest(roomName, this.avatarIds[teacher])));
+    const sessionId = await this.openSession(JSON.stringify(
+      this.sessionRequest(roomName, this.avatarIds[teacher], Math.min(longestSeconds, AVATAR_ROOM_MAX_SECONDS))
+    ));
     return {
       room: {
         sessionId,
@@ -92,7 +94,7 @@ export class HiggsAvatarSessionService implements AvatarSessionService {
     return { id: null, refusal: typeof code === "string" ? code : String(response.status) };
   }
 
-  private sessionRequest(roomName: string, avatarId: string): Record<string, unknown> {
+  private sessionRequest(roomName: string, avatarId: string, longestSeconds: number): Record<string, unknown> {
     return {
       avatar_id: avatarId,
       transport: {
@@ -108,7 +110,7 @@ export class HiggsAvatarSessionService implements AvatarSessionService {
         participant_identity: AVATAR_IDENTITY,
         publisher_identity: LESSON_IDENTITY
       },
-      max_duration_seconds: AVATAR_ROOM_MAX_SECONDS
+      max_duration_seconds: longestSeconds
     };
   }
 

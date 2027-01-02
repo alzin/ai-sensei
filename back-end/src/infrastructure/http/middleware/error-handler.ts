@@ -25,7 +25,8 @@ export function errorHandler(logger: Logger) {
         logger.error(`${req.method} ${req.path} → ${error.code}`, error);
       }
       res.status(error.statusCode).json({
-        error: error.expose ? error.message : "Something went wrong."
+        error: error.expose ? error.message : "Something went wrong.",
+        code: error.code
       });
       return;
     }

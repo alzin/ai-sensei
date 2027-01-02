@@ -10,6 +10,7 @@ import i18n from "@/i18n";
 import { enterFullscreen } from "@/lib/fullscreen";
 import { routeAround, withBookmark } from "@/lib/lessonRoute";
 import { runsNaturalConversation } from "@/lib/lessonStyle";
+import { outOfMinutes } from "@/lib/lessonMinutes";
 import { videoTeacherChosen } from "@/lib/teacherVideo";
 import { prepareLessonPages } from "@/services/documentsApi";
 import { useChatStore } from "../chatStore";
@@ -17,6 +18,7 @@ import { useDocumentStore } from "../documentStore";
 import { lessonEngine } from "../lessonEngine";
 import { describeOpenBook } from "../lessonPlace";
 import { lessonStage } from "../lessonStage";
+import { useMinutesStore } from "../minutesStore";
 import { liveLesson } from "../liveLesson";
 import { useOutlineStore } from "../outlineStore";
 import { useSpeechStore } from "../speechStore";
@@ -56,6 +58,20 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
         if (!get().pageDialogOpen || get().callMode || get().liveOnly || prefersLive()) return;
         void useVoiceStore.getState().prewarm();
       });
+  };
+
+  const openStartDialog = (draft: number[] | null): void => {
+    set({ pageDialogOpen: true, pageDialogDraft: draft });
+    prewarmListening();
+  };
+
+  const offerStart = async (draft: number[] | null): Promise<void> => {
+    const minutes = useMinutesStore.getState();
+    if (!get().callMode && outOfMinutes(minutes.account) && (await minutes.surelyOutOfMinutes())) {
+      minutes.showNotice("finished");
+      return;
+    }
+    openStartDialog(draft);
   };
 
   const openBookId = (): string | undefined => useDocumentStore.getState().loadedDocument?.document.id;
@@ -222,8 +238,7 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
         return;
       }
 
-      set({ pageDialogOpen: true, pageDialogDraft: null });
-      prewarmListening();
+      await offerStart(null);
     },
 
     openPageDialogFor: (pages) => {
@@ -231,8 +246,7 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
         useChatStore.getState().abort();
         useSpeechStore.getState().stopSpeaking();
       }
-      set({ pageDialogOpen: true, pageDialogDraft: pages });
-      prewarmListening();
+      void offerStart(pages);
     },
 
     closePageDialog: () => {

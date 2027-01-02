@@ -1,8 +1,9 @@
 import { createBrowserRouter, Navigate } from "react-router-dom";
 import { LoginPage } from "@/pages/LoginPage";
 import { LibraryPage } from "@/pages/LibraryPage";
+import { PlansPage } from "@/pages/PlansPage";
 import { WorkspacePage } from "@/pages/WorkspacePage";
-import { DOCUMENT_ROUTE, LIBRARY_ROUTE, paths } from "./paths";
+import { DOCUMENT_ROUTE, LIBRARY_ROUTE, PLANS_ROUTE, paths } from "./paths";
 import { ProtectedRoute } from "./ProtectedRoute";
 import { PublicOnlyRoute } from "./PublicOnlyRoute";
 
@@ -15,6 +16,7 @@ export const router = createBrowserRouter([
     element: <ProtectedRoute />,
     children: [
       { path: LIBRARY_ROUTE, element: <LibraryPage /> },
+      { path: PLANS_ROUTE, element: <PlansPage /> },
       { path: DOCUMENT_ROUTE, element: <WorkspacePage /> }
     ]
   },

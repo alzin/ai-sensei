@@ -114,6 +114,23 @@ import { buildRequireWorkerToken } from "@/infrastructure/http/middleware/requir
 import type { ExtractionQueue } from "@/domain/services/extraction-queue";
 import type { ServerDependencies } from "@/infrastructure/http/server";
 
+import { freeLearners } from "@/application/services/free-learners";
+import { LessonMeter } from "@/application/services/lesson-meter";
+import { LessonShop } from "@/application/services/lesson-shop";
+import { databaseOf } from "@/infrastructure/database/sql";
+import { PostgresBillingAccountRepository } from "@/infrastructure/database/repositories/postgres-billing-account.repository";
+import { PostgresLessonAllowanceRepository } from "@/infrastructure/database/repositories/postgres-lesson-allowance.repository";
+import { BillingController } from "@/infrastructure/http/controllers/billing.controller";
+import { LessonsController } from "@/infrastructure/http/controllers/lessons.controller";
+import { buildOnlyUncounted, buildRequireMinutes } from "@/infrastructure/http/middleware/require-minutes";
+import { OpenAiLessonSessionCloser } from "@/infrastructure/services/ai/openai-lesson-session-closer";
+import { StripePayments } from "@/infrastructure/services/billing/stripe-payments";
+import { CloudTasks } from "@/infrastructure/services/queue/cloud-tasks";
+import {
+  CloudTasksLessonWatchQueue,
+  InProcessLessonWatchQueue
+} from "@/infrastructure/services/queue/lesson-watch-queues";
+
 import { ENV_CONFIG } from "@/config/env.config";
 import { MODEL_PRICING } from "@/config/pricing.config";
 
@@ -181,8 +198,9 @@ export async function buildContainer(): Promise<Container> {
     ENV_CONFIG.GCP_TASKS_QUEUE &&
     ENV_CONFIG.EXTRACTION_WORKER_URL
   );
+  const cloudTasks = new CloudTasks(ENV_CONFIG);
   const inProcessQueue = useCloudTasks ? null : new InProcessExtractionQueue(logger);
-  const extractionQueue: ExtractionQueue = inProcessQueue ?? new CloudTasksExtractionQueue(ENV_CONFIG, logger);
+  const extractionQueue: ExtractionQueue = inProcessQueue ?? new CloudTasksExtractionQueue(cloudTasks, logger);
   logger
     .scope("extraction")
     .info(
@@ -399,6 +417,30 @@ export async function buildContainer(): Promise<Container> {
   const avatarSessionService = higgsAvatars.enabled ? higgsAvatars : new SimliAvatarSessionService(ENV_CONFIG);
   const endAvatarSession = new EndAvatarSessionUseCase(avatarSessionService);
   const startAvatarSession = new StartAvatarSessionUseCase(avatarSessionService, liveSessionService, logger);
+
+  const lessonAllowances = new PostgresLessonAllowanceRepository(databaseOf(dataSource));
+  const inProcessWatches = useCloudTasks ? null : new InProcessLessonWatchQueue(logger);
+  const lessonMeter = new LessonMeter({
+    allowances: lessonAllowances,
+    closer: new OpenAiLessonSessionCloser(ENV_CONFIG),
+    rooms: avatarSessionService,
+    watches: inProcessWatches ?? new CloudTasksLessonWatchQueue(cloudTasks),
+    logger,
+    trialsPerMonth: ENV_CONFIG.FREE_TRIALS_PER_MONTH,
+    isFree: freeLearners(ENV_CONFIG.LESSON_LIMITS, ENV_CONFIG.LESSON_LIMITS_EXEMPT_EMAILS, userRepository)
+  });
+  inProcessWatches?.setRunner((watch) => lessonMeter.watch(watch));
+  const lessonShop = new LessonShop({
+    open: ENV_CONFIG.LESSON_LIMITS,
+    meter: lessonMeter,
+    allowances: lessonAllowances,
+    accounts: new PostgresBillingAccountRepository(databaseOf(dataSource)),
+    payments: new StripePayments(ENV_CONFIG),
+    users: userRepository,
+    plansPage: `${ENV_CONFIG.FRONTEND_URL}/plans`,
+    logger
+  });
+
   const transcribeAudio = new TranscribeAudioUseCase(
     transcriptionService,
     costTracker,
@@ -433,11 +475,12 @@ export async function buildContainer(): Promise<Container> {
     live: new LiveController(
       {
         enabled: liveSessionService.enabled,
-        only: ENV_CONFIG.LIVE_LESSON_ONLY,
+        only: ENV_CONFIG.LIVE_LESSON_ONLY || ENV_CONFIG.LESSON_LIMITS,
         avatar: liveSessionService.enabled && avatarSessionService.enabled,
         avatarLook: higgsAvatars.enabled ? "higgs" : "simli",
         duplex: liveSessionService.enabled && duplexOffered,
-        brains: ENV_CONFIG.LIVE_LESSON_PLAN ? lessonBrains.offered : []
+        brains: ENV_CONFIG.LIVE_LESSON_PLAN ? lessonBrains.offered : [],
+        counted: ENV_CONFIG.LESSON_LIMITS
       },
       startLiveLesson,
       resolveLiveHighlight,
@@ -447,9 +490,10 @@ export async function buildContainer(): Promise<Container> {
       planLiveLesson,
       prepareLessonStep,
       drawLessonIdea,
-      endAvatarSession
+      endAvatarSession,
+      lessonMeter
     ),
-    duplex: new DuplexController(startDuplexLesson, chooseLessonMove, recordDuplexUsage),
+    duplex: new DuplexController(startDuplexLesson, chooseLessonMove, recordDuplexUsage, lessonMeter),
     book: new BookController(describeBook, findBookPlace),
     transcription: new TranscriptionController(transcribeAudio),
     auth: new AuthController(
@@ -459,7 +503,11 @@ export async function buildContainer(): Promise<Container> {
       getCurrentUser,
       logger
     ),
-    internal: new InternalController(runExtractionJob, compressStoredPdf),
+    internal: new InternalController(runExtractionJob, compressStoredPdf, lessonMeter),
+    lessons: new LessonsController(lessonMeter),
+    billing: new BillingController(lessonShop),
+    requireMinutes: buildRequireMinutes(lessonMeter),
+    onlyUncounted: buildOnlyUncounted(lessonMeter),
     requireAuth,
     requireWorkerToken,
     logger

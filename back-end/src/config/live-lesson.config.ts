@@ -1,4 +1,6 @@
 export const LIVE_CLIENT_SECRET_TTL_SECONDS = 60;
+export const LIVE_CALLS_URL = "https://api.openai.com/v1/realtime/calls";
+export const LIVE_CALL_TIMEOUT_MS = 15_000;
 export const LIVE_MAX_OUTPUT_TOKENS = 2000;
 
 export const AVATAR_MAX_SESSION_SECONDS = 3600;

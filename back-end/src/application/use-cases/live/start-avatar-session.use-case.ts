@@ -5,6 +5,7 @@ import type { Logger } from "@/domain/services/logger";
 export interface StartAvatarSessionInput {
   readonly userId: string;
   readonly teacher?: VideoTeacher;
+  readonly longestSeconds?: number;
 }
 
 export interface LiveLessonSwitch {
@@ -23,7 +24,7 @@ export class StartAvatarSessionUseCase {
       throw new NotFoundError("The video teacher is not available.");
     }
     const teacher = input.teacher ?? "video";
-    const session = await this.sessions.createSession(teacher);
+    const session = await this.sessions.createSession(teacher, input.longestSeconds);
     this.logger.scope("live").info(`video teacher session started for user ${input.userId} · ${teacher}`);
     return session;
   }

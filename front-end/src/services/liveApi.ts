@@ -1,5 +1,7 @@
-import { api, extractErrorMessage, resolveApiUrl } from "@/services/apiBase";
+import { api, extractErrorCode, extractErrorMessage, resolveApiUrl } from "@/services/apiBase";
 import type { DocumentReference, LessonTeacher, SpeechLanguage, VideoTeacher, VideoTeacherLook } from "@/types";
+
+const CALLS_URL = "https://api.openai.com/v1/realtime/calls";
 
 export interface LiveSessionPayload {
   documentId: string;
@@ -9,10 +11,29 @@ export interface LiveSessionPayload {
   teacher: LessonTeacher;
 }
 
-export interface LiveCredentials {
-  clientSecret: string;
-  expiresAt: number;
-  model: string;
+export interface CountedLesson {
+  lessonId: string;
+  secondsLeft: number;
+}
+
+export interface LessonAnswer {
+  sdp: string;
+  counted: CountedLesson | null;
+}
+
+export interface LessonBeat {
+  state: "running" | "finished" | "elsewhere" | "over";
+  secondsLeft: number;
+}
+
+export class LessonRefused extends Error {
+  constructor(
+    message: string,
+    readonly code: string | null,
+    cause: unknown
+  ) {
+    super(message, { cause });
+  }
 }
 
 export interface LiveHighlightPayload {
@@ -60,13 +81,13 @@ export interface LiveConfig {
   videoTeacherLook: VideoTeacherLook;
   duplex: boolean;
   brains: string[];
+  counted: boolean;
 }
 
 export type DuplexOpening = "greeting" | "pages" | "settings" | "reconnect" | "resume" | "onward" | "jump";
 
 export interface DuplexSessionPayload extends LiveSessionPayload {
   opening: DuplexOpening;
-  sdp: string;
 }
 
 export interface SpokenLine {
@@ -101,6 +122,7 @@ export async function fetchLiveConfig(): Promise<LiveConfig | null> {
       avatarLook?: string;
       duplex?: boolean;
       brains?: unknown;
+      counted?: boolean;
     }>("/api/live/config");
     return {
       enabled: data.enabled === true,
@@ -108,34 +130,85 @@ export async function fetchLiveConfig(): Promise<LiveConfig | null> {
       videoTeacher: data.avatar === true,
       videoTeacherLook: data.avatarLook === "higgs" ? "higgs" : "simli",
       duplex: data.duplex === true,
-      brains: Array.isArray(data.brains) ? data.brains.filter((brain) => typeof brain === "string") : []
+      brains: Array.isArray(data.brains) ? data.brains.filter((brain) => typeof brain === "string") : [],
+      counted: data.counted === true
     };
   } catch {
     return null;
   }
 }
 
-export async function createLiveSession(payload: LiveSessionPayload): Promise<LiveCredentials> {
+const LIVE_SESSION_PATH = "/api/live/session";
+const DUPLEX_SESSION_PATH = "/api/live/duplex/session";
+const NOT_STARTED = "The live lesson could not start.";
+
+async function startedLesson<T>(path: string, body: object): Promise<T> {
   try {
-    const { data } = await api.post<LiveCredentials>("/api/live/session", payload);
-    return data;
+    return (await api.post<T>(path, body)).data;
   } catch (error) {
-    throw new Error(extractErrorMessage(error, "The live lesson could not start."), {
-      cause: error
-    });
+    throw new LessonRefused(extractErrorMessage(error, NOT_STARTED), extractErrorCode(error), error);
   }
 }
 
-export async function createDuplexSession(payload: DuplexSessionPayload): Promise<string> {
+async function answeredLesson(path: string, body: object, call: LessonCall): Promise<LessonAnswer> {
+  const { sdp, counted } = await startedLesson<Partial<LessonAnswer>>(path, { ...body, ...call });
+  if (!sdp) throw new Error(NOT_STARTED);
+  return { sdp, counted: counted ?? null };
+}
+
+export interface LessonCall {
+  sdp: string;
+  continues: string | null;
+}
+
+export function answerCountedLesson(payload: LiveSessionPayload, call: LessonCall): Promise<LessonAnswer> {
+  return answeredLesson(LIVE_SESSION_PATH, payload, call);
+}
+
+export async function answerUncountedLesson(payload: LiveSessionPayload, sdp: string): Promise<LessonAnswer> {
+  const { clientSecret } = await startedLesson<{ clientSecret: string }>(LIVE_SESSION_PATH, payload);
+  const answer = await fetch(CALLS_URL, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${clientSecret}`,
+      "Content-Type": "application/sdp"
+    },
+    body: sdp
+  });
+  if (!answer.ok) throw new Error("The live lesson could not connect.");
+  return { sdp: await answer.text(), counted: null };
+}
+
+export function answerDuplexLesson(payload: DuplexSessionPayload, call: LessonCall): Promise<LessonAnswer> {
+  return answeredLesson(DUPLEX_SESSION_PATH, payload, call);
+}
+
+const lessonPath = (lessonId: string, step: "beat" | "finish") => `/api/live/lessons/${lessonId}/${step}`;
+
+export async function sendLessonBeat(lessonId: string): Promise<LessonBeat | null> {
   try {
-    const { data } = await api.post<{ sdp?: string }>("/api/live/duplex/session", payload);
-    if (!data.sdp) throw new Error("The live lesson could not start.");
-    return data.sdp;
-  } catch (error) {
-    throw new Error(extractErrorMessage(error, "The live lesson could not start."), {
-      cause: error
-    });
+    return (await api.post<LessonBeat>(lessonPath(lessonId, "beat"))).data;
+  } catch {
+    return null;
   }
+}
+
+export async function finishLesson(lessonId: string): Promise<void> {
+  await api.post(lessonPath(lessonId, "finish")).catch(() => { });
+}
+
+function postOnLeave(path: string, body: object): void {
+  void fetch(resolveApiUrl(path) ?? path, {
+    method: "POST",
+    keepalive: true,
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  }).catch(() => { });
+}
+
+export function finishLessonOnLeave(lessonId: string): void {
+  postOnLeave(lessonPath(lessonId, "finish"), {});
 }
 
 export async function chooseLessonMove(request: LessonMoveRequest): Promise<LessonMove | null> {
@@ -182,13 +255,7 @@ export async function endTeacherVideoRoom(room: TeacherVideoRoom): Promise<void>
 }
 
 export function endTeacherVideoRoomOnLeave(room: TeacherVideoRoom): void {
-  void fetch(resolveApiUrl(END_ROOM_PATH) ?? END_ROOM_PATH, {
-    method: "POST",
-    keepalive: true,
-    credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ sessionId: room.sessionId })
-  }).catch(() => { });
+  postOnLeave(END_ROOM_PATH, { sessionId: room.sessionId });
 }
 
 export async function resolveLiveHighlight(

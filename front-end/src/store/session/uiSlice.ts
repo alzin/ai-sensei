@@ -1,6 +1,7 @@
 import type { StateCreator } from "zustand";
 import { brainAmong } from "@/lib/lessonBrain";
 import { fetchLiveConfig } from "@/services/liveApi";
+import { useMinutesStore } from "../minutesStore";
 import type { SessionStore, UiSlice } from "./types";
 
 export const createUiSlice: StateCreator<SessionStore, [], [], UiSlice> = (set, get) => ({
@@ -22,6 +23,7 @@ export const createUiSlice: StateCreator<SessionStore, [], [], UiSlice> = (set, 
   liveOnly: false,
   liveConfigKnown: false,
   duplexAvailable: false,
+  minutesCounted: false,
   brainModels: [],
   brainModel: "",
   pendingQuestion: null,
@@ -63,10 +65,12 @@ export const createUiSlice: StateCreator<SessionStore, [], [], UiSlice> = (set, 
       videoTeacherAvailable: config.videoTeacher,
       videoTeacherLook: config.videoTeacherLook,
       duplexAvailable: config.duplex,
+      minutesCounted: config.counted,
       lessonMode: get().lessonMode === "duplex" && !config.duplex ? "live" : get().lessonMode,
       brainModels: config.brains,
       brainModel: brainAmong(get().brainModel, config.brains)
     });
+    if (config.counted) void useMinutesStore.getState().loadAccount();
   },
   setSpeechLanguage: (speechLanguage) => set({ speechLanguage })
 });

@@ -5,8 +5,9 @@ import { LiveMicMeter } from "./LiveMicMeter";
 import { LiveMicWatch, type MicFinding, type MicSummary } from "./LiveMicWatch";
 import { LiveReplyWatch } from "./LiveReplyWatch";
 
-const CALLS_URL = "https://api.openai.com/v1/realtime/calls";
 const EVENTS_CHANNEL = "oai-events";
+
+export type SdpExchange = (offerSdp: string) => Promise<string>;
 
 export interface LiveToolCall {
   callId: string;
@@ -76,7 +77,7 @@ export class LiveConnection {
     return typeof window !== "undefined" && typeof window.RTCPeerConnection === "function";
   }
 
-  async open(clientSecret: string): Promise<void> {
+  async open(exchange: SdpExchange): Promise<void> {
     try {
       const peer = new RTCPeerConnection();
       this.peer = peer;
@@ -102,18 +103,7 @@ export class LiveConnection {
 
       const offer = await peer.createOffer();
       await peer.setLocalDescription(offer);
-      const answer = await fetch(CALLS_URL, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${clientSecret}`,
-          "Content-Type": "application/sdp"
-        },
-        body: offer.sdp
-      });
-      if (!answer.ok) {
-        throw new Error("The live lesson could not connect.");
-      }
-      await peer.setRemoteDescription({ type: "answer", sdp: await answer.text() });
+      await peer.setRemoteDescription({ type: "answer", sdp: await exchange(offer.sdp ?? "") });
       await channelOpen;
       this.meter = new LiveMicMeter(sender, (reading) =>
         this.watch.read(reading, this.isListening())

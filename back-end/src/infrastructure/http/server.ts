@@ -21,6 +21,10 @@ import { buildBookRoutes } from "@/infrastructure/http/routes/book.routes";
 import { buildDuplexRoutes } from "@/infrastructure/http/routes/duplex.routes";
 import { buildDocumentRoutes } from "@/infrastructure/http/routes/documents.routes";
 import { buildTranscriptionRoutes } from "@/infrastructure/http/routes/transcription.routes";
+import type { BillingController } from "@/infrastructure/http/controllers/billing.controller";
+import type { LessonsController } from "@/infrastructure/http/controllers/lessons.controller";
+import { buildBillingRoutes, buildPaymentMessageRoutes } from "@/infrastructure/http/routes/billing.routes";
+import { buildLessonsRoutes } from "@/infrastructure/http/routes/lessons.routes";
 import { buildAuthRoutes } from "@/infrastructure/http/routes/auth.routes";
 import { buildInternalRoutes } from "@/infrastructure/http/routes/internal.routes";
 
@@ -35,6 +39,10 @@ export interface ServerDependencies {
   transcription: TranscriptionController;
   auth: AuthController;
   internal: InternalController;
+  lessons: LessonsController;
+  billing: BillingController;
+  requireMinutes: RequestHandler;
+  onlyUncounted: RequestHandler;
   requireAuth: RequestHandler;
   requireWorkerToken: RequestHandler;
   logger: Logger;
@@ -57,6 +65,7 @@ export class Server {
     this.app.set("trust proxy", 1);
     this.app.disable("x-powered-by");
 
+    this.app.use(buildPaymentMessageRoutes(this.deps.billing));
     this.app.use(cors(corsOptions));
     this.app.use(express.json({ limit: "5mb" }));
     this.app.use(cookieParser());
@@ -69,11 +78,13 @@ export class Server {
     apiRoutes.use(buildPublicLiveRoutes(this.deps.live));
     apiRoutes.use(this.deps.requireAuth);
     apiRoutes.use(buildDocumentRoutes(this.deps.documents));
-    apiRoutes.use(buildChatRoutes(this.deps.chat));
-    apiRoutes.use(buildLiveRoutes(this.deps.live));
-    apiRoutes.use(buildDuplexRoutes(this.deps.duplex));
-    apiRoutes.use(buildBookRoutes(this.deps.book));
-    apiRoutes.use(buildTranscriptionRoutes(this.deps.transcription));
+    apiRoutes.use(buildChatRoutes(this.deps.chat, this.deps.onlyUncounted));
+    apiRoutes.use(buildLiveRoutes(this.deps.live, this.deps.requireMinutes));
+    apiRoutes.use(buildDuplexRoutes(this.deps.duplex, this.deps.requireMinutes));
+    apiRoutes.use(buildBookRoutes(this.deps.book, this.deps.requireMinutes));
+    apiRoutes.use(buildTranscriptionRoutes(this.deps.transcription, this.deps.onlyUncounted));
+    apiRoutes.use(buildLessonsRoutes(this.deps.lessons));
+    apiRoutes.use(buildBillingRoutes(this.deps.billing));
 
     this.app.get("/health", (_req, res) => {
       res.json({ status: "ok" });

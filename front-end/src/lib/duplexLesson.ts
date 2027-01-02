@@ -184,6 +184,10 @@ export const ANSWER_TYPED_NOW =
 export const REACT_TO_BOARD_NOW =
   "The learner has just done something on the board, described in your latest note. React to it now, aloud, in one or two short sentences.";
 export const BEGIN_WITHOUT_PLAN_NOW = "Begin teaching the first idea of the learner's pages now, in short spoken sentences.";
+export const MINUTES_ENDING_CONTEXT =
+  "The learner's lesson minutes run out in about forty seconds. Nothing new goes on the board any more. Their place in the book is saved, so they can carry on from here another time.";
+export const WRAP_UP_NOW =
+  "Finish kindly now, in two or three short sentences: say that today's minutes are nearly over, name the one thing worth remembering, and say that their place is saved. Ask nothing and start nothing new.";
 export const PAUSE_NOW =
   "Stop speaking immediately. The learner has paused the lesson. Say nothing at all until you are told that the learner is back.";
 export const RESUME_NOW =
