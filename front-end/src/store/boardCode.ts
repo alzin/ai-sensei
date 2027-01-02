@@ -1,4 +1,4 @@
-import type { CodeBlock, RunProblem } from "@/lib/board/blocks";
+import { hasKnownOutput, type CodeBlock, type RunProblem } from "@/lib/board/blocks";
 import { canRun, runJavaScript } from "@/lib/board/runCode";
 import { useBoardStore } from "./boardStore";
 
@@ -9,6 +9,7 @@ export interface CodeOutcome {
 }
 
 export async function settleCodeOutput(block: CodeBlock): Promise<CodeOutcome> {
+  if (!hasKnownOutput(block)) return { output: "", problem: "none", ran: false };
   if (!canRun(block.language)) {
     useBoardStore.getState().setOutput(block.id, block.expectedOutput, "none");
     return { output: block.expectedOutput, problem: "none", ran: false };

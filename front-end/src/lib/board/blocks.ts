@@ -1,4 +1,5 @@
 import { compileFormula } from "./expression";
+import { canRun } from "./runCode";
 import { tidySketch } from "./sketchTidy";
 
 export const BOARD_TOOL_WRITE = "board_write";
@@ -312,19 +313,30 @@ function patternFrom(id: string, input: Fields): BoardDraft {
   };
 }
 
+function withCodeQuotes(line: string): string {
+  const hasCodeQuotes = /['"]/.test(line);
+  return hasCodeQuotes ? line : line.replace(/[‘’‚‛]/g, "'").replace(/[“”„‟]/g, '"');
+}
+
+export function hasKnownOutput({ language, expectedOutput }: Pick<CodeBlock, "language" | "expectedOutput">): boolean {
+  return canRun(language) || expectedOutput !== "";
+}
+
 function codeFrom(id: string, input: Fields): BoardDraft {
   const source = typeof input.code === "string" ? input.code.replace(/\r\n/g, "\n").trimEnd() : "";
-  const code = source.split("\n").slice(0, CODE_LINES_KEPT).join("\n").slice(0, CODE_CHARS);
+  const code = source.split("\n").slice(0, CODE_LINES_KEPT).map(withCodeQuotes).join("\n").slice(0, CODE_CHARS);
   if (!code.trim()) return { problem: "No code was given." };
   const expected = typeof input.expected_output === "string" ? input.expected_output.trim() : "";
+  const language = clean(input.language, 20).toLowerCase();
+  const expectedOutput = expected.slice(0, CODE_CHARS);
   return {
     block: {
       kind: "code",
       id,
-      language: clean(input.language, 20).toLowerCase(),
+      language,
       code,
-      expectedOutput: expected.slice(0, CODE_CHARS),
-      predict: input.learner_predicts === true,
+      expectedOutput,
+      predict: input.learner_predicts === true && hasKnownOutput({ language, expectedOutput }),
       output: null,
       problem: "none"
     }
