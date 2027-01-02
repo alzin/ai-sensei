@@ -1,8 +1,7 @@
-import { GripVertical, Pointer } from "lucide-react";
+import { GripVertical } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cx } from "@/lib/uiClasses";
 import { useDraggable } from "@/hooks/useDraggable";
-import { usePointingCue } from "@/hooks/usePointingCue";
 import { useVideoTeacherStage } from "@/hooks/teacher/useVideoTeacherStage";
 import type { AvatarState } from "@/types";
 import {
@@ -35,7 +34,6 @@ export function FloatingTutor({ state, thinking = false, paused = false }: Float
 
   const ready = pos !== null;
   const videoStage = useVideoTeacherStage();
-  const pointing = usePointingCue() && state === "speaking";
 
   return (
     <div
@@ -51,7 +49,6 @@ export function FloatingTutor({ state, thinking = false, paused = false }: Float
       aria-label={t("teacher.avatarLabel")}
       title={t("teacher.dragTitle")}
     >
-
       <div className={cx(ring, dragging && "scale-[1.04]", ringByState[state])}>
         <div className={face}>
           {videoStage !== "hidden" ? (
@@ -65,16 +62,6 @@ export function FloatingTutor({ state, thinking = false, paused = false }: Float
           </span>
         </div>
       </div>
-
-      <span
-        className={cx(
-          "pointer-events-none absolute -bottom-1 -left-1 grid h-7 w-7 place-items-center rounded-full border-2 border-night bg-sun text-night transition-[opacity,transform] duration-200",
-          pointing ? "scale-100 opacity-100" : "scale-75 opacity-0"
-        )}
-        aria-hidden
-      >
-        <Pointer size={14} className="-rotate-45" />
-      </span>
 
       {thinking ? (
         <div className={statusPill} role="status" aria-live="polite">

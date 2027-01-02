@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useBoardPieces } from "@/hooks/useBoardPieces";
 import { useElementWidth } from "@/hooks/useElementWidth";
 import type { GraphBlock } from "@/lib/board/blocks";
+import { drawingScale } from "@/lib/board/drawingScale";
 import { compileFormula, writtenFormula } from "@/lib/board/expression";
 import {
   across,
@@ -31,6 +32,7 @@ import {
   graphValue
 } from "@/styles/components/workspace/board";
 import { BoardHeading, HEADING_MS } from "./BoardHeading";
+import { DrawingFrame } from "./DrawingFrame";
 import { SketchPaths, Written } from "./Sketch";
 
 const WIDEST = 680;
@@ -268,7 +270,11 @@ export function BoardGraph({ block }: { block: GraphBlock }) {
         </p>
       ) : null}
       <div ref={ref} className={graph}>
-        {measured > 0 ? <Plot block={block} width={width} height={height} start={start} /> : null}
+        {measured > 0 ? (
+          <DrawingFrame width={width} height={height} scale={drawingScale(width, measured)}>
+            <Plot block={block} width={width} height={height} start={start} />
+          </DrawingFrame>
+        ) : null}
       </div>
     </>
   );

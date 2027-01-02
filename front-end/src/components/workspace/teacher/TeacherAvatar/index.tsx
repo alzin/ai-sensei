@@ -14,18 +14,10 @@ import { WaveBars } from "./WaveBars";
 interface TeacherAvatarProps {
   state: AvatarState;
   className?: string;
-  hands?: boolean;
-  pointing?: boolean;
   look?: TeacherLook;
 }
 
-function TeacherAvatarComponent({
-  state,
-  className,
-  hands = false,
-  pointing = false,
-  look
-}: TeacherAvatarProps) {
+function TeacherAvatarComponent({ state, className, look }: TeacherAvatarProps) {
   const savedLook = useSessionStore((s) => s.teacherLook);
   const { haloTone, haloAnimation, headAnimation, activeHalo, listening, speaking, thinking } =
     avatarStyleFor(state);
@@ -59,9 +51,7 @@ function TeacherAvatarComponent({
         speaking={speaking}
         thinking={thinking}
         state={state}
-        hands={hands}
         look={look ?? savedLook}
-        pointing={pointing && state === "speaking"}
       />
       <WaveBars visible={speaking} listening={false} />
     </div>

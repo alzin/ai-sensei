@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { leaveFullscreen } from "@/lib/fullscreen";
+import { enterFullscreen, leaveFullscreen } from "@/lib/fullscreen";
 import { LESSON_TEXT_OFFERED } from "@/lib/lessonText";
 import { paths } from "@/routes/paths";
 import { useChatStore } from "@/store/chatStore";
@@ -42,7 +42,10 @@ export function useWorkspaceState() {
 
   const navigate = useNavigate();
 
-  useEffect(() => leaveFullscreen, []);
+  useEffect(() => {
+    enterFullscreen();
+    return leaveFullscreen;
+  }, []);
 
   const documentId = loadedDocument?.document.id;
   const extraction = useDocumentStore((s) => documentId ? s.extraction[documentId] : undefined);

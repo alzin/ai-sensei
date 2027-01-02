@@ -3,9 +3,6 @@ import { cx } from "@/lib/uiClasses";
 const SKIN = "#f1c9a5";
 const SKIN_SHADE = "#dfa57f";
 const HAIR = "#3b2418";
-export const HUMAN_SLEEVE = "#2b2a63";
-export const HUMAN_SKIN = SKIN;
-export const HUMAN_SKIN_EDGE = SKIN_SHADE;
 
 export function HumanDefs() {
   return (
@@ -59,13 +56,11 @@ export function HumanBody() {
 export function HumanHead({
   headAnimation,
   speaking,
-  asleep,
-  glance
+  asleep
 }: {
   headAnimation: string;
   speaking: boolean;
   asleep: boolean;
-  glance: boolean;
 }) {
   return (
     <g className={cx("origin-[100px_110px]", headAnimation)}>
@@ -82,7 +77,7 @@ export function HumanHead({
       <path d="M112 64 C 100 72, 84 78, 66 80" fill="none" stroke="#6b4630" strokeWidth="1" opacity="0.6" />
       <circle cx="76" cy="120" r="9" fill="url(#hm-cheek)" />
       <circle cx="124" cy="120" r="9" fill="url(#hm-cheek)" />
-      <HumanEyes asleep={asleep} glance={glance} />
+      <HumanEyes asleep={asleep} />
       <path d="M72 91 Q 82 86 91 90" stroke={HAIR} strokeWidth="2.4" strokeLinecap="round" fill="none" />
       <path d="M109 90 Q 118 86 128 91" stroke={HAIR} strokeWidth="2.4" strokeLinecap="round" fill="none" />
       <path
@@ -98,11 +93,7 @@ export function HumanHead({
   );
 }
 
-function HumanEyes({ asleep, glance }: { asleep: boolean; glance: boolean }) {
-  const pupil = {
-    transform: glance ? "translate(-2.8px, 0.6px)" : "none",
-    transition: "transform 400ms ease-out"
-  };
+function HumanEyes({ asleep }: { asleep: boolean }) {
   return (
     <>
       <g className={cx("transition-opacity duration-300", asleep && "opacity-0")}>
@@ -112,11 +103,9 @@ function HumanEyes({ asleep, glance }: { asleep: boolean; glance: boolean }) {
               d={`M${cx0 - 8} 103 Q ${cx0} 95 ${cx0 + 8} 103 Q ${cx0} 109 ${cx0 - 8} 103 Z`}
               fill="#fff"
             />
-            <g style={pupil}>
-              <circle cx={cx0} cy="102.5" r="3.9" fill="#5b3b22" />
-              <circle cx={cx0} cy="102.5" r="1.9" fill="#1c1410" />
-              <circle cx={cx0 + 1.4} cy="101" r="1" fill="#fff" />
-            </g>
+            <circle cx={cx0} cy="102.5" r="3.9" fill="#5b3b22" />
+            <circle cx={cx0} cy="102.5" r="1.9" fill="#1c1410" />
+            <circle cx={cx0 + 1.4} cy="101" r="1" fill="#fff" />
             <path
               d={`M${cx0 - 8.5} 102.5 Q ${cx0} 94 ${cx0 + 8.5} 102.5`}
               fill="none"

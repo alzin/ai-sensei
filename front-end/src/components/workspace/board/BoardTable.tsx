@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useBoardPieces } from "@/hooks/useBoardPieces";
 import { useElementWidth } from "@/hooks/useElementWidth";
+import { useSpokenPiece } from "@/hooks/useSpokenPiece";
 import { writingDirection, type TableBlock } from "@/lib/board/blocks";
 import { seedFrom, sketchLine } from "@/lib/board/handDrawn";
 import { cx } from "@/lib/uiClasses";
@@ -8,7 +9,9 @@ import {
   table,
   tableCell,
   tableHead,
+  tableRow,
   tableRowMarked,
+  tableRowSpoken,
   tableRule,
   tableWrap
 } from "@/styles/components/workspace/board";
@@ -21,6 +24,7 @@ const CELL_MS = 170;
 export function BoardTable({ block }: { block: TableBlock }) {
   const start = block.heading ? HEADING_MS : 0;
   const shown = useBoardPieces(block.id, block.rows.length, ROW_MS, start + block.columns.length * CELL_MS);
+  const spoken = useSpokenPiece(block.id, shown);
   const [ref, width] = useElementWidth<HTMLDivElement>();
   const rule = useMemo(
     () => sketchLine(3, 5, Math.max(4, width - 3), 5, seedFrom(block.columns.join()), 3),
@@ -51,7 +55,14 @@ export function BoardTable({ block }: { block: TableBlock }) {
             {block.rows.slice(0, shown).map((row, rowIndex) => {
               const delay = rowIndex === 0 ? start + block.columns.length * CELL_MS : 0;
               return (
-                <tr key={rowIndex} className={cx(rowIndex === block.highlightedRow && tableRowMarked)}>
+                <tr
+                  key={rowIndex}
+                  className={cx(
+                    tableRow,
+                    rowIndex === block.highlightedRow && tableRowMarked,
+                    rowIndex === spoken && tableRowSpoken
+                  )}
+                >
                   {row.map((cell, column) => (
                     <td key={column} className={cx(tableCell, column === 0 && "font-bold", rowIndex === 0 && "border-t-0")}>
                       <Written text={cell} delayMs={delay + column * CELL_MS} />

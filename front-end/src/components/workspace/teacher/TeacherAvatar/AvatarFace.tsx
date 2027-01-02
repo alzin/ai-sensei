@@ -1,30 +1,17 @@
 import { cx } from "@/lib/uiClasses";
 import type { TeacherLook } from "@/types";
-import { HUMAN_SKIN, HUMAN_SKIN_EDGE, HUMAN_SLEEVE, HumanBody, HumanDefs, HumanHairBack, HumanHead } from "./HumanFace";
+import { HumanBody, HumanDefs, HumanHairBack, HumanHead } from "./HumanFace";
 
 interface AvatarFaceProps {
   headAnimation: string;
   speaking: boolean;
   thinking: boolean;
   state: string;
-  hands?: boolean;
-  pointing?: boolean;
   look?: TeacherLook;
 }
 
-const headTurn = "origin-[100px_152px] transition-transform duration-500 ease-out";
-
-export function AvatarFace({
-  headAnimation,
-  speaking,
-  thinking,
-  state,
-  hands = false,
-  pointing = false,
-  look = "classic"
-}: AvatarFaceProps) {
+export function AvatarFace({ headAnimation, speaking, thinking, state, look = "classic" }: AvatarFaceProps) {
   const human = look === "human";
-  const turnStyle = pointing ? { transform: "translate(-4px, 1px) rotate(-8deg)" } : undefined;
   return (
     <svg
       className={cx(
@@ -39,44 +26,19 @@ export function AvatarFace({
       {human ? (
         <>
           <HumanDefs />
-          <g className={headTurn} style={turnStyle}>
-            <HumanHairBack />
-          </g>
+          <HumanHairBack />
           <HumanBody />
-          <g className={headTurn} style={turnStyle}>
-            <HumanHead
-              headAnimation={headAnimation}
-              speaking={speaking}
-              asleep={state === "idle"}
-              glance={pointing}
-            />
-          </g>
+          <HumanHead headAnimation={headAnimation} speaking={speaking} asleep={state === "idle"} />
         </>
       ) : (
         <>
           <FaceDefs />
           <Shoulders />
           <rect x="88" y="148" width="24" height="18" rx="6" fill="#e5b489" />
-          <g className={headTurn} style={turnStyle}>
-            <Head
-              headAnimation={headAnimation}
-              speaking={speaking}
-              asleep={state === "idle"}
-              glance={pointing}
-            />
-            <Antenna />
-          </g>
+          <Head headAnimation={headAnimation} speaking={speaking} asleep={state === "idle"} />
+          <Antenna />
         </>
       )}
-      {hands ? (
-        <Hands
-          speaking={speaking}
-          pointing={pointing}
-          sleeve={human ? HUMAN_SLEEVE : SLEEVE}
-          skin={human ? HUMAN_SKIN : SKIN}
-          edge={human ? HUMAN_SKIN_EDGE : SKIN_EDGE}
-        />
-      ) : null}
     </svg>
   );
 }
@@ -118,84 +80,6 @@ function Shoulders() {
   );
 }
 
-const SLEEVE = "#2a5290";
-const SKIN = "#f5c79b";
-const SKIN_EDGE = "#d99a6a";
-
-interface HandColors {
-  skin: string;
-  edge: string;
-}
-
-function OpenHand({ skin, edge, mirror = false }: HandColors & { mirror?: boolean }) {
-  return (
-    <g transform={mirror ? "scale(-1 1)" : undefined} fill={skin} stroke={edge} strokeWidth="0.9">
-      <rect x="5.2" y="-10.5" width="3.6" height="9" rx="1.8" transform="rotate(38 7 -6)" />
-      <rect x="-6.6" y="-21" width="3.1" height="10.5" rx="1.55" />
-      <rect x="-3.3" y="-23.2" width="3.1" height="12.5" rx="1.55" />
-      <rect x="0" y="-22.4" width="3.1" height="12" rx="1.55" />
-      <rect x="3.3" y="-19.6" width="3.1" height="9.5" rx="1.55" />
-      <rect x="-7.2" y="-13.5" width="14.2" height="14" rx="4.6" />
-      <path d="M-3.6 -5.5 Q 0 -3.4 3.8 -6.2" fill="none" strokeWidth="0.7" opacity="0.7" />
-    </g>
-  );
-}
-
-function PointingHand({ skin, edge }: HandColors) {
-  return (
-    <g fill={skin} stroke={edge} strokeWidth="0.9" strokeLinejoin="round">
-      <rect x="-27" y="-6.2" width="18" height="4.4" rx="2.2" />
-      <rect x="-12" y="-7" width="13.5" height="13.5" rx="4.8" />
-      <path d="M-11.4 -1.4 h5.6 M-11.2 1.8 h5.2 M-10.4 4.6 h4.4" fill="none" strokeWidth="0.8" strokeLinecap="round" />
-      <rect x="-9.5" y="-10.2" width="9" height="4.2" rx="2.1" transform="rotate(-12 -5 -8)" />
-    </g>
-  );
-}
-
-function Hands({
-  speaking,
-  pointing,
-  sleeve,
-  skin,
-  edge
-}: HandColors & { speaking: boolean; pointing: boolean; sleeve: string }) {
-  const talking = speaking && !pointing;
-  const fade = "transition-opacity duration-200";
-  return (
-    <g strokeLinecap="round" strokeLinejoin="round">
-      <g className={cx(fade, "opacity-0", pointing && "opacity-100")}>
-        <g className={cx(pointing && "animate-point-nudge")}>
-          <path d="M50 190 Q 26 190 8 172" fill="none" stroke={sleeve} strokeWidth="14" />
-          <g transform="translate(3 167) rotate(45)">
-            <PointingHand skin={skin} edge={edge} />
-          </g>
-        </g>
-      </g>
-      <g className={cx(fade, "opacity-0", talking && "opacity-100")}>
-        <g className={cx("transform-fill origin-bottom", talking && "animate-hand-talk")}>
-          <path d="M60 217 Q 59 207 63 200" fill="none" stroke={sleeve} strokeWidth="13" />
-          <g transform="translate(64 198) rotate(-10)">
-            <OpenHand skin={skin} edge={edge} mirror />
-          </g>
-        </g>
-      </g>
-      <g className={cx(fade, "opacity-0", speaking && "opacity-100")}>
-        <g
-          className={cx(
-            "transform-fill origin-bottom",
-            speaking && "animate-hand-talk [animation-delay:-0.45s]"
-          )}
-        >
-          <path d="M140 217 Q 141 207 137 200" fill="none" stroke={sleeve} strokeWidth="13" />
-          <g transform="translate(136 198) rotate(10)">
-            <OpenHand skin={skin} edge={edge} />
-          </g>
-        </g>
-      </g>
-    </g>
-  );
-}
-
 function Antenna() {
   return (
     <g className="antenna">
@@ -207,17 +91,7 @@ function Antenna() {
   );
 }
 
-function Head({
-  headAnimation,
-  speaking,
-  asleep,
-  glance
-}: {
-  headAnimation: string;
-  speaking: boolean;
-  asleep: boolean;
-  glance: boolean;
-}) {
+function Head({ headAnimation, speaking, asleep }: { headAnimation: string; speaking: boolean; asleep: boolean }) {
   return (
     <g className={cx("origin-[100px_110px]", headAnimation)}>
       <circle cx="100" cy="100" r="52" fill="url(#face)" />
@@ -229,7 +103,7 @@ function Head({
       <ellipse cx="149" cy="104" rx="6" ry="9" fill="#e5b489" />
       <circle cx="74" cy="116" r="9" fill="url(#cheek)" />
       <circle cx="126" cy="116" r="9" fill="url(#cheek)" />
-      <Eyes asleep={asleep} glance={glance} />
+      <Eyes asleep={asleep} />
       <Eyebrows />
       <Glasses />
       <Nose />
@@ -238,27 +112,19 @@ function Head({
   );
 }
 
-function Eyes({ asleep, glance }: { asleep: boolean; glance: boolean }) {
-  const pupil = {
-    transform: glance ? "translate(-2.4px, 0.8px)" : "none",
-    transition: "transform 400ms ease-out"
-  };
+function Eyes({ asleep }: { asleep: boolean }) {
   return (
     <>
       <g className={cx("transition-opacity duration-300", asleep && "opacity-0")}>
         <g className="animate-blink origin-center">
           <ellipse cx="82" cy="102" rx="6.5" ry="7.5" fill="#fff" />
-          <g style={pupil}>
-            <circle cx="82" cy="103" r="3.4" fill="#1c1a17" />
-            <circle cx="83.5" cy="101" r="1.1" fill="#fff" />
-          </g>
+          <circle cx="82" cy="103" r="3.4" fill="#1c1a17" />
+          <circle cx="83.5" cy="101" r="1.1" fill="#fff" />
         </g>
         <g className="animate-blink origin-center">
           <ellipse cx="118" cy="102" rx="6.5" ry="7.5" fill="#fff" />
-          <g style={pupil}>
-            <circle cx="118" cy="103" r="3.4" fill="#1c1a17" />
-            <circle cx="119.5" cy="101" r="1.1" fill="#fff" />
-          </g>
+          <circle cx="118" cy="103" r="3.4" fill="#1c1a17" />
+          <circle cx="119.5" cy="101" r="1.1" fill="#fff" />
         </g>
       </g>
       <g

@@ -2,6 +2,7 @@ import { Lightbulb, Star, TriangleAlert } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useBoardPieces } from "@/hooks/useBoardPieces";
+import { useSpokenPiece } from "@/hooks/useSpokenPiece";
 import { writingDirection, type NoteBlock } from "@/lib/board/blocks";
 import { seedFrom, sketchLine, sketchRing } from "@/lib/board/handDrawn";
 import { cx } from "@/lib/uiClasses";
@@ -14,7 +15,9 @@ import {
   lines,
   markLabel,
   markTones,
-  marked
+  marked,
+  piece,
+  pieceSpoken
 } from "@/styles/components/workspace/board";
 import { BoardHeading, HEADING_MS } from "./BoardHeading";
 import { Sketch, Written } from "./Sketch";
@@ -32,6 +35,7 @@ export function BoardNote({ block }: { block: NoteBlock }) {
   const { t } = useTranslation();
   const start = block.heading ? HEADING_MS : 0;
   const shown = useBoardPieces(block.id, block.lines.length, LINE_MS, start);
+  const spoken = useSpokenPiece(block.id, shown);
   const marks = useMemo(
     () =>
       block.lines.map((text, index) =>
@@ -48,7 +52,7 @@ export function BoardNote({ block }: { block: NoteBlock }) {
         {block.lines.slice(0, shown).map((text, index) => {
           const delay = index === 0 ? start : 0;
           return (
-            <li key={index} className={block.big ? lineBig : lineClass}>
+            <li key={index} className={cx(block.big ? lineBig : lineClass, piece, index === spoken && pieceSpoken)}>
               {block.numbered ? (
                 <span className={badge} aria-hidden>
                   <Sketch strokes={marks[index]!} width={BADGE} height={BADGE} delayMs={delay} className="absolute inset-0" />

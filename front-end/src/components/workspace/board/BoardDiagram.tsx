@@ -1,12 +1,22 @@
 import { useMemo } from "react";
 import { useBoardPieces } from "@/hooks/useBoardPieces";
+import { useSpokenPiece } from "@/hooks/useSpokenPiece";
 import { useElementWidth } from "@/hooks/useElementWidth";
 import type { DiagramBlock } from "@/lib/board/blocks";
 import { layoutDiagram } from "@/lib/board/diagramLayout";
+import { drawingScale } from "@/lib/board/drawingScale";
 import { seedFrom, sketchArrow, sketchBox } from "@/lib/board/handDrawn";
 import { cx } from "@/lib/uiClasses";
-import { arrowLabel, diagram, diagramLabel, diagramMarked, handEdge } from "@/styles/components/workspace/board";
+import {
+  arrowLabel,
+  diagram,
+  diagramLabel,
+  diagramMarked,
+  diagramSpoken,
+  handEdge
+} from "@/styles/components/workspace/board";
 import { BoardHeading, HEADING_MS } from "./BoardHeading";
+import { DrawingFrame } from "./DrawingFrame";
 import { Sketch, Written } from "./Sketch";
 
 const NODE_MS = 900;
@@ -19,6 +29,7 @@ export function BoardDiagram({ block }: { block: DiagramBlock }) {
   const width = Math.max(NARROWEST, Math.min(WIDEST, measured));
   const start = block.heading ? HEADING_MS : 0;
   const shown = useBoardPieces(block.id, block.nodes.length, NODE_MS, start);
+  const spoken = useSpokenPiece(block.id, shown);
 
   const drawing = useMemo(() => {
     const layout = layoutDiagram(block.nodes.length, block.links, width);
@@ -39,7 +50,7 @@ export function BoardDiagram({ block }: { block: DiagramBlock }) {
       <BoardHeading text={block.heading} />
       <div ref={ref} className={diagram}>
         {measured > 0 ? (
-          <div className="relative mx-auto" style={{ width: layout.width, height: layout.height }}>
+          <DrawingFrame width={layout.width} height={layout.height} scale={drawingScale(width, measured)}>
             {layout.arrows.map((arrow, index) => {
               if (Math.max(arrow.from, arrow.to) >= shown) return null;
               const delay = ARROW_AFTER_BOX_MS;
@@ -66,10 +77,16 @@ export function BoardDiagram({ block }: { block: DiagramBlock }) {
             {layout.boxes.slice(0, shown).map((box, index) => {
               const delay = index === 0 ? start : 0;
               const important = block.highlighted.includes(index);
+              const beingSaid = index === spoken && !important;
               return (
                 <div
                   key={`node-${index}`}
-                  className={cx(diagramLabel, important && diagramMarked, important && handEdge)}
+                  className={cx(
+                    diagramLabel,
+                    important && diagramMarked,
+                    beingSaid && diagramSpoken,
+                    (important || beingSaid) && handEdge
+                  )}
                   style={{ left: box.x, top: box.y, width: box.width, height: box.height }}
                 >
                   <Sketch
@@ -83,7 +100,7 @@ export function BoardDiagram({ block }: { block: DiagramBlock }) {
                 </div>
               );
             })}
-          </div>
+          </DrawingFrame>
         ) : null}
       </div>
     </>

@@ -28,17 +28,18 @@ function BlockView({ block }: { block: BoardBlock }) {
 }
 
 const SLIDE_MS = 650;
-const TOOLS_HEIGHT = 84;
 
 export function LessonBoard({ shown }: { shown: boolean }) {
   const { t } = useTranslation();
   const blocks = useBoardStore((s) => s.blocks);
   const surface = useRef<HTMLDivElement | null>(null);
+  const page = useRef<HTMLDivElement | null>(null);
   const newest = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
-    if (!surface.current || !newest.current) return;
-    return slideTo(surface.current, newest.current.offsetTop - TOOLS_HEIGHT, SLIDE_MS);
+    if (!surface.current || !page.current || !newest.current) return;
+    const roomAbove = parseFloat(getComputedStyle(page.current).paddingTop) || 0;
+    return slideTo(surface.current, newest.current.offsetTop - roomAbove, SLIDE_MS);
   }, [blocks.length]);
 
   return (
@@ -51,7 +52,7 @@ export function LessonBoard({ shown }: { shown: boolean }) {
       data-lesson-board
     >
       <div className={topFade} aria-hidden />
-      <div className={sheet}>
+      <div ref={page} className={sheet}>
         {blocks.map((block, index) => (
           <section
             key={block.id}

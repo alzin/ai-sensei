@@ -2,7 +2,7 @@ import { Mic, MessageCircleQuestion, X } from "lucide-react";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { cx } from "@/lib/uiClasses";
-import { QuickReplies } from "./QuickReplies";
+import { QuestionReplies } from "./QuestionReplies";
 import {
   backdrop,
   badge,
@@ -99,7 +99,7 @@ export function QuestionPopup({
             </div>
           </div>
 
-          <QuickReplies variant="question" className="max-w-none! px-4 pb-4 pt-3" />
+          <QuestionReplies className="px-4 pb-4 pt-3" />
         </div>
       </div>
     </>
