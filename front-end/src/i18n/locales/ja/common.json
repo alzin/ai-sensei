@@ -249,6 +249,10 @@
       "retry": "もう一度試す"
     },
     "avatarLabel": "AI講師 — ドラッグして移動",
+    "videoLabel": "ビデオのAI講師",
+    "smaller": "小さく",
+    "makeSmaller": "講師を小さくする",
+    "makeBigger": "講師を大きくする",
     "dragTitle": "ドラッグして講師を移動",
     "status": {
       "paused": "一時停止中",

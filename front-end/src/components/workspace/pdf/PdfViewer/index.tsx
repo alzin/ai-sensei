@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef } from "react";
 import type { DocumentCitation } from "@/types";
 import { PdfPage } from "./PdfPage";
 import { usePdfDocument, type PdfLoadProgress } from "@/hooks/pdf-viewer/usePdfDocument";
 import { useDocumentOutline } from "@/hooks/pdf-viewer/useDocumentOutline";
+import { useFitWidth } from "@/hooks/pdf-viewer/useFitWidth";
 import { FALLBACK_ASPECT, usePageAspects } from "@/hooks/pdf-viewer/usePageAspects";
 import { usePageWindowing } from "@/hooks/pdf-viewer/usePageWindowing";
 import { useScrollSync } from "@/hooks/pdf-viewer/useScrollSync";
@@ -29,7 +30,7 @@ export function PdfViewer({
 }: PdfViewerProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const slotRefs = useRef<(HTMLDivElement | null)[]>([]);
-  const [fitWidth, setFitWidth] = useState(0);
+  const fitWidth = useFitWidth(scrollRef, slotRefs);
 
   const refreshFileUrl = useDocumentStore((s) => s.refreshFileUrl);
   const pageJump = useDocumentStore((s) => s.pageJump);
@@ -42,16 +43,6 @@ export function PdfViewer({
 
   useScrollSync(pdf, page, focusCitationKey, scrollRef, slotRefs, onVisiblePageChange, pageJump);
   const renderSet = usePageWindowing(pdf, fitWidth, scrollRef, slotRefs, page, numPages);
-
-  useEffect(() => {
-    if (!scrollRef.current) return;
-    const observer = new ResizeObserver((entries) => {
-      const entry = entries[0];
-      if (entry) setFitWidth(Math.floor(entry.contentRect.width));
-    });
-    observer.observe(scrollRef.current);
-    return () => observer.disconnect();
-  }, []);
 
   return (
     <div

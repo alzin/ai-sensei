@@ -11,7 +11,6 @@ import {
   LIVE_RECONNECT_LIMIT,
   LIVE_RECONNECT_SETTLE_MS,
   LIVE_RESUME_PROMPT,
-  LIVE_TEACHER_VIDEO_LAG_MS,
   LIVE_WELCOME_POLL_MS,
   LIVE_WELCOME_WAIT_MS,
   PRESENCE_CHECK_AFTER_ROUNDS,
@@ -666,7 +665,7 @@ class LiveLesson {
     const timer = window.setTimeout(() => {
       this.lateAudioTimers = this.lateAudioTimers.filter((pending) => pending !== timer);
       this.teacherAudio(state);
-    }, LIVE_TEACHER_VIDEO_LAG_MS);
+    }, teacherVideo.lagMs());
     this.lateAudioTimers.push(timer);
   }
 

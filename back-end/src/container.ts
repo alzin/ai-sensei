@@ -24,6 +24,7 @@ import { StreamChatUseCase } from "@/application/use-cases/chat/stream-chat.use-
 import { RecordLiveHealthUseCase } from "@/application/use-cases/live/record-live-health.use-case";
 import { RecordLiveUsageUseCase } from "@/application/use-cases/live/record-live-usage.use-case";
 import { ResolveLiveHighlightUseCase } from "@/application/use-cases/live/resolve-live-highlight.use-case";
+import { EndAvatarSessionUseCase } from "@/application/use-cases/live/end-avatar-session.use-case";
 import { StartAvatarSessionUseCase } from "@/application/use-cases/live/start-avatar-session.use-case";
 import { StartLiveLessonUseCase } from "@/application/use-cases/live/start-live-lesson.use-case";
 import { ChooseLessonMoveUseCase } from "@/application/use-cases/live/choose-lesson-move.use-case";
@@ -98,6 +99,7 @@ import { DuplexController } from "@/infrastructure/http/controllers/duplex.contr
 import { OpenAiDuplexSessionService } from "@/infrastructure/services/ai/openai-duplex-session.service";
 import { OpenAiLessonDirectorService } from "@/infrastructure/services/ai/openai-lesson-director.service";
 import { OpenAiLiveSessionService } from "@/infrastructure/services/ai/openai-live-session.service";
+import { HiggsAvatarSessionService } from "@/infrastructure/services/ai/higgs-avatar-session.service";
 import { SimliAvatarSessionService } from "@/infrastructure/services/ai/simli-avatar-session.service";
 import { TranscriptionController } from "@/infrastructure/http/controllers/transcription.controller";
 import { AuthController } from "@/infrastructure/http/controllers/auth.controller";
@@ -379,7 +381,9 @@ export async function buildContainer(): Promise<Container> {
   );
   const recordLiveUsage = new RecordLiveUsageUseCase(liveSessionService, costTracker);
   const recordLiveHealth = new RecordLiveHealthUseCase(logger);
-  const avatarSessionService = new SimliAvatarSessionService(ENV_CONFIG);
+  const higgsAvatars = new HiggsAvatarSessionService(ENV_CONFIG);
+  const avatarSessionService = higgsAvatars.enabled ? higgsAvatars : new SimliAvatarSessionService(ENV_CONFIG);
+  const endAvatarSession = new EndAvatarSessionUseCase(avatarSessionService);
   const startAvatarSession = new StartAvatarSessionUseCase(avatarSessionService, liveSessionService, logger);
   const transcribeAudio = new TranscribeAudioUseCase(
     transcriptionService,
@@ -417,6 +421,7 @@ export async function buildContainer(): Promise<Container> {
         enabled: liveSessionService.enabled,
         only: ENV_CONFIG.LIVE_LESSON_ONLY,
         avatar: liveSessionService.enabled && avatarSessionService.enabled,
+        avatarLook: higgsAvatars.enabled ? "higgs" : "simli",
         duplex: liveSessionService.enabled && duplexOffered,
         brains: ENV_CONFIG.LIVE_LESSON_PLAN ? lessonBrains.offered : []
       },
@@ -427,7 +432,8 @@ export async function buildContainer(): Promise<Container> {
       startAvatarSession,
       planLiveLesson,
       prepareLessonStep,
-      drawLessonIdea
+      drawLessonIdea,
+      endAvatarSession
     ),
     duplex: new DuplexController(startDuplexLesson, chooseLessonMove, recordDuplexUsage),
     book: new BookController(describeBook, findBookPlace),

@@ -1,7 +1,7 @@
 import { LIVE_TEACHER_VIDEO_START_MS, LIVE_TEACHER_VIDEO_WARM_MS } from "@/lib/constants";
 import { videoTeacherChosen } from "@/lib/teacherVideo";
 import { teacherVideo } from "@/services/live/TeacherVideo";
-import { createTeacherVideoSession } from "@/services/liveApi";
+import { createTeacherVideoSession, endTeacherVideoRoom } from "@/services/liveApi";
 import { unlockAudioPlayback } from "@/services/speech/audioUnlock";
 import { useDocumentStore } from "./documentStore";
 import { useSessionStore } from "./sessionStore";
@@ -99,9 +99,13 @@ class LessonStage {
 
   private async connectVideo(run: number): Promise<boolean> {
     try {
-      const sessionToken = await createTeacherVideoSession();
-      if (sessionToken === null || run !== this.videoRun) return false;
-      return await teacherVideo.start(sessionToken, () => this.videoLost());
+      const session = await createTeacherVideoSession();
+      if (!session) return false;
+      if (run !== this.videoRun) {
+        if ("room" in session) void endTeacherVideoRoom(session.room);
+        return false;
+      }
+      return await teacherVideo.start(session, () => this.videoLost());
     } catch {
       return false;
     }

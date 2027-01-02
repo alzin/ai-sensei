@@ -28,6 +28,8 @@ import type { AiUsage } from "@/domain/services/ai-usage";
 import type { LiveSessionRequest, LiveSessionService } from "@/domain/services/live-session-service";
 import type { Logger } from "@/domain/services/logger";
 import { LiveController } from "@/infrastructure/http/controllers/live.controller";
+import { HiggsAvatarSessionService } from "@/infrastructure/services/ai/higgs-avatar-session.service";
+import jwt from "jsonwebtoken";
 import {
   buildAvatarSessionRequest,
   SimliAvatarSessionService
@@ -477,6 +479,71 @@ test("a video teacher session is capped in length and in idle time", () => {
   assert.equal(request.handleSilence, false);
   assert.equal(request.maxSessionLength, 3600);
   assert.equal(request.maxIdleTime, 300);
+});
+
+const roomSettings = {
+  BOSON_API_KEY: "boson",
+  BOSON_AVATAR_ID: "face-2",
+  LIVEKIT_URL: "wss://rooms.test",
+  LIVEKIT_API_KEY: "rooms",
+  LIVEKIT_API_SECRET: "a-secret-used-only-in-this-test"
+};
+
+async function withFetch<T>(answer: typeof fetch, run: () => Promise<T>): Promise<T> {
+  const original = globalThis.fetch;
+  globalThis.fetch = answer;
+  try {
+    return await run();
+  } finally {
+    globalThis.fetch = original;
+  }
+}
+
+test("the room based video teacher is off until every setting is there", () => {
+  assert.equal(new HiggsAvatarSessionService(roomSettings).enabled, true);
+  assert.equal(new HiggsAvatarSessionService({ ...roomSettings, LIVEKIT_API_SECRET: "" }).enabled, false);
+  assert.equal(new HiggsAvatarSessionService({ ...roomSettings, BOSON_AVATAR_ID: "" }).enabled, false);
+});
+
+test("the avatar and the lesson meet in one private room with separate passes", async () => {
+  let asked: Record<string, any> = {};
+  const session = await withFetch(
+    (async (_url: unknown, init: RequestInit) => {
+      asked = JSON.parse(String(init.body));
+      return new Response(JSON.stringify({ id: "avrt_1", status: "active" }), { status: 201 });
+    }) as typeof fetch,
+    () => new HiggsAvatarSessionService(roomSettings).createSession()
+  );
+  assert.ok("room" in session);
+  const lessonPass = jwt.verify(session.room.token, roomSettings.LIVEKIT_API_SECRET) as Record<string, any>;
+  const avatarPass = jwt.verify(
+    asked.transport.participant_token,
+    roomSettings.LIVEKIT_API_SECRET
+  ) as Record<string, any>;
+  assert.equal(session.room.sessionId, "avrt_1");
+  assert.equal(lessonPass.video.room, asked.transport.room_name);
+  assert.equal(avatarPass.video.room, asked.transport.room_name);
+  assert.equal(lessonPass.sub, asked.transport.publisher_identity);
+  assert.equal(avatarPass.sub, session.room.avatarIdentity);
+  assert.equal(lessonPass.video.canPublish, false);
+  assert.equal(asked.avatar_id, "face-2");
+  assert.equal(asked.max_duration_seconds, 1800);
+  assert.equal(avatarPass.kind, "agent");
+  assert.equal(lessonPass.kind, undefined);
+  for (const pass of [avatarPass, lessonPass]) {
+    assert.deepEqual(pass.roomConfig, {
+      name: asked.transport.room_name,
+      emptyTimeout: 30,
+      departureTimeout: 10
+    });
+  }
+});
+
+test("releasing an avatar that already left is not an error", async () => {
+  const service = new HiggsAvatarSessionService(roomSettings);
+  const answer = (status: number) => (async () => new Response(null, { status })) as typeof fetch;
+  await withFetch(answer(404), () => service.endSession("avrt_1"));
+  await assert.rejects(() => withFetch(answer(500), () => service.endSession("avrt_1")));
 });
 
 test("a video teacher session is refused while the video teacher is switched off", async () => {

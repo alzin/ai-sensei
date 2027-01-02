@@ -29,6 +29,11 @@ export type EnvConfig = {
   LIVE_LESSON_ONLY: boolean;
   SIMLI_API_KEY: string;
   SIMLI_FACE_ID: string;
+  BOSON_API_KEY: string;
+  BOSON_AVATAR_ID: string;
+  LIVEKIT_URL: string;
+  LIVEKIT_API_KEY: string;
+  LIVEKIT_API_SECRET: string;
   TUTOR_LOG_VERBOSE: boolean;
   DEFAULT_PAGE_EXTRACTION_BATCH_SIZE: number;
   MAX_PAGE_EXTRACTION_ATTEMPTS: number;
@@ -138,6 +143,11 @@ export const ENV_CONFIG: Readonly<EnvConfig> = Object.freeze({
   LIVE_LESSON_ONLY: bool(getEnv("LIVE_LESSON_ONLY"), false),
   SIMLI_API_KEY: (getEnv("SIMLI_API_KEY") || "").trim(),
   SIMLI_FACE_ID: (getEnv("SIMLI_FACE_ID") || "").trim(),
+  BOSON_API_KEY: (getEnv("BOSON_API_KEY") || "").trim(),
+  BOSON_AVATAR_ID: (getEnv("BOSON_AVATAR_ID") || "").trim(),
+  LIVEKIT_URL: (getEnv("LIVEKIT_URL") || "").trim(),
+  LIVEKIT_API_KEY: (getEnv("LIVEKIT_API_KEY") || "").trim(),
+  LIVEKIT_API_SECRET: (getEnv("LIVEKIT_API_SECRET") || "").trim(),
 
   TUTOR_LOG_VERBOSE: bool(
     getEnv("TUTOR_LOG_VERBOSE"),

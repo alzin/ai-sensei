@@ -25,6 +25,8 @@ export const useSessionStore = create<SessionStore>()(
         teacherLook: s.teacherLook,
         teacherOnVideo: s.teacherOnVideo,
         videoTeacherAvailable: s.videoTeacherAvailable,
+        videoTeacherLook: s.videoTeacherLook,
+        teacherSmall: s.teacherSmall,
         liveAvailable: s.liveAvailable,
         lessonMode: s.lessonMode,
         liveOnly: s.liveOnly,
