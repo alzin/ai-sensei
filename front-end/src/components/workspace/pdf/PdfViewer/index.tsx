@@ -3,6 +3,7 @@ import type { DocumentCitation } from "@/types";
 import { PdfPage } from "./PdfPage";
 import { usePdfDocument, type PdfLoadProgress } from "@/hooks/pdf-viewer/usePdfDocument";
 import { useDocumentOutline } from "@/hooks/pdf-viewer/useDocumentOutline";
+import { useRememberedBook } from "@/hooks/pdf-viewer/useRememberedBook";
 import { useFitWidth } from "@/hooks/pdf-viewer/useFitWidth";
 import { FALLBACK_ASPECT, usePageAspects } from "@/hooks/pdf-viewer/usePageAspects";
 import { usePageWindowing } from "@/hooks/pdf-viewer/usePageWindowing";
@@ -37,6 +38,7 @@ export function PdfViewer({
   const { pdf, error } = usePdfDocument(fileUrl, onLoaded, onProgress, refreshFileUrl);
   const aspects = usePageAspects(pdf);
   useDocumentOutline(pdf);
+  useRememberedBook(pdf);
 
   const numPages = pdf?.numPages ?? 0;
   const docKey = pdf?.fingerprints?.[0] ?? "doc";

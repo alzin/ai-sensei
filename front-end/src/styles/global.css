@@ -17,6 +17,8 @@
   --color-night-soft: oklch(0.32 0.065 277);
   --color-sun: oklch(0.89 0.16 95);
   --color-sun-deep: oklch(0.72 0.15 80);
+  --color-wood: oklch(0.8 0.075 74);
+  --color-wood-deep: oklch(0.66 0.085 66);
   --font-display: Nunito, var(--font-sans);
   --font-board: Lexend, var(--font-sans);
   --spacing-tutor: clamp(76px, 11vw, 156px);
@@ -53,6 +55,7 @@
   --animate-wave-bar: wave-bar 0.9s ease-in-out infinite;
   --animate-speak-pulse: speak-pulse 1.5s ease-in-out infinite;
   --animate-drop-bob: drop-bob 1s ease-in-out infinite;
+  --animate-leaf-open: leaf-open 240ms cubic-bezier(0.16, 1, 0.3, 1);
   --animate-drop-in: drop-in 200ms cubic-bezier(0.16, 1, 0.3, 1);
   --animate-drawer-in: drawer-in 200ms cubic-bezier(0.16, 1, 0.3, 1);
   --animate-board-draw: board-draw 680ms ease-out both;
@@ -119,6 +122,13 @@
   .scrollbar-doc::-webkit-scrollbar-thumb:hover,
   .scrollbar-doc::-webkit-scrollbar-thumb:active {
     background-color: oklch(0.5 0.034 277 / 0.8);
+  }
+}
+
+@keyframes leaf-open {
+  from {
+    transform: perspective(900px) rotateY(-64deg);
+    opacity: 0.3;
   }
 }
 

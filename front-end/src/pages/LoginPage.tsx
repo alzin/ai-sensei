@@ -252,7 +252,7 @@ export function LoginPage() {
         {t("login.footer")}
       </footer>
 
-      <TeacherCompanion mode="landing" />
+      <TeacherCompanion />
     </div>
   );
 }

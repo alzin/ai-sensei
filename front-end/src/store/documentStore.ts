@@ -1,10 +1,11 @@
 import { create } from "zustand";
 import { deleteDocument as deleteDocumentRequest, fetchDocument, listDocuments, uploadDocument } from "@/services/documentsApi";
 import { toErrorMessage } from "@/lib/errors";
+import { useBookshelfStore } from "./bookshelfStore";
 import { useSessionStore } from "./sessionStore";
 import { reduceExtraction } from "./extractionReducer";
-import { startExtractionWatch, stopExtractionWatch } from "./extractionStreamRunner";
-import type { DocumentCitation, DocumentReference, DocumentSummary, ExtractionState, LoadedDocument, PageExtractionStreamEvent, UploadState } from "@/types";
+import { stopExtractionWatch } from "./extractionStreamRunner";
+import type { BookUpload, DocumentCitation, DocumentReference, DocumentSummary, ExtractionState, LoadedDocument, PageExtractionStreamEvent } from "@/types";
 
 const CLOSED_DOCUMENT_STATE = {
   loadedDocument: null,
@@ -21,9 +22,8 @@ export interface PageJump {
 
 interface DocumentStore {
   loadedDocument: LoadedDocument | null;
-  uploadState: UploadState;
-  uploadProgress: number;
-  uploadPhase: "uploading" | "processing";
+  openingDocument: boolean;
+  upload: BookUpload | null;
   activePage: number;
   pageJump: PageJump | null;
   highlight: DocumentReference | null;
@@ -31,6 +31,7 @@ interface DocumentStore {
   activeCitationKey: string | null;
   library: DocumentSummary[];
   libraryLoading: boolean;
+  libraryKnown: boolean;
   deletingId: string | null;
 
   uploadError: string | null;
@@ -53,15 +54,15 @@ interface DocumentStore {
 
 export const useDocumentStore = create<DocumentStore>((set, get) => ({
   loadedDocument: null,
-  uploadState: "idle",
-  uploadProgress: 0,
-  uploadPhase: "uploading",
+  openingDocument: false,
+  upload: null,
   activePage: 1,
   pageJump: null,
   highlight: null,
   activeCitationKey: null,
   library: [],
   libraryLoading: false,
+  libraryKnown: false,
   deletingId: null,
   uploadError: null,
   extraction: {},
@@ -108,10 +109,11 @@ export const useDocumentStore = create<DocumentStore>((set, get) => ({
     try {
       const documents = await listDocuments();
       set({ library: documents });
+      void useBookshelfStore.getState().keepOnly(documents.map((doc) => doc.id));
     } catch (error) {
       useSessionStore.getState().setError(toErrorMessage(error, "Library failed to load."));
     } finally {
-      set({ libraryLoading: false });
+      set({ libraryLoading: false, libraryKnown: true });
     }
   },
 
@@ -119,7 +121,7 @@ export const useDocumentStore = create<DocumentStore>((set, get) => ({
     if (get().loadedDocument?.document.id === documentId) {
       return;
     }
-    set({ uploadState: "processing", highlight: null, activeCitationKey: null });
+    set({ openingDocument: true, highlight: null, activeCitationKey: null });
     useSessionStore.getState().setError(null);
     get().clearExtraction(documentId);
     try {
@@ -131,7 +133,7 @@ export const useDocumentStore = create<DocumentStore>((set, get) => ({
     } catch (error) {
       useSessionStore.getState().setError(toErrorMessage(error, "Document failed to load."));
     } finally {
-      set({ uploadState: "idle" });
+      set({ openingDocument: false });
     }
   },
 
@@ -148,37 +150,24 @@ export const useDocumentStore = create<DocumentStore>((set, get) => ({
   },
 
   uploadFile: async (file) => {
-    if (!file) {
+    if (!file || get().upload) {
       return null;
     }
 
-    set({
-      uploadState: "processing",
-      uploadProgress: 0,
-      uploadPhase: "uploading",
-      highlight: null,
-      activeCitationKey: null,
-      uploadError: null
-    });
+    const title = file.name.replace(/\.pdf$/i, "");
+    set({ upload: { title, percent: 0 }, uploadError: null });
     useSessionStore.getState().setError(null);
 
     try {
-      const { documentId } = await uploadDocument(file, (percent) => {
-        set({ uploadProgress: percent });
-      });
-
-      set({ uploadPhase: "processing", uploadProgress: 100 });
-
-      const data = await fetchDocument(documentId);
-      set({ loadedDocument: data, activePage: 1 });
-      void get().loadLibrary();
-      startExtractionWatch(documentId);
+      const { documentId } = await uploadDocument(file, (percent) => set({ upload: { title, percent } }));
+      useBookshelfStore.getState().remember(documentId, { openedAt: Date.now() });
+      await get().loadLibrary();
       return documentId;
     } catch (error) {
       set({ uploadError: toErrorMessage(error, "Upload failed.") });
       return null;
     } finally {
-      set({ uploadState: "idle", uploadProgress: 0, uploadPhase: "uploading" });
+      set({ upload: null });
     }
   },
 

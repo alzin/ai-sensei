@@ -16,7 +16,7 @@ export function VoiceGuideToggle() {
       title={t(enabled ? "voiceGuide.turnOff" : "voiceGuide.turnOn")}
       className={cx(
         enabled ? ui.gameSun : ui.gameGhost,
-        "!min-h-10 gap-2 !rounded-xl !px-3 !text-[0.86rem] !shadow-[0_3px_0_var(--color-night)] active:!translate-y-[3px] active:!shadow-none"
+        "!min-h-10 gap-2 whitespace-nowrap !rounded-xl !px-3 !text-[0.86rem] !shadow-[0_3px_0_var(--color-night)] active:!translate-y-[3px] active:!shadow-none"
       )}
     >
       {enabled ? <Mic size={16} aria-hidden /> : <MicOff size={16} aria-hidden />}

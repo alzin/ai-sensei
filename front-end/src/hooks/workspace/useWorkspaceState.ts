@@ -24,7 +24,7 @@ export function useWorkspaceState() {
   const pendingQuestion = useSessionStore((s) => s.pendingQuestion);
 
   const loadedDocument = useDocumentStore((s) => s.loadedDocument);
-  const uploadState = useDocumentStore((s) => s.uploadState);
+  const openingDocument = useDocumentStore((s) => s.openingDocument);
   const activePage = useDocumentStore((s) => s.activePage);
   const highlight = useDocumentStore((s) => s.highlight);
   const activeCitationKey = useDocumentStore((s) => s.activeCitationKey);
@@ -58,8 +58,9 @@ export function useWorkspaceState() {
   }, [documentId, extractionDone]);
 
   useEffect(() => {
-    if (!documentId || !useGuideStore.getState().enabled) return;
+    if (!documentId) return;
     const session = useSessionStore.getState();
+    if (session.openAskedStart(documentId) || !useGuideStore.getState().enabled) return;
     if (session.callMode || session.pageDialogOpen) return;
     void session.handleCallToggle();
   }, [documentId]);
@@ -104,8 +105,8 @@ export function useWorkspaceState() {
     isTranscribing,
     micSupported,
     micBlocked: micPermission === "denied",
-    showLoadingCover: !boardReady || uploadState === "processing",
-    loadProgress: uploadState === "processing" ? null : loadProgress,
+    showLoadingCover: !boardReady || openingDocument,
+    loadProgress: openingDocument ? null : loadProgress,
     pageCount: loadedDocument?.document.pageCount ?? 0,
     extraction,
     handleBack,

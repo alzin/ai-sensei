@@ -554,6 +554,7 @@ class DuplexLesson {
     this.pagesDoneSaid = true;
     this.plan.ask(null);
     if (beyond) useSessionStore.getState().bookmarkLesson(beyond.page);
+    else useSessionStore.getState().finishBook();
     connection.say(chapterDoneWords(routeOfLesson()?.title ?? "", beyond ? beyond.route.title : null), delegationId);
   }
 
