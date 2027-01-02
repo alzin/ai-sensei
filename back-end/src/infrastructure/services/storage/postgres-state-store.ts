@@ -1,10 +1,7 @@
 import { PreconditionFailedError } from "@/domain/errors/app-error";
 import type { RetrievedFile, StoredFileInput } from "@/domain/services/file-storage";
 import type { StateStore } from "@/domain/services/state-store";
-
-export interface SqlRunner {
-  query(sql: string, parameters?: unknown[]): Promise<unknown>;
-}
+import { rowsOf, type SqlRunner } from "@/infrastructure/database/sql";
 
 const TABLE = "extraction_state";
 
@@ -88,14 +85,4 @@ export class PostgresStateStore implements StateStore {
       });
     return this.ready;
   }
-}
-
-type Row = Record<string, unknown>;
-
-function rowsOf(result: unknown): Row[] {
-  if (!Array.isArray(result)) return [];
-  if (result.length === 2 && Array.isArray(result[0]) && typeof result[1] === "number") {
-    return result[0] as Row[];
-  }
-  return result as Row[];
 }

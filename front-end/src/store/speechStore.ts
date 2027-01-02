@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { SpeechEngine } from "@/services/speech";
 import type { SpeechCaption, SpeechSession } from "@/types";
+import { lessonClock } from "./lessonClock";
 import { lessonEngine } from "./lessonEngine";
 import { cancelLessonRest, restLessonIfPauseLasts } from "./lessonRest";
 
@@ -46,7 +47,7 @@ export const useSpeechStore = create<SpeechStore>((set, get) => {
       engine.setPaused(next);
       set({ agentPaused: next });
       lessonEngine().setPaused(next);
-      if (next) restLessonIfPauseLasts(() => lessonEngine().rest());
+      if (next) restLessonIfPauseLasts(() => lessonEngine().rest(), lessonClock.lesson() !== null);
       else cancelLessonRest();
     },
 

@@ -13,6 +13,7 @@ import {
   LIVE_RESUME_PROMPT,
   LIVE_WELCOME_POLL_MS,
   LIVE_WELCOME_WAIT_MS,
+  MINUTES_ENDING_PROMPT,
   PRESENCE_CHECK_AFTER_ROUNDS,
   PRESENCE_PROMPT
 } from "@/lib/constants";
@@ -85,14 +86,14 @@ import {
 } from "@/services/live/LiveConnection";
 import { teacherVideo } from "@/services/live/TeacherVideo";
 import {
-  createLiveSession,
+  answerCountedLesson,
+  answerUncountedLesson,
   reportLiveHealth,
   reportLiveUsage,
   resolveLiveHighlight,
   type LiveHealthKind,
   type LiveUsageReport
 } from "@/services/liveApi";
-import { MicrophoneError } from "@/services/voice/microphoneAccess";
 import { settleCodeOutput } from "./boardCode";
 import { useBoardStore } from "./boardStore";
 import { useChatStore } from "./chatStore";
@@ -101,15 +102,17 @@ import {
   DISCONNECTED_MESSAGE,
   appendMessage,
   beginThinking,
+  countLesson,
   dropMessage,
   failCall,
-  failMicrophone,
+  failLessonStart,
   lessonBrain,
   markOnPage,
   patchMessage,
   showMicProblem,
   type SendOptions
 } from "./lessonCall";
+import { lessonClock } from "./lessonClock";
 import {
   findLessonPlace,
   getLessonPlaceReady,
@@ -256,17 +259,22 @@ class LiveLesson {
     });
 
     const videoReady = lessonStage.startVideo(videoTeacherChosen(session));
+    const lesson = {
+      documentId: loaded.document.id,
+      selectedPages: session.selectedPages,
+      language: session.speechLanguage,
+      teacherAsks: session.teacherAsks,
+      teacher: lessonTeacher(session)
+    };
+    this.connection = connection;
     try {
-      const credentials = await createLiveSession({
-        documentId: loaded.document.id,
-        selectedPages: session.selectedPages,
-        language: session.speechLanguage,
-        teacherAsks: session.teacherAsks,
-        teacher: lessonTeacher(session)
+      await connection.open(async (sdp) => {
+        const answer = session.minutesCounted
+          ? await answerCountedLesson(lesson, { sdp, continues: lessonClock.lesson() })
+          : await answerUncountedLesson(lesson, sdp);
+        countLesson(answer, generation === this.generation, () => this.minutesRunningOut());
+        return answer.sdp;
       });
-      if (generation !== this.generation) return;
-      this.connection = connection;
-      await connection.open(credentials.clientSecret);
       if (generation !== this.generation) {
         connection.close();
         return;
@@ -275,8 +283,7 @@ class LiveLesson {
       connection.close();
       if (generation !== this.generation) return;
       this.connection = null;
-      if (error instanceof MicrophoneError) failMicrophone(error.failure);
-      else failCall(error instanceof Error ? error.message : "The live lesson could not start.");
+      failLessonStart(error);
       return;
     }
 
@@ -368,6 +375,7 @@ class LiveLesson {
 
   stop(): void {
     this.teardown();
+    lessonClock.finish();
     lessonStage.releaseVideo();
     useChatStore.setState({
       isStreaming: false,
@@ -398,6 +406,11 @@ class LiveLesson {
     if (waiting) connection.addLearnerText(whileTheQuestionWaits(waiting));
     connection.sendLearnerText(trimmed, options.spokenOnly);
     return true;
+  }
+
+  private minutesRunningOut(): void {
+    if (useSpeechStore.getState().agentPaused) return;
+    this.sendText(MINUTES_ENDING_PROMPT, { hidden: true, spokenOnly: true });
   }
 
   setMicMuted(muted: boolean): void {
@@ -434,6 +447,7 @@ class LiveLesson {
     if (!this.connection) return;
     const held = this.leaving;
     this.teardown();
+    lessonClock.finish();
     this.asleep = true;
     this.heldLeaving = held;
     lessonStage.releaseVideo();

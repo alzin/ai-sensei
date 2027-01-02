@@ -1,3 +1,4 @@
+import type { LessonMeter } from "@/application/services/lesson-meter";
 import type { CompressStoredPdfUseCase } from "@/application/use-cases/documents/compress-stored-pdf.use-case";
 import type { Request, Response } from "express";
 
@@ -19,8 +20,16 @@ const STATUS_CODES: Record<RunExtractionJobStatus, number> = {
 export class InternalController {
   constructor(
     private readonly runExtractionJob: RunExtractionJobUseCase,
-    private readonly compressStoredPdf: CompressStoredPdfUseCase
+    private readonly compressStoredPdf: CompressStoredPdfUseCase,
+    private readonly meter: LessonMeter
   ) { }
+
+  watchLesson = async (req: Request, res: Response): Promise<void> => {
+    const userId = String(req.body?.userId ?? "");
+    const lessonId = String(req.body?.lessonId ?? "");
+    if (userId && lessonId) await this.meter.watch({ userId, lessonId });
+    res.status(200).json({ watched: true });
+  };
 
   runExtraction = async (req: Request, res: Response): Promise<void> => {
     const userId = String(req.body?.userId ?? "");

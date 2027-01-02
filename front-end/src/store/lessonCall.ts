@@ -1,13 +1,20 @@
 import { offeredBrain } from "@/lib/lessonBrain";
-import { resolveLiveHighlight } from "@/services/liveApi";
-import type { MicFailure } from "@/services/voice/microphoneAccess";
+import { LessonRefused, finishLesson, resolveLiveHighlight, type LessonAnswer } from "@/services/liveApi";
+import { MicrophoneError, type MicFailure } from "@/services/voice/microphoneAccess";
 import type { ChatMessage, MicProblem } from "@/types";
 import { useChatStore } from "./chatStore";
 import { useDocumentStore } from "./documentStore";
+import { lessonClock } from "./lessonClock";
+import { useMinutesStore, type MinutesNotice } from "./minutesStore";
 import { useSessionStore } from "./sessionStore";
 import { useVoiceStore } from "./voiceStore";
 
 export const DISCONNECTED_MESSAGE = "The live lesson was disconnected. Start it again to continue.";
+
+const REFUSALS: Readonly<Record<string, MinutesNotice>> = {
+  MINUTES_FINISHED: "finished",
+  LESSON_ELSEWHERE: "elsewhere"
+};
 
 export interface SendOptions {
   hidden?: boolean;
@@ -31,13 +38,40 @@ export function failCall(message: string): void {
   session.setError(message);
 }
 
+export function stopForMinutes(notice: MinutesNotice): void {
+  useSessionStore.getState().endCall();
+  useMinutesStore.getState().showNotice(notice);
+}
+
+export function failLessonStart(error: unknown): void {
+  if (error instanceof MicrophoneError) {
+    failMicrophone(error.failure);
+    return;
+  }
+  const notice = error instanceof LessonRefused ? REFUSALS[error.code ?? ""] : undefined;
+  if (notice) stopForMinutes(notice);
+  else failCall(error instanceof Error ? error.message : "The live lesson could not start.");
+}
+
+export function countLesson({ counted }: LessonAnswer, wanted: boolean, onRunningOut: () => void): void {
+  if (!wanted) {
+    if (counted) void finishLesson(counted.lessonId);
+    return;
+  }
+  lessonClock.begin(counted, {
+    onRunningOut,
+    onFinished: () => stopForMinutes("finished"),
+    onElsewhere: () => stopForMinutes("elsewhere")
+  });
+}
+
 export function showMicProblem(problem: MicProblem): void {
   const session = useSessionStore.getState();
   session.endCall();
   session.setMicProblem(problem);
 }
 
-export function failMicrophone(failure: MicFailure): void {
+function failMicrophone(failure: MicFailure): void {
   if (failure !== "blocked") {
     showMicProblem(failure);
     return;

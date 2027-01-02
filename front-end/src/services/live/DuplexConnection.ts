@@ -8,14 +8,12 @@ import {
   LIVE_RECONNECT_GRACE_MS
 } from "@/lib/constants";
 import { MicrophoneError, openMicrophone } from "@/services/voice/microphoneAccess";
-import type { GainControlState, LiveCloseReason, LiveMicIssue } from "./LiveConnection";
+import type { GainControlState, LiveCloseReason, LiveMicIssue, SdpExchange } from "./LiveConnection";
 import { LiveMicMeter } from "./LiveMicMeter";
 import { LiveMicWatch, type MicSummary } from "./LiveMicWatch";
 
 const EVENTS_CHANNEL = "oai-events";
 const NOT_CONNECTED = "The live lesson could not connect.";
-
-export type SdpExchange = (offerSdp: string) => Promise<string>;
 
 export interface DuplexConnectionHandlers {
   onLearnerWords: (delta: string) => void;

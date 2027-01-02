@@ -20,6 +20,7 @@ export interface UiSlice {
   liveOnly: boolean;
   liveConfigKnown: boolean;
   duplexAvailable: boolean;
+  minutesCounted: boolean;
   brainModels: string[];
   brainModel: string;
   pendingQuestion: string | null;

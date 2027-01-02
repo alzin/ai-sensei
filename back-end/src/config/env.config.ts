@@ -84,6 +84,12 @@ export type EnvConfig = {
 
   BREVO_API_KEY: string;
   BREVO_LIST_ID: number;
+
+  LESSON_LIMITS: boolean;
+  LESSON_LIMITS_EXEMPT_EMAILS: string[];
+  FREE_TRIALS_PER_MONTH: number;
+  STRIPE_SECRET_KEY: string;
+  STRIPE_WEBHOOK_SECRET: string;
 };
 
 type EnvKey = keyof EnvConfig;
@@ -209,4 +215,10 @@ export const ENV_CONFIG: Readonly<EnvConfig> = Object.freeze({
 
   BREVO_API_KEY: getEnv("BREVO_API_KEY") || "",
   BREVO_LIST_ID: Number(getEnv("BREVO_LIST_ID")) || 0,
+
+  LESSON_LIMITS: bool(getEnv("LESSON_LIMITS"), false),
+  LESSON_LIMITS_EXEMPT_EMAILS: csv(getEnv("LESSON_LIMITS_EXEMPT_EMAILS")).map((email) => email.toLowerCase()),
+  FREE_TRIALS_PER_MONTH: Number(getEnv("FREE_TRIALS_PER_MONTH") || 110),
+  STRIPE_SECRET_KEY: (getEnv("STRIPE_SECRET_KEY") || "").trim(),
+  STRIPE_WEBHOOK_SECRET: (getEnv("STRIPE_WEBHOOK_SECRET") || "").trim(),
 });

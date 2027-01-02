@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { Router, type RequestHandler } from "express";
 
 import { asyncHandler } from "@/infrastructure/http/middleware/async-handler";
 import { audioUpload } from "@/infrastructure/http/middleware/audio-upload";
@@ -6,12 +6,14 @@ import type { TranscriptionController } from "@/infrastructure/http/controllers/
 import { transcribeValidation } from "@/infrastructure/http/validations/transcription.validation";
 
 export function buildTranscriptionRoutes(
-  controller: TranscriptionController
+  controller: TranscriptionController,
+  onlyUncounted: RequestHandler
 ): Router {
   const router = Router();
 
   router.post(
     "/transcribe",
+    onlyUncounted,
     audioUpload.single("audio"),
     transcribeValidation,
     asyncHandler(controller.transcribe)

@@ -13,6 +13,7 @@
     "eval:citations": "tsx scripts/eval-citations.ts",
     "verify:ocr-parity": "tsx scripts/verify-ocr-parity.ts",
     "brevo:sync": "tsx scripts/sync-brevo-contacts.ts",
+    "billing:setup": "tsx scripts/setup-stripe.ts",
     "build": "tsc -p tsconfig.json && tsc-alias -p tsconfig.json",
     "start": "node dist/main.js",
     "typecheck": "tsc --noEmit",
@@ -42,7 +43,9 @@
     "ppu-doclayout": "^1.0.0",
     "ppu-paddle-ocr": "^6.0.0",
     "reflect-metadata": "^0.2.2",
-    "typeorm": "^0.3.20"
+    "stripe": "^23.4.0",
+    "typeorm": "^0.3.20",
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.4",
@@ -52,6 +55,7 @@
     "@types/jsonwebtoken": "^9.0.10",
     "@types/multer": "^1.4.12",
     "@types/node": "^22.9.0",
+    "@types/ws": "^8.18.2",
     "ts-node": "^10.9.2",
     "tsc-alias": "^1.8.10",
     "tsx": "^4.19.2",

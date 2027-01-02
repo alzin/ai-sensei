@@ -177,12 +177,29 @@ const teacher: ValidationChain = body("teacher")
   .isIn([...LIVE_TEACHERS])
   .withMessage(`teacher must be one of ${LIVE_TEACHERS.join(", ")}.`);
 
+const continues: ValidationChain = body("continues")
+  .optional({ values: "null" })
+  .isUUID()
+  .withMessage("continues must name a lesson.");
+
+const SDP_OFFER = /^v=0/;
+
 export const liveSessionValidation: RequestHandler[] = [
   documentId,
   ...selectedPages,
   language,
   teacherAsks,
   teacher,
+  continues,
+  body("sdp")
+    .optional()
+    .isString()
+    .withMessage("sdp must be text.")
+    .bail()
+    .isLength({ max: MAX_SDP_LENGTH })
+    .withMessage("The sdp offer is too long.")
+    .matches(SDP_OFFER)
+    .withMessage("sdp must be an SDP offer."),
   handleValidationErrors
 ];
 
@@ -192,6 +209,7 @@ export const duplexSessionValidation: RequestHandler[] = [
   language,
   teacherAsks,
   teacher,
+  continues,
   body("opening")
     .optional()
     .isIn([...DUPLEX_OPENINGS])
@@ -202,7 +220,7 @@ export const duplexSessionValidation: RequestHandler[] = [
     .bail()
     .isLength({ min: 1, max: MAX_SDP_LENGTH })
     .withMessage("The sdp offer is too long.")
-    .matches(/^v=0/)
+    .matches(SDP_OFFER)
     .withMessage("sdp must be an SDP offer."),
   handleValidationErrors
 ];

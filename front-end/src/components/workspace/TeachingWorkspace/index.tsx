@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { MinutesNotice } from "@/components/minutes/MinutesNotice";
 import { DocumentBoard } from "../DocumentBoard";
 import { DocumentLoadingOverlay } from "../DocumentLoadingOverlay";
 import { CallOverlay } from "../teacher/CallOverlay";
@@ -71,6 +72,8 @@ export function TeachingWorkspace() {
         onClosePageDialog={session.closePageDialog}
         onSubmitPageSelection={session.submitPageSelection}
       />
+
+      <MinutesNotice />
 
       {vm.showLoadingCover ? (
         <div className="absolute inset-0 z-60 bg-paper">

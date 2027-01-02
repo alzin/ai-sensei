@@ -26,6 +26,18 @@ export class UnauthorizedError extends AppError {
   }
 }
 
+export class MinutesFinishedError extends AppError {
+  constructor(message = "Your lesson minutes are finished.") {
+    super(message, 402, "MINUTES_FINISHED");
+  }
+}
+
+export class ConflictError extends AppError {
+  constructor(message = "This was changed somewhere else.", code = "CONFLICT") {
+    super(message, 409, code);
+  }
+}
+
 export class NotFoundError extends AppError {
   constructor(message = "The requested resource was not found.") {
     super(message, 404, "NOT_FOUND");
