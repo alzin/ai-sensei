@@ -1,10 +1,19 @@
 import { useEffect, useState } from "react";
 import { useBoardPieces } from "@/hooks/useBoardPieces";
+import { useSpokenPiece } from "@/hooks/useSpokenPiece";
 import type { MathBlock } from "@/lib/board/blocks";
 import { mathRenderer, type MathRenderer } from "@/lib/board/math";
 import { startAfter } from "@/lib/board/timing";
 import { cx } from "@/lib/uiClasses";
-import { mathInk, mathNote, mathPlain, mathStep, mathSteps } from "@/styles/components/workspace/board";
+import {
+  mathInk,
+  mathNote,
+  mathPlain,
+  mathStep,
+  mathSteps,
+  piece,
+  pieceSpoken
+} from "@/styles/components/workspace/board";
 import { BoardHeading, HEADING_MS } from "./BoardHeading";
 import { Written } from "./Sketch";
 
@@ -15,6 +24,7 @@ export function BoardMath({ block }: { block: MathBlock }) {
   const [render, setRender] = useState<MathRenderer | null>(null);
   const start = block.heading ? HEADING_MS : 0;
   const shown = useBoardPieces(block.id, block.steps.length, STEP_MS, start);
+  const spoken = useSpokenPiece(block.id, shown);
 
   useEffect(() => {
     let wanted = true;
@@ -35,7 +45,7 @@ export function BoardMath({ block }: { block: MathBlock }) {
               const delay = index === 0 ? start : 0;
               const markup = render(step.math);
               return (
-                <li key={index} className={mathStep}>
+                <li key={index} className={cx(mathStep, piece, index === spoken && pieceSpoken)}>
                   {markup ? (
                     <span
                       dir="ltr"

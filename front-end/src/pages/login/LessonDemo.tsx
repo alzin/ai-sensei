@@ -55,7 +55,7 @@ export function LessonDemo() {
               <VideoTeacherFace />
             </span>
           ) : (
-            <TeacherAvatar state="speaking" hands look="human" className="w-[clamp(92px,22vw,132px)]" />
+            <TeacherAvatar state="speaking" look="human" className="w-[clamp(92px,22vw,132px)]" />
           )}
         </div>
       </div>

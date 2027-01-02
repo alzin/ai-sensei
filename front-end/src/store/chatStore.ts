@@ -168,8 +168,10 @@ export const useChatStore = create<ChatStore>((set, get) => {
           set({ messages: get().messages.filter((message) => message.id !== assistantId) });
         }
       } finally {
-        if (abortController === controller) abortController = null;
-        set({ isStreaming: false });
+        if (abortController === controller) {
+          abortController = null;
+          set({ isStreaming: false });
+        }
       }
     }
   };

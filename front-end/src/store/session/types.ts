@@ -48,7 +48,7 @@ export interface CallSlice {
   teacherAsks: boolean;
   silentRounds: number;
   awaitingPresence: boolean;
-  handleVoiceTranscript: (transcript: string, asksForHelp?: boolean) => void;
+  handleVoiceTranscript: (transcript: string, asksForHelp?: boolean) => boolean;
   maybeContinueCall: () => void;
   handleMicToggle: () => void;
   endCall: () => void;

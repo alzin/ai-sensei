@@ -12,7 +12,7 @@ export const puck =
   "fixed z-30 flex touch-none select-none flex-col items-center";
 
 export const ring =
-  "h-[clamp(76px,11vw,156px)] w-[clamp(76px,11vw,156px)] rounded-full border transition-[box-shadow,border-color,transform] duration-200 ease-out";
+  "h-tutor w-tutor rounded-full border transition-[box-shadow,border-color,transform] duration-200 ease-out";
 
 export const face =
   "relative grid h-full w-full place-items-center overflow-hidden rounded-full bg-[radial-gradient(120%_120%_at_50%_15%,oklch(0.32_0.06_277),oklch(0.19_0.03_277))] backdrop-blur-[6px]";

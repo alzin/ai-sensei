@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { useBoardPieces } from "@/hooks/useBoardPieces";
 import { useElementWidth } from "@/hooks/useElementWidth";
 import { SKETCH_WIDTH, type SketchBlock, type SketchShape } from "@/lib/board/blocks";
+import { drawingScale } from "@/lib/board/drawingScale";
 import {
   seedFrom,
   sketchArrow,
@@ -15,6 +16,7 @@ import { sketchBand, sketchLabels } from "@/lib/board/sketchLayout";
 import { cx } from "@/lib/uiClasses";
 import { sketchArea, sketchLabel, sketchTones } from "@/styles/components/workspace/board";
 import { BoardHeading, HEADING_MS } from "./BoardHeading";
+import { DrawingFrame } from "./DrawingFrame";
 import { SketchPaths, Written } from "./Sketch";
 
 const WIDEST = 680;
@@ -52,7 +54,7 @@ export function BoardSketch({ block }: { block: SketchBlock }) {
       <BoardHeading text={block.heading} />
       <div ref={ref} className={sketchArea}>
         {measured > 0 ? (
-          <div className="relative mx-auto" style={{ width, height }}>
+          <DrawingFrame width={width} height={height} scale={drawingScale(width, measured)}>
             <svg viewBox={`0 0 ${width} ${height}`} className="absolute inset-0 overflow-visible" aria-hidden>
               {block.shapes.slice(0, shown).map((shape, index) => (
                 <g key={index} className={sketchTones[shape.tone]}>
@@ -77,7 +79,7 @@ export function BoardSketch({ block }: { block: SketchBlock }) {
                 </span>
               );
             })}
-          </div>
+          </DrawingFrame>
         ) : null}
       </div>
     </>

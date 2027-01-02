@@ -1,4 +1,5 @@
 import { Loader2, Mic, MicOff, Pause, Play } from "lucide-react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { cx } from "@/lib/uiClasses";
 import { useSpeechStore } from "@/store/speechStore";
@@ -14,7 +15,12 @@ import {
 
 const ICON_SIZE = 19;
 
-export function CallControls() {
+interface CallControlsProps {
+  className?: string;
+  children?: ReactNode;
+}
+
+export function CallControls({ className, children }: CallControlsProps) {
   const { t } = useTranslation();
 
   const permission = useVoiceStore((s) => s.permission);
@@ -36,7 +42,7 @@ export function CallControls() {
   };
 
   return (
-    <div className={callBar} role="group" aria-label={t("controls.callControls")}>
+    <div className={cx(callBar, className)} role="group" aria-label={t("controls.callControls")}>
       <button
         type="button"
         className={cx(circleBase, micMuted ? circleDanger : isUserSpeaking ? circleActive : circleIdle)}
@@ -65,6 +71,7 @@ export function CallControls() {
       >
         {agentPaused ? <Play size={ICON_SIZE} aria-hidden /> : <Pause size={ICON_SIZE} aria-hidden />}
       </button>
+      {children}
     </div>
   );
 }
