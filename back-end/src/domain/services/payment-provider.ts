@@ -30,6 +30,7 @@ export interface CheckoutRequest {
   readonly language: string;
   readonly successUrl: string;
   readonly cancelUrl: string;
+  readonly sellerUrl: string;
 }
 
 export interface PaymentProvider {

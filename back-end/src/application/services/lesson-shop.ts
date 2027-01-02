@@ -49,6 +49,7 @@ export interface LessonShopParts {
   readonly payments: PaymentProvider;
   readonly users: Pick<UserRepository, "findById">;
   readonly plansPage: string;
+  readonly sellerPage: string;
   readonly logger: Logger;
 }
 
@@ -96,7 +97,8 @@ export class LessonShop {
       currency: account.plan?.currency ?? request.currency,
       language: request.language,
       successUrl: `${this.parts.plansPage}?paid={CHECKOUT_SESSION_ID}`,
-      cancelUrl: this.parts.plansPage
+      cancelUrl: this.parts.plansPage,
+      sellerUrl: this.parts.sellerPage
     });
   }
 

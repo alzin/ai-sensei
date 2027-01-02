@@ -438,6 +438,7 @@ export async function buildContainer(): Promise<Container> {
     payments: new StripePayments(ENV_CONFIG),
     users: userRepository,
     plansPage: `${ENV_CONFIG.FRONTEND_URL}/plans`,
+    sellerPage: `${ENV_CONFIG.FRONTEND_URL}/tokushoho`,
     logger
   });
 
