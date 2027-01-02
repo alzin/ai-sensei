@@ -9,6 +9,7 @@ import {
 import i18n from "@/i18n";
 import { enterFullscreen } from "@/lib/fullscreen";
 import { routeAround, withBookmark } from "@/lib/lessonRoute";
+import { runsNaturalConversation } from "@/lib/lessonStyle";
 import { videoTeacherChosen } from "@/lib/teacherVideo";
 import { prepareLessonPages } from "@/services/documentsApi";
 import { useChatStore } from "../chatStore";
@@ -31,8 +32,7 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
   const prefersLive = (): boolean =>
     (get().liveOnly || get().lessonMode !== "classic") && liveReady();
 
-  const prefersDuplex = (): boolean =>
-    prefersLive() && !get().liveOnly && get().duplexAvailable && get().lessonMode === "duplex";
+  const prefersDuplex = (): boolean => prefersLive() && runsNaturalConversation(get());
 
   const startBlocker = (): string | null => {
     if (!get().liveConfigKnown) return i18n.t("dialogs.pages.liveUnavailable");
