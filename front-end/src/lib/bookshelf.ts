@@ -1,6 +1,6 @@
 import { chapterIndexes, firstChapterToTeach, routeOfEntry } from "@/lib/lessonRoute";
 import { currentEntryIndex, sectionPages, type OutlineEntry } from "@/lib/documentOutline";
-import type { DocumentSummary } from "@/types";
+import type { DocumentSummary, StarterCard } from "@/types";
 
 export type BookStatus = "new" | "reading" | "finished";
 export type ShelfFilter = "all" | BookStatus;
@@ -37,6 +37,7 @@ export interface Book {
   contentsPending: boolean;
   addedAt: string;
   recency: number;
+  starter: StarterCard | null;
 }
 
 export interface ChapterSpan {
@@ -86,11 +87,12 @@ export function toBook(
     status,
     page,
     progress: progressOf(status, page, doc.pageCount),
-    cover: details?.cover ?? null,
+    cover: doc.starter ? doc.starter.cover : (details?.cover ?? null),
     contents: details?.contents ?? [],
     contentsPending: !details?.contentsKnown && !details?.lookedInside,
     addedAt: doc.createdAt ?? doc.updatedAt ?? "",
-    recency: details?.openedAt || Object.keys(reading.bookmarks).indexOf(doc.id) + 1
+    recency: details?.openedAt || Object.keys(reading.bookmarks).indexOf(doc.id) + 1,
+    starter: doc.starter ?? null
   };
 }
 
@@ -131,6 +133,10 @@ export function bookToContinue(books: ReadonlyArray<Book>): Book | null {
     latest[0] ??
     null
   );
+}
+
+export function hasBeenHere(books: ReadonlyArray<Book>): boolean {
+  return books.some((book) => !book.starter || book.status !== "new");
 }
 
 export function chapterNow(book: Book): string {

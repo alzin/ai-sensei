@@ -163,9 +163,19 @@
     "noChapters": "Dieses Buch hat kein Inhaltsverzeichnis. Dein Lehrer geht es der Reihe nach durch.",
     "more": "Mehr zu {{title}}",
     "fromBeginning": "Von vorn beginnen",
-    "deleteBook": "Buch löschen"
+    "deleteBook": "Buch löschen",
+    "credit": "Von {{author}}",
+    "original": "Original",
+    "adapted": "Bearbeitet",
+    "adaptedHow": "Bilder verkleinert, Kapitellinks ergänzt",
+    "removeBook": "Aus dem Regal nehmen"
   },
   "dialogs": {
+    "removeStarter": {
+      "title": "Dieses Buch aus dem Regal nehmen?",
+      "body": "„{{name}}“ ist ein freies Buch, das AI Sensei mitbringt. Es verschwindet dauerhaft aus deinem Regal; deine eigenen Bücher bleiben.",
+      "confirm": "Entfernen"
+    },
     "delete": {
       "title": "Dokument löschen?",
       "body": "Dadurch wird „{{name}}“ dauerhaft aus deiner Bibliothek entfernt. Diese Aktion kann nicht rückgängig gemacht werden.",

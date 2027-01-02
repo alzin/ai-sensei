@@ -10,6 +10,7 @@ import {
   bookToContinue,
   countsByFilter,
   findInBooks,
+  hasBeenHere,
   pagesFromBeginning,
   pagesFromEntry,
   sortedBooks,
@@ -108,7 +109,7 @@ export function BookshelfView({ query, onQuery }: BookshelfViewProps) {
   const current = bookToContinue(books);
   useGuideStep({
     active: !upload && libraryKnown && !libraryLoading,
-    line: books.length > 0 ? "libraryReturning" : "libraryEmpty",
+    line: hasBeenHere(books) ? "libraryReturning" : "libraryEmpty",
     onHeard: (transcripts) => {
       const command = parseLibraryCommand(transcripts, guideLanguage, books);
       if (!command) return null;
@@ -124,6 +125,8 @@ export function BookshelfView({ query, onQuery }: BookshelfViewProps) {
   const shown = sortedBooks(found.books, sort).filter((book) => filter === "all" || book.status === filter);
   const waiting = filter === "all" && !searching ? upload : null;
   const error = uploadError ?? sessionError;
+
+  const farewell = confirming?.starter ? "dialogs.removeStarter" : "dialogs.delete";
 
   const actions: BookActions = {
     openId: shown.some((book) => book.id === openId) ? openId : null,
@@ -209,9 +212,9 @@ export function BookshelfView({ query, onQuery }: BookshelfViewProps) {
 
       <ConfirmDialog
         open={confirming !== null}
-        title={t("dialogs.delete.title")}
-        body={t("dialogs.delete.body", { name: confirming?.title ?? "" })}
-        confirmLabel={t("dialogs.delete.confirm")}
+        title={t(`${farewell}.title`)}
+        body={t(`${farewell}.body`, { name: confirming?.title ?? "" })}
+        confirmLabel={t(`${farewell}.confirm`)}
         cancelLabel={t("common.cancel")}
         tone="delete"
         onCancel={() => setConfirming(null)}

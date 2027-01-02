@@ -9,6 +9,7 @@ const COVER_DELAY_MS = 2500;
 
 export function useRememberedBook(pdf: PDFDocumentProxy | null): void {
   const documentId = useDocumentStore((s) => s.loadedDocument?.document.id);
+  const isStarter = useDocumentStore((s) => Boolean(s.loadedDocument?.document.starter));
   const contentsFrom = useOutlineStore((s) => s.source);
 
   useEffect(() => {
@@ -16,14 +17,14 @@ export function useRememberedBook(pdf: PDFDocumentProxy | null): void {
   }, [documentId]);
 
   useEffect(() => {
-    if (!pdf || !documentId || !contentsFrom) return;
+    if (!pdf || !documentId || isStarter || !contentsFrom) return;
     useBookshelfStore
       .getState()
       .remember(documentId, { contents: useOutlineStore.getState().entries, contentsKnown: true });
-  }, [pdf, documentId, contentsFrom]);
+  }, [pdf, documentId, isStarter, contentsFrom]);
 
   useEffect(() => {
-    if (!pdf || !documentId) return;
+    if (!pdf || !documentId || isStarter) return;
     const timer = window.setTimeout(() => {
       const shelf = useBookshelfStore.getState();
       if (shelf.details[documentId]?.coverKnown) return;
@@ -33,5 +34,5 @@ export function useRememberedBook(pdf: PDFDocumentProxy | null): void {
       );
     }, COVER_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [pdf, documentId]);
+  }, [pdf, documentId, isStarter]);
 }

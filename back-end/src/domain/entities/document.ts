@@ -1,3 +1,5 @@
+import type { StarterCard } from "@/domain/entities/starter-book";
+
 export type UploadKind = "pdf";
 
 export type DocumentStatus = "ready" | "failed";
@@ -16,6 +18,7 @@ export interface DocumentRecord {
   createdAt: string;
   updatedAt: string;
   error?: string | null;
+  starter?: StarterCard;
 }
 
 export const PAGE_BOX_FIELDS = 6;

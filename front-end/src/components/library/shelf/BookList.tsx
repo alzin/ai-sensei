@@ -11,6 +11,7 @@ import { ReadingBar } from "../ReadingBar";
 import { bookElementId, startButton, type BookActions } from "./bookActions";
 import { BookMenu } from "./BookMenu";
 import { ChapterList } from "./ChapterList";
+import { StarterCredit } from "./StarterCredit";
 
 const SMALL_BOOK = { "--book-width": "44px", "--book-height": "60px" } as CSSProperties;
 
@@ -99,6 +100,7 @@ function BookRow({ book, actions }: { book: Book; actions: BookActions }) {
           className="flex max-h-[280px] flex-col border-t-2 border-line px-3 pb-1 pt-2.5"
         >
           <ChapterList book={book} onPick={(pages) => actions.onStart(book, pages)} />
+          {book.starter ? <StarterCredit card={book.starter} className="flex-none" /> : null}
         </section>
       ) : null}
     </li>

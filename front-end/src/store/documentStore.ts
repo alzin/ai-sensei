@@ -48,6 +48,7 @@ interface DocumentStore {
   loadLibrary: () => Promise<void>;
   selectDocument: (documentId: string) => Promise<void>;
   refreshFileUrl: () => Promise<void>;
+  freshFileUrl: () => Promise<string | null>;
   deleteDocument: (documentId: string) => Promise<void>;
   initLibrary: () => Promise<void>;
 }
@@ -147,6 +148,11 @@ export const useDocumentStore = create<DocumentStore>((set, get) => ({
     } catch {
       // The viewer already shows the error.
     }
+  },
+
+  freshFileUrl: async () => {
+    const current = get().loadedDocument;
+    return current ? (await fetchDocument(current.document.id)).fileUrl : null;
   },
 
   uploadFile: async (file) => {

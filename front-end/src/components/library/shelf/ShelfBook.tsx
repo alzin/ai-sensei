@@ -9,6 +9,7 @@ import { ReadingBar } from "../ReadingBar";
 import { bookElementId, startButton, type BookActions } from "./bookActions";
 import { BookMenu } from "./BookMenu";
 import { ChapterList } from "./ChapterList";
+import { StarterCredit } from "./StarterCredit";
 
 interface ShelfBookProps {
   book: Book;
@@ -66,6 +67,7 @@ export function ShelfBook({ book, actions }: ShelfBookProps) {
               {t("shelf.jump")}
             </h3>
             <ChapterList book={book} onPick={(pages) => actions.onStart(book, pages)} />
+            {book.starter ? <StarterCredit card={book.starter} className="flex-none" /> : null}
           </section>
         ) : null}
       </div>

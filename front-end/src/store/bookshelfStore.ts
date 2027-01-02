@@ -10,6 +10,7 @@ interface BookshelfStore {
   setLayout: (layout: ShelfLayout) => void;
   setSort: (sort: ShelfSort) => void;
   recall: () => Promise<void>;
+  show: (id: string, known: Partial<Omit<BookDetails, "id">>) => void;
   remember: (id: string, known: Partial<Omit<BookDetails, "id">>) => void;
   keepOnly: (ids: string[]) => Promise<void>;
 }
@@ -33,13 +34,15 @@ export const useBookshelfStore = create<BookshelfStore>()(
         await recalled;
       },
 
+      show: (id, known) =>
+        set(({ details }) => ({ details: { ...details, [id]: { ...(details[id] ?? unknownDetails(id)), ...known } } })),
+
       remember: (id, known) => {
         void get()
           .recall()
           .then(() => {
-            const details = { ...(get().details[id] ?? unknownDetails(id)), ...known };
-            set((state) => ({ details: { ...state.details, [id]: details } }));
-            return saveBookDetails(details);
+            get().show(id, known);
+            return saveBookDetails(get().details[id]!);
           });
       },
 

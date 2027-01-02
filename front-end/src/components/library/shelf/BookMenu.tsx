@@ -76,7 +76,7 @@ export function BookMenu({ book, deleting, onFromBeginning, onDelete }: BookMenu
             className={cx(item, "text-danger hover:bg-[oklch(0.96_0.04_28)]")}
             onClick={choose(onDelete)}
           >
-            <Trash2 size={17} aria-hidden /> {t("shelf.deleteBook")}
+            <Trash2 size={17} aria-hidden /> {t(book.starter ? "shelf.removeBook" : "shelf.deleteBook")}
           </button>
         </div>
       ) : null}

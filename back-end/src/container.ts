@@ -12,6 +12,10 @@ import { ExtractDocumentPagesUseCase } from "@/application/use-cases/documents/e
 import { CompressStoredPdfUseCase } from "@/application/use-cases/documents/compress-stored-pdf.use-case";
 import { RunExtractionJobUseCase } from "@/application/use-cases/documents/run-extraction-job.use-case";
 import { BookOverviews } from "@/application/services/book-overviews";
+import { HiddenStarters } from "@/application/services/hidden-starters";
+import { StarterDocumentRepository } from "@/application/services/starter-document-repository";
+import { StarterLibrary } from "@/application/services/starter-library";
+import { StarterStateStore } from "@/application/services/starter-state-store";
 import { DocumentPagesStore } from "@/application/services/document-pages-store";
 import { DescribeBookUseCase } from "@/application/use-cases/live/describe-book.use-case";
 import { FindBookPlaceUseCase } from "@/application/use-cases/live/find-book-place.use-case";
@@ -82,6 +86,7 @@ import { DocLayoutRegionDetector } from "@/infrastructure/services/documents/doc
 import { RemoteOcrPrewarmer } from "@/infrastructure/services/documents/remote-ocr-prewarmer";
 import { RemoteOcrTextExtractor } from "@/infrastructure/services/documents/remote-ocr-text-extractor";
 
+import { StarterPageCache } from "@/infrastructure/services/cache/starter-page-cache";
 import { StoragePageCache } from "@/infrastructure/services/cache/storage-page-cache";
 import { OpenAiTutorService } from "@/infrastructure/services/ai/openai-tutor.service";
 import { OpenAiLessonPlannerService } from "@/infrastructure/services/ai/openai-lesson-planner.service";
@@ -137,7 +142,6 @@ export async function buildContainer(): Promise<Container> {
   const costCalculator = new CostCalculator(MODEL_PRICING, logger);
   const readingOrderBuilder = new ReadingOrderBuilder();
 
-  const documentRepository = new TypeOrmDocumentRepository(dataSource);
   const userRepository = new TypeOrmUserRepository(dataSource, idGenerator);
   const userCostRepository = new TypeOrmUserCostRepository(dataSource);
   const oauthProvider = new GoogleOAuthService(ENV_CONFIG);
@@ -149,7 +153,16 @@ export async function buildContainer(): Promise<Container> {
   const textExtractor = new RemoteOcrTextExtractor(ENV_CONFIG, logger);
   const pdfPageCounter = new PdfiumPageRenderer();
 
-  const stateStore = new MigratingStateStore(new PostgresStateStore(dataSource), fileStorage);
+  const starterLibrary = new StarterLibrary(fileStorage, logger);
+  const stateStore = new StarterStateStore(
+    new MigratingStateStore(new PostgresStateStore(dataSource), fileStorage),
+    starterLibrary
+  );
+  const documentRepository = new StarterDocumentRepository(
+    new TypeOrmDocumentRepository(dataSource),
+    starterLibrary,
+    new HiddenStarters(stateStore)
+  );
   const bookOverviews = new BookOverviews(stateStore);
   const documentPagesStore = new DocumentPagesStore(
     stateStore,
@@ -178,7 +191,7 @@ export async function buildContainer(): Promise<Container> {
         : "background extraction running in-process — set GCP_TASKS_* to use Cloud Tasks"
     );
 
-  const pageCache = new StoragePageCache(documentPagesStore);
+  const pageCache = new StarterPageCache(new StoragePageCache(documentPagesStore), starterLibrary);
   const tutorService = new OpenAiTutorService(
     ENV_CONFIG,
     referenceSelector,

@@ -35,16 +35,20 @@ export function PdfViewer({
 
   const refreshFileUrl = useDocumentStore((s) => s.refreshFileUrl);
   const pageJump = useDocumentStore((s) => s.pageJump);
-  const { pdf, error } = usePdfDocument(fileUrl, onLoaded, onProgress, refreshFileUrl);
+  const starterSize = useDocumentStore((s) => (s.loadedDocument?.document.starter ? s.loadedDocument.document.fileSize : 0));
+  const freshFileUrl = useDocumentStore((s) => s.freshFileUrl);
+  const inPieces = starterSize ? { size: starterSize, freshUrl: freshFileUrl } : null;
+  const { pdf, error } = usePdfDocument(fileUrl, onLoaded, onProgress, refreshFileUrl, inPieces);
   const aspects = usePageAspects(pdf);
   useDocumentOutline(pdf);
   useRememberedBook(pdf);
 
   const numPages = pdf?.numPages ?? 0;
   const docKey = pdf?.fingerprints?.[0] ?? "doc";
+  const laidOut = fitWidth > 0 && aspects.length > 0 ? pdf : null;
 
-  useScrollSync(pdf, page, focusCitationKey, scrollRef, slotRefs, onVisiblePageChange, pageJump);
-  const renderSet = usePageWindowing(pdf, fitWidth, scrollRef, slotRefs, page, numPages);
+  useScrollSync(laidOut, page, focusCitationKey, scrollRef, slotRefs, onVisiblePageChange, pageJump);
+  const renderSet = usePageWindowing(laidOut, fitWidth, scrollRef, slotRefs, page, numPages);
 
   return (
     <div
@@ -56,7 +60,7 @@ export function PdfViewer({
           {error}
         </div>
       ) : null}
-      {pdf && fitWidth > 0
+      {laidOut
         ? Array.from({ length: numPages }, (_, i) => {
           const pageNumber = i + 1;
           const aspect = aspects[i] ?? FALLBACK_ASPECT;
@@ -73,7 +77,7 @@ export function PdfViewer({
             >
               {renderSet.has(pageNumber) ? (
                 <PdfPage
-                  pdf={pdf}
+                  pdf={laidOut}
                   pageNumber={pageNumber}
                   fitWidth={fitWidth}
                   highlights={citations.filter((c) => c.pageNumber === pageNumber)}
