@@ -38,6 +38,11 @@ export interface UiSlice {
   setSpeechLanguage: (speechLanguage: SpeechLanguage) => void;
 }
 
+export interface LessonStart {
+  documentId: string;
+  pages: number[];
+}
+
 export interface CallSlice {
   callMode: boolean;
   liveCall: boolean;
@@ -46,6 +51,8 @@ export interface CallSlice {
   selectedPages: number[];
   lessonRoute: LessonRoute | null;
   lessonBookmarks: Record<string, number>;
+  finishedBooks: string[];
+  lessonStart: LessonStart | null;
   pageDialogOpen: boolean;
   pageDialogDraft: number[] | null;
   preparingPages: boolean;
@@ -64,12 +71,14 @@ export interface CallSlice {
   submitPageSelection: (pages: number[], route?: LessonRoute) => Promise<void>;
   showLessonPart: (pages: number[], route: LessonRoute | null) => void;
   bookmarkLesson: (page: number) => void;
+  finishBook: () => void;
+  askToStart: (documentId: string, pages: number[]) => void;
+  openAskedStart: (documentId: string) => boolean;
   retryPreparePages: () => Promise<void>;
   cancelPreparePages: () => void;
 }
 
 export interface DocumentSessionSlice {
-  handleUpload: (file: File | null) => Promise<string | null>;
   handleSwitchDocument: (documentId: string) => Promise<void>;
   closeDocument: () => void;
 }

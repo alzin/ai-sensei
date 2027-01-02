@@ -10,12 +10,6 @@ export const createDocumentSessionSlice: StateCreator<
   [],
   DocumentSessionSlice
 > = (set, get) => ({
-  handleUpload: async (file) => {
-    useChatStore.getState().resetMessages();
-    set({ selectedPages: [1], lessonRoute: null, pageDialogOpen: false });
-    return useDocumentStore.getState().uploadFile(file);
-  },
-
   handleSwitchDocument: async (documentId) => {
     const docs = useDocumentStore.getState();
     if (docs.loadedDocument?.document.id === documentId) {

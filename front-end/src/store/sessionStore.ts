@@ -35,7 +35,8 @@ export const useSessionStore = create<SessionStore>()(
         duplexAvailable: s.duplexAvailable,
         brainModels: s.brainModels,
         brainModel: s.brainModel,
-        lessonBookmarks: s.lessonBookmarks
+        lessonBookmarks: s.lessonBookmarks,
+        finishedBooks: s.finishedBooks
       })
     }
   )

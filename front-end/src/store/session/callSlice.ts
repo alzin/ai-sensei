@@ -58,10 +58,14 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
       });
   };
 
+  const openBookId = (): string | undefined => useDocumentStore.getState().loadedDocument?.document.id;
+
   const bookmarked = (page: number): Record<string, number> => {
-    const documentId = useDocumentStore.getState().loadedDocument?.document.id;
+    const documentId = openBookId();
     return documentId ? withBookmark(get().lessonBookmarks, documentId, page) : get().lessonBookmarks;
   };
+
+  const finishedOthers = (): string[] => get().finishedBooks.filter((id) => id !== openBookId());
 
   const routeFor = (pages: number[]) => {
     const loaded = useDocumentStore.getState().loadedDocument;
@@ -123,6 +127,8 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
     selectedPages: [1],
     lessonRoute: null,
     lessonBookmarks: {},
+    finishedBooks: [],
+    lessonStart: null,
     pageDialogOpen: false,
     pageDialogDraft: null,
     preparingPages: false,
@@ -238,9 +244,33 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
     warmTeacherVideoForDialog,
 
     showLessonPart: (pages, route) =>
-      set({ selectedPages: pages, lessonRoute: route, lessonBookmarks: bookmarked(Math.min(...pages)) }),
+      set({
+        selectedPages: pages,
+        lessonRoute: route,
+        lessonBookmarks: bookmarked(Math.min(...pages)),
+        finishedBooks: finishedOthers()
+      }),
 
     bookmarkLesson: (page) => set({ lessonBookmarks: bookmarked(page) }),
+
+    finishBook: () => {
+      const documentId = openBookId();
+      if (documentId) set({ finishedBooks: [...finishedOthers(), documentId] });
+    },
+
+    askToStart: (documentId, pages) => set({ lessonStart: { documentId, pages } }),
+
+    openAskedStart: (documentId) => {
+      const start = get().lessonStart;
+      if (!start) return false;
+      set({ lessonStart: null });
+      if (start.documentId !== documentId || get().callMode) return false;
+      const page = start.pages[0] ?? get().lessonBookmarks[documentId];
+      if (page) useDocumentStore.getState().jumpToPage(page);
+      if (start.pages.length > 0) get().openPageDialogFor(start.pages);
+      else void get().handleCallToggle();
+      return true;
+    },
 
     submitPageSelection: async (pages, route) => {
       const cleaned = pages.length > 0 ? pages : [1];

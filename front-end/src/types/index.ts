@@ -1,4 +1,8 @@
-export type UploadState = "idle" | "processing";
+export interface BookUpload {
+  title: string;
+  percent: number;
+}
+
 export type SpeechLanguage = "ja" | "en" | "ar" | "";
 export type MicPermission = "unknown" | PermissionState;
 export type MicProblem = "missing" | "unavailable" | "stopped";

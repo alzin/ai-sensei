@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import type { PageJump } from "@/store/documentStore";
 
@@ -61,7 +61,7 @@ export function useScrollSync(
     root.scrollTo({ top: el.offsetTop, behavior: "smooth" });
   }, [pdf, page, focusCitationKey, scrollRef, slotRefs]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!pdf || !jump || jump.token === handledJumpRef.current) return;
     const root = scrollRef.current;
     const el = slotRefs.current[jump.page - 1];

@@ -859,6 +859,7 @@ class LiveLesson {
     this.chapterDoneSaid = true;
     this.plan.ask(null);
     if (beyond) useSessionStore.getState().bookmarkLesson(beyond.page);
+    else useSessionStore.getState().finishBook();
     return chapterDoneNote(steps, routeOfLesson()?.title ?? "", beyond ? beyond.route.title : null);
   }
 
