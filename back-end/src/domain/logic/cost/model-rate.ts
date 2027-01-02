@@ -7,6 +7,7 @@ export interface TokenRate {
 
 export interface ModelRate extends TokenRate {
   readonly audio?: TokenRate;
+  readonly perMinute?: number;
 }
 
 export const DEFAULT_RATE: ModelRate = Object.freeze({ inputPer1M: 0, outputPer1M: 0 });

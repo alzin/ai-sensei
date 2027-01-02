@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { VoiceRecorder } from "@/services/voice";
-import { liveLesson } from "./liveLesson";
+import { lessonEngine } from "./lessonEngine";
 import { useSessionStore } from "./sessionStore";
 import type { MicPermission } from "@/types";
 
@@ -62,7 +62,7 @@ export const useVoiceStore = create<VoiceStore>((set, get) => {
       if (get().micMuted === value) return;
       set({ micMuted: value });
       if (useSessionStore.getState().liveCall) {
-        liveLesson.setMicMuted(value);
+        lessonEngine().setMicMuted(value);
         set({ isListening: !value, isUserSpeaking: false });
         return;
       }

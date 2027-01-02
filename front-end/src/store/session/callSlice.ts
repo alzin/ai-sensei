@@ -11,6 +11,8 @@ import { videoTeacherChosen } from "@/lib/teacherVideo";
 import { prepareLessonPages } from "@/services/documentsApi";
 import { useChatStore } from "../chatStore";
 import { useDocumentStore } from "../documentStore";
+import { lessonEngine } from "../lessonEngine";
+import { lessonStage } from "../lessonStage";
 import { liveLesson } from "../liveLesson";
 import { useSpeechStore } from "../speechStore";
 import { useVoiceStore } from "../voiceStore";
@@ -23,7 +25,10 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
   const liveReady = (): boolean => get().liveAvailable && liveLesson.isSupported();
 
   const prefersLive = (): boolean =>
-    (get().liveOnly || get().lessonMode === "live") && liveReady();
+    (get().liveOnly || get().lessonMode !== "classic") && liveReady();
+
+  const prefersDuplex = (): boolean =>
+    prefersLive() && !get().liveOnly && get().duplexAvailable && get().lessonMode === "duplex";
 
   const startBlocker = (): string | null => {
     if (!get().liveConfigKnown) return i18n.t("dialogs.pages.liveUnavailable");
@@ -35,8 +40,8 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
 
   const warmTeacherVideoForDialog = (): void => {
     if (!get().pageDialogOpen || get().callMode) return;
-    if (prefersLive() && videoTeacherChosen(get())) liveLesson.warmUpTeacherVideo();
-    else liveLesson.releaseTeacherVideo();
+    if (prefersLive() && videoTeacherChosen(get())) lessonStage.warmUpVideo();
+    else lessonStage.releaseVideo();
   };
 
   const prewarmListening = (): void => {
@@ -68,7 +73,7 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
       try {
         await prepareLessonPages(documentId, pages);
       } catch (error) {
-        if (!updating) liveLesson.releaseTeacherVideo();
+        if (!updating) lessonStage.releaseVideo();
         set({
           preparingPages: false,
           prepareError:
@@ -82,14 +87,14 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
     }
 
     if (updating) {
-      if (get().liveCall) liveLesson.restart("pages");
+      if (get().liveCall) lessonEngine().restart("pages");
       return;
     }
 
     set({ callMode: true, hasIntroduced: true, silentRounds: 0, awaitingPresence: false });
     if (get().liveCall) {
       useVoiceStore.getState().cancel();
-      void liveLesson.start();
+      void lessonEngine().start();
       return;
     }
     void useVoiceStore.getState().start();
@@ -107,6 +112,7 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
   return {
     callMode: false,
     liveCall: false,
+    duplexCall: false,
     hasIntroduced: false,
     selectedPages: [1],
     pageDialogOpen: false,
@@ -124,7 +130,7 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
 
       set({ silentRounds: 0, awaitingPresence: false });
       if (get().liveCall) {
-        liveLesson.restart("settings");
+        lessonEngine().restart("settings");
         return;
       }
       if (useChatStore.getState().isStreaming) return;
@@ -146,7 +152,7 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
       }
 
       if (get().liveCall) {
-        liveLesson.sendText(trimmed, { asksForHelp });
+        lessonEngine().sendText(trimmed, { asksForHelp });
         return;
       }
 
@@ -235,7 +241,7 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
     closePageDialog: () => {
       if (!get().pageDialogOpen) return;
       set({ pageDialogOpen: false });
-      if (!get().callMode) liveLesson.releaseTeacherVideo();
+      if (!get().callMode) lessonStage.releaseVideo();
     },
 
     warmTeacherVideoForDialog,
@@ -247,23 +253,23 @@ export const createCallSlice: StateCreator<SessionStore, [], [], CallSlice> = (s
 
       if (!updating) {
         useSpeechStore.getState().unlockAudio();
-        liveLesson.unlock();
+        lessonStage.unlock();
         const documentId = useDocumentStore.getState().loadedDocument?.document.id;
         await liveConfigLoad;
         if (useDocumentStore.getState().loadedDocument?.document.id !== documentId) return;
         const blocker = startBlocker();
         if (blocker) {
-          liveLesson.releaseTeacherVideo();
+          lessonStage.releaseVideo();
           set({ error: blocker });
           return;
         }
-        set({ liveCall: prefersLive() });
+        set({ liveCall: prefersLive(), duplexCall: prefersDuplex() });
         const granted = await useVoiceStore.getState().requestPermission();
         if (!granted) {
-          liveLesson.releaseTeacherVideo();
+          lessonStage.releaseVideo();
           return;
         }
-        if (get().liveCall) liveLesson.warmUpTeacherVideo();
+        if (get().liveCall) lessonStage.warmUpVideo();
       }
 
       await prepareAndProceed();

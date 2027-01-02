@@ -2,11 +2,11 @@ import { isSettled, type CodeBlock, type QuestionBlock } from "@/lib/board/block
 import { learnerChoseNote, learnerRevealedNote } from "@/lib/board/teacherNotes";
 import { settleCodeOutput } from "./boardCode";
 import { useBoardStore } from "./boardStore";
-import { liveLesson } from "./liveLesson";
+import { lessonEngine } from "./lessonEngine";
 import { useSessionStore } from "./sessionStore";
 
 function tellTeacher(note: string): void {
-  if (useSessionStore.getState().liveCall) liveLesson.sendText(note, { hidden: true });
+  if (useSessionStore.getState().liveCall) lessonEngine().sendText(note, { hidden: true });
 }
 
 export async function revealCodeOutput(block: CodeBlock): Promise<void> {

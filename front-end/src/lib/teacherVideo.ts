@@ -23,7 +23,7 @@ interface VideoTeacherView extends VideoTeacherOffer, VideoTeacherChoice {
 }
 
 export function videoTeacherOffered(offer: VideoTeacherOffer, liveSupported: boolean): boolean {
-  const lessonRunsLive = offer.liveAvailable && (offer.liveOnly || offer.lessonMode === "live");
+  const lessonRunsLive = offer.liveAvailable && (offer.liveOnly || offer.lessonMode !== "classic");
   return offer.videoTeacherAvailable && liveSupported && lessonRunsLive;
 }
 

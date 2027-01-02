@@ -11,8 +11,6 @@ import {
   LIVE_RECONNECT_SETTLE_MS,
   LIVE_RESUME_PROMPT,
   LIVE_TEACHER_VIDEO_LAG_MS,
-  LIVE_TEACHER_VIDEO_START_MS,
-  LIVE_TEACHER_VIDEO_WARM_MS,
   LIVE_WELCOME_POLL_MS,
   LIVE_WELCOME_WAIT_MS,
   PRESENCE_CHECK_AFTER_ROUNDS,
@@ -73,20 +71,31 @@ import {
 import { teacherVideo } from "@/services/live/TeacherVideo";
 import {
   createLiveSession,
-  createTeacherVideoSession,
   reportLiveHealth,
   reportLiveUsage,
   resolveLiveHighlight,
   type LiveHealthKind,
   type LiveUsageReport
 } from "@/services/liveApi";
-import { unlockAudioPlayback } from "@/services/speech/audioUnlock";
-import { MicrophoneError, type MicFailure } from "@/services/voice/microphoneAccess";
-import type { ChatMessage, MicProblem } from "@/types";
+import { MicrophoneError } from "@/services/voice/microphoneAccess";
 import { settleCodeOutput } from "./boardCode";
 import { useBoardStore } from "./boardStore";
 import { useChatStore } from "./chatStore";
 import { useDocumentStore } from "./documentStore";
+import {
+  DISCONNECTED_MESSAGE,
+  appendMessage,
+  beginThinking,
+  dropMessage,
+  failCall,
+  failMicrophone,
+  lessonBrain,
+  markOnPage,
+  patchMessage,
+  showMicProblem,
+  type SendOptions
+} from "./lessonCall";
+import { lessonStage } from "./lessonStage";
 import { useSessionStore } from "./sessionStore";
 import { useSpeechStore } from "./speechStore";
 import { useVoiceStore } from "./voiceStore";
@@ -103,17 +112,9 @@ const REPLY_ASKED_AGAIN = "reply opened with filler, asked again";
 const ERROR_DETAIL_CHARS = 240;
 const ERROR_WORDS_KEPT = 18;
 
-const DISCONNECTED_MESSAGE = "The live lesson was disconnected. Start it again to continue.";
-
 interface Opening {
   prompt: string;
   firstStepNotes?: string;
-}
-
-interface SendOptions {
-  hidden?: boolean;
-  spokenOnly?: boolean;
-  asksForHelp?: boolean;
 }
 
 function lastTaughtStep(calls: LiveToolCall[]): number {
@@ -133,14 +134,7 @@ function parseShowOnPage(call: LiveToolCall): { pageNumber: number; quote: strin
   }
 }
 
-function tooLate(): Promise<false> {
-  return new Promise((resolve) => {
-    window.setTimeout(() => resolve(false), LIVE_TEACHER_VIDEO_START_MS);
-  });
-}
-
 class LiveLesson {
-  private output: HTMLAudioElement | null = null;
   private connection: LiveConnection | null = null;
   private generation = 0;
   private assistantId: string | null = null;
@@ -164,10 +158,7 @@ class LiveLesson {
   private farewellTimer: number | null = null;
   private hearingTimer: number | null = null;
   private healthReports = 0;
-  private videoRun = 0;
-  private videoStarting: Promise<boolean> | null = null;
   private lateAudioTimers: number[] = [];
-  private warmLimit: number | null = null;
   private readonly captions = new LiveCaptionPacer((caption) =>
     useSpeechStore.setState({ caption })
   );
@@ -180,34 +171,12 @@ class LiveLesson {
     return LiveConnection.isSupported();
   }
 
-  unlock(): void {
-    unlockAudioPlayback(this.outputElement());
-    if (videoTeacherChosen(useSessionStore.getState())) teacherVideo.unlock();
-  }
-
-  warmUpTeacherVideo(): void {
-    if (!useDocumentStore.getState().loadedDocument) return;
-    this.clearWarmLimit();
-    this.warmLimit = window.setTimeout(() => this.releaseTeacherVideo(), LIVE_TEACHER_VIDEO_WARM_MS);
-    void this.startTeacherVideo(videoTeacherChosen(useSessionStore.getState()));
-  }
-
-  releaseTeacherVideo(): void {
-    this.clearWarmLimit();
-    this.videoRun += 1;
-    this.videoStarting = null;
-    teacherVideo.stop();
-    if (useSessionStore.getState().teacherVideo !== "off") {
-      useSessionStore.setState({ teacherVideo: "off" });
-    }
-  }
-
   async start(openingPrompt: string = GREETING_PROMPT): Promise<void> {
     const loaded = useDocumentStore.getState().loadedDocument;
     if (!loaded) return;
 
     this.teardown();
-    this.clearWarmLimit();
+    lessonStage.keepVideo();
     const generation = this.generation;
     const session = useSessionStore.getState();
     session.setError(null);
@@ -216,25 +185,26 @@ class LiveLesson {
       useBoardStore.getState().clear();
       this.reconnects = 0;
     }
-    this.beginThinking();
+    beginThinking();
     this.plan.open(
       {
         documentId: loaded.document.id,
         selectedPages: session.selectedPages,
         language: session.speechLanguage,
-        teacherAsks: session.teacherAsks
+        teacherAsks: session.teacherAsks,
+        brain: lessonBrain()
       },
       openingPrompt === GREETING_PROMPT
     );
 
-    const connection = new LiveConnection(this.outputElement(), {
+    const connection = new LiveConnection(lessonStage.speaker(), {
       onLearnerSpeaking: (speaking) => this.learnerSpeaking(speaking),
       onLearnerTurn: (itemId) => this.learnerTurn(itemId),
       onLearnerTranscript: (itemId, text) => this.learnerTranscript(itemId, text),
       onTeacherThinking: () => this.teacherThinking(),
       onTeacherWords: (delta) => this.teacherWords(delta),
       onTeacherAudio: (state) => this.teacherAudioSent(state),
-      onTeacherVoice: () => this.showTeacherOnVideo(connection),
+      onTeacherVoice: () => lessonStage.showOnVideo(connection),
       onTeacherTurn: (turn) => this.teacherTurn(turn),
       onReplyAskedAgain: (attempt, usage) => this.replyAskedAgain(attempt, usage),
       onMicIssue: (issue) => this.micIssue(issue),
@@ -242,7 +212,7 @@ class LiveLesson {
       onClosed: (reason) => this.connectionClosed(reason)
     });
 
-    const videoReady = this.startTeacherVideo(videoTeacherChosen(session));
+    const videoReady = lessonStage.startVideo(videoTeacherChosen(session));
     try {
       const credentials = await createLiveSession({
         documentId: loaded.document.id,
@@ -262,15 +232,15 @@ class LiveLesson {
       connection.close();
       if (generation !== this.generation) return;
       this.connection = null;
-      if (error instanceof MicrophoneError) this.failMicrophone(error.failure);
-      else this.fail(error instanceof Error ? error.message : "The live lesson could not start.");
+      if (error instanceof MicrophoneError) failMicrophone(error.failure);
+      else failCall(error instanceof Error ? error.message : "The live lesson could not start.");
       return;
     }
 
     await videoReady;
     if (generation !== this.generation) return;
     this.connectedAt = performance.now();
-    this.showTeacherOnVideo(connection);
+    lessonStage.showOnVideo(connection);
     const opened = await this.opening(openingPrompt, generation);
     if (opened === null) return;
     connection.setMicEnabled(!useVoiceStore.getState().micMuted);
@@ -282,8 +252,8 @@ class LiveLesson {
   private teachFirstStep(connection: LiveConnection, plan: string, notes: string): void {
     this.clearContinueTimer();
     this.closeAssistantMessage();
-    this.appendMessage({ id: crypto.randomUUID(), role: "user", content: plan, hidden: true });
-    this.beginThinking();
+    appendMessage({ id: crypto.randomUUID(), role: "user", content: plan, hidden: true });
+    beginThinking();
     connection.addLearnerText(plan);
     connection.addAnsweredToolCall(TOOL_TEACH_STEP, FIRST_STEP_ARGUMENTS, notes);
     this.deliveringStep = 1;
@@ -351,7 +321,7 @@ class LiveLesson {
 
   stop(): void {
     this.teardown();
-    this.releaseTeacherVideo();
+    lessonStage.releaseVideo();
     useChatStore.setState({
       isStreaming: false,
       messages: useChatStore.getState().messages.filter((message) => message.content.trim())
@@ -368,7 +338,7 @@ class LiveLesson {
     this.clearContinueTimer();
     this.interruptTeacher(connection);
     this.closeAssistantMessage();
-    this.appendMessage({
+    appendMessage({
       id: crypto.randomUUID(),
       role: "user",
       content: trimmed,
@@ -376,7 +346,7 @@ class LiveLesson {
     });
     if (LESSON_TEXT_OFFERED && !options.hidden) this.captions.showLearner(trimmed);
     if (!options.hidden) this.plan.learnerSpoke();
-    this.beginThinking();
+    beginThinking();
     const waiting = options.asksForHelp ? this.plan.stillAsked() : null;
     if (waiting) connection.addLearnerText(whileTheQuestionWaits(waiting));
     connection.sendLearnerText(trimmed, options.spokenOnly);
@@ -401,14 +371,6 @@ class LiveLesson {
       return;
     }
     this.teacherFinished();
-  }
-
-  private outputElement(): HTMLAudioElement {
-    if (!this.output) {
-      this.output = new Audio();
-      this.output.autoplay = true;
-    }
-    return this.output;
   }
 
   private teardown(): void {
@@ -438,27 +400,6 @@ class LiveLesson {
     this.boardPacer.finish();
   }
 
-  private fail(message: string): void {
-    const session = useSessionStore.getState();
-    session.endCall();
-    session.setError(message);
-  }
-
-  private failMicrophone(failure: MicFailure): void {
-    if (failure !== "blocked") {
-      this.showMicProblem(failure);
-      return;
-    }
-    useSessionStore.getState().endCall();
-    useVoiceStore.setState({ permission: "denied" });
-  }
-
-  private showMicProblem(problem: MicProblem): void {
-    const session = useSessionStore.getState();
-    session.endCall();
-    session.setMicProblem(problem);
-  }
-
   private serverError(code: string): void {
     this.lastServerError = code;
     const drawing = this.lastTool ? ` after ${this.lastTool}` : "";
@@ -470,11 +411,11 @@ class LiveLesson {
 
   private connectionClosed(reason: LiveCloseReason): void {
     if (reason === "microphone") {
-      this.showMicProblem("stopped");
+      showMicProblem("stopped");
       return;
     }
     if (!this.canReconnect()) {
-      this.fail(DISCONNECTED_MESSAGE);
+      failCall(DISCONNECTED_MESSAGE);
       return;
     }
     const cause = this.lastServerError || "connection closed";
@@ -508,74 +449,12 @@ class LiveLesson {
     return this.isTeacherAudible() || this.responseActive;
   }
 
-  private beginThinking(): void {
-    const chat = useChatStore.getState();
-    useChatStore.setState({ isStreaming: true, turnId: chat.turnId + 1 });
-  }
-
   private interruptTeacher(connection: LiveConnection): boolean {
     if (!this.isTeacherBusy()) return false;
     connection.interrupt(this.responseActive);
     this.discardingTurn = this.responseActive;
     this.silenceTeacher();
     return true;
-  }
-
-  private startTeacherVideo(wanted: boolean): Promise<boolean> {
-    if (!wanted) {
-      this.releaseTeacherVideo();
-      return Promise.resolve(false);
-    }
-    if (teacherVideo.isOn()) return Promise.resolve(true);
-    if (this.videoStarting) return this.videoStarting;
-    const starting = this.openTeacherVideo().finally(() => {
-      if (this.videoStarting === starting) this.videoStarting = null;
-    });
-    this.videoStarting = starting;
-    return starting;
-  }
-
-  private async openTeacherVideo(): Promise<boolean> {
-    const run = this.videoRun;
-    useSessionStore.setState({ teacherVideo: "starting" });
-    const on = await Promise.race([this.connectTeacherVideo(run), tooLate()]);
-    if (run !== this.videoRun) return false;
-    if (!on) {
-      this.releaseTeacherVideo();
-      return false;
-    }
-    useSessionStore.setState({ teacherVideo: "on" });
-    return true;
-  }
-
-  private async connectTeacherVideo(run: number): Promise<boolean> {
-    try {
-      const sessionToken = await createTeacherVideoSession();
-      if (sessionToken === null || run !== this.videoRun) return false;
-      return await teacherVideo.start(sessionToken, () => this.teacherVideoLost());
-    } catch {
-      return false;
-    }
-  }
-
-  private clearWarmLimit(): void {
-    if (this.warmLimit !== null) window.clearTimeout(this.warmLimit);
-    this.warmLimit = null;
-  }
-
-  private teacherVideoLost(): void {
-    this.releaseTeacherVideo();
-    this.connection?.setOutputMuted(false);
-  }
-
-  private showTeacherOnVideo(connection: LiveConnection): void {
-    const voice = connection.teacherVoice();
-    if (!voice || !teacherVideo.isOn()) return;
-    if (!teacherVideo.follow(voice)) {
-      this.teacherVideoLost();
-      return;
-    }
-    connection.setOutputMuted(true);
   }
 
   private silenceTeacher(): void {
@@ -640,14 +519,14 @@ class LiveLesson {
     this.plan.learnerSpoke();
     this.keepLessonOpen();
     this.closeAssistantMessage();
-    this.appendMessage({ id: itemId, role: "user", content: "", hidden: true });
-    this.beginThinking();
+    appendMessage({ id: itemId, role: "user", content: "", hidden: true });
+    beginThinking();
   }
 
   private learnerTranscript(itemId: string, text: string): void {
     const transcript = text.trim();
     if (!itemId || !transcript) return;
-    this.patchMessage(itemId, { content: transcript, hidden: false });
+    patchMessage(itemId, { content: transcript, hidden: false });
     if (LESSON_TEXT_OFFERED) this.captions.showLearner(transcript);
   }
 
@@ -656,10 +535,10 @@ class LiveLesson {
     this.startingResponse = true;
     this.discardingTurn = false;
     this.clearContinueTimer();
-    if (!useChatStore.getState().isStreaming) this.beginThinking();
+    if (!useChatStore.getState().isStreaming) beginThinking();
     if (this.assistantId) return;
     this.assistantId = crypto.randomUUID();
-    this.appendMessage({ id: this.assistantId, role: "assistant", content: "", reference: null });
+    appendMessage({ id: this.assistantId, role: "assistant", content: "", reference: null });
   }
 
   private teacherWords(delta: string): void {
@@ -672,7 +551,7 @@ class LiveLesson {
     const joint = this.startingResponse && spoken && !/\s$/.test(spoken) ? " " : "";
     this.startingResponse = false;
     this.spokenWords = spoken + joint + delta;
-    if (LESSON_TEXT_OFFERED) this.patchMessage(id, { content: this.spokenWords });
+    if (LESSON_TEXT_OFFERED) patchMessage(id, { content: this.spokenWords });
   }
 
   private teacherAudioSent(state: LiveAudioState): void {
@@ -864,7 +743,9 @@ class LiveLesson {
     if (drawnBefore) useBoardStore.getState().remove(drawnBefore);
     this.plan.drew(number, block.id);
     const shown = await this.showBlock(block);
-    if (step.quote) this.markOnPage(outline.steps[number - 1]!.page, step.quote);
+    if (step.quote) {
+      markOnPage(outline.steps[number - 1]!.page, step.quote, () => generation === this.generation);
+    }
     const notes = stepNotes({ number, outline, step, block, teacherAsks, asked });
     this.plan.ask(teacherAsks ? step.check : null);
     return shown === BOARD_SHOWN ? notes : `${notes}\n${shown}`;
@@ -882,6 +763,7 @@ class LiveLesson {
       language: session.speechLanguage,
       planLanguage: this.plan.givenOutline()?.language ?? "",
       unanswered: unanswered && { question: unanswered.question, answer: unanswered.answer },
+      brain: lessonBrain(),
       ...wanted
     });
     if (generation !== this.generation) return "";
@@ -890,21 +772,6 @@ class LiveLesson {
     const shown = await this.showBlock(block);
     const notes = drawingNotes(step, block, unanswered);
     return shown === BOARD_SHOWN ? notes : `${notes}\n${shown}`;
-  }
-
-  private markOnPage(pageNumber: number, quote: string): void {
-    const loaded = useDocumentStore.getState().loadedDocument;
-    if (!loaded) return;
-    const generation = this.generation;
-    void resolveLiveHighlight({
-      documentId: loaded.document.id,
-      selectedPages: useSessionStore.getState().selectedPages,
-      pageNumber,
-      quote
-    }).then((reference) => {
-      if (generation !== this.generation || !reference) return;
-      useDocumentStore.getState().applyReference(reference);
-    });
   }
 
   private showOnPage(call: LiveToolCall): void {
@@ -921,7 +788,7 @@ class LiveLesson {
     }).then((reference) => {
       if (generation !== this.generation || !reference) return;
       useDocumentStore.getState().applyReference(reference);
-      if (assistantId) this.patchMessage(assistantId, { reference });
+      if (assistantId) patchMessage(assistantId, { reference });
     });
   }
 
@@ -971,18 +838,6 @@ class LiveLesson {
     }, CALL_RESUME_DELAY_MS);
   }
 
-  private appendMessage(message: ChatMessage): void {
-    useChatStore.setState({ messages: [...useChatStore.getState().messages, message] });
-  }
-
-  private patchMessage(id: string, patch: Partial<ChatMessage>): void {
-    useChatStore.setState({
-      messages: useChatStore
-        .getState()
-        .messages.map((message) => (message.id === id ? { ...message, ...patch } : message))
-    });
-  }
-
   private closeAssistantMessage(): void {
     const id = this.assistantId;
     const spoken = this.spokenWords;
@@ -990,11 +845,10 @@ class LiveLesson {
     this.spokenWords = "";
     if (!id) return;
     if (spoken.trim()) {
-      this.patchMessage(id, { content: spoken });
+      patchMessage(id, { content: spoken });
       return;
     }
-    const messages = useChatStore.getState().messages;
-    useChatStore.setState({ messages: messages.filter((candidate) => candidate.id !== id) });
+    dropMessage(id);
   }
 
   private clearContinueTimer(): void {

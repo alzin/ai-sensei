@@ -35,6 +35,7 @@ import {
 } from "@/config/lesson-plan.config";
 import type { LessonCheck, LessonOutline, LessonStep } from "@/domain/entities/lesson-plan";
 import { UpstreamError } from "@/domain/errors/app-error";
+import type { LessonBrains } from "@/domain/logic/lesson-brains";
 import { askedAboutACase } from "@/domain/logic/lesson-check";
 import type { AiUsage } from "@/domain/services/ai-usage";
 import type {
@@ -58,6 +59,7 @@ interface StructuredRequest {
   readonly maxOutputTokens: number;
   readonly reasoningEffort: string;
   readonly timeoutMs?: number;
+  readonly brain?: string;
 }
 
 interface ChatUsage {
@@ -130,7 +132,6 @@ function strictUnion(schema: Record<string, unknown>): Record<string, unknown> {
 
 export class OpenAiLessonPlannerService implements LessonPlanner {
   private readonly client: OpenAI;
-  private readonly model: string;
   private readonly stepSchema = strictUnion(STEP_SCHEMA);
   private readonly outlineSchema = strictSchema(LESSON_OUTLINE_SCHEMA);
   private readonly hintSchema = strictSchema(LESSON_HINT_SCHEMA);
@@ -138,9 +139,11 @@ export class OpenAiLessonPlannerService implements LessonPlanner {
   private readonly questionCheckSchema = strictSchema(LESSON_QUESTION_CHECK_SCHEMA);
   private readonly questionSchema = strictSchema(LESSON_CHECK_SCHEMA);
 
-  constructor(config: Pick<EnvConfig, "OPENAI_API_KEY" | "OPENAI_LESSON_PLAN_MODEL">) {
+  constructor(
+    config: Pick<EnvConfig, "OPENAI_API_KEY">,
+    private readonly brains: LessonBrains
+  ) {
     this.client = new OpenAI({ apiKey: config.OPENAI_API_KEY });
-    this.model = config.OPENAI_LESSON_PLAN_MODEL;
   }
 
   async outline(request: LessonOutlineRequest): Promise<Planned<LessonOutline>> {
@@ -150,7 +153,8 @@ export class OpenAiLessonPlannerService implements LessonPlanner {
       input: request.material,
       schema: this.outlineSchema,
       maxOutputTokens: LESSON_OUTLINE_MAX_OUTPUT_TOKENS,
-      reasoningEffort: LESSON_OUTLINE_REASONING_EFFORT
+      reasoningEffort: LESSON_OUTLINE_REASONING_EFFORT,
+      brain: request.brain
     });
     const steps = planned.value.steps.slice(0, LESSON_PLAN_MAX_STEPS);
     if (steps.length === 0) throw new UpstreamError("The lesson could not be planned.");
@@ -165,14 +169,16 @@ export class OpenAiLessonPlannerService implements LessonPlanner {
     const endsWithCheck = request.outline.steps[request.step - 1]?.check ?? false;
     return this.prepared(
       lessonStepInstructions(lessonLanguage(request.language, request.outline.language), endsWithCheck),
-      `${request.material}\n\nTHE PLAN OF THE LESSON\n${plan}\n\nPrepare step ${request.step}.`
+      `${request.material}\n\nTHE PLAN OF THE LESSON\n${plan}\n\nPrepare step ${request.step}.`,
+      request.brain
     );
   }
 
   async drawing(request: LessonDrawingRequest): Promise<Planned<LessonStep>> {
     const planned = await this.prepared(
       lessonDrawingInstructions(lessonLanguage(request.language, request.planLanguage)),
-      lessonDrawingInput(request)
+      lessonDrawingInput(request),
+      request.brain
     );
     return { value: { ...planned.value, check: null, quote: null }, usage: planned.usage };
   }
@@ -185,7 +191,8 @@ export class OpenAiLessonPlannerService implements LessonPlanner {
       schema: this.questionCheckSchema,
       maxOutputTokens: LESSON_QUESTION_CHECK_MAX_OUTPUT_TOKENS,
       reasoningEffort: LESSON_STEP_REASONING_EFFORT,
-      timeoutMs: LESSON_HINT_TIMEOUT_MS
+      timeoutMs: LESSON_HINT_TIMEOUT_MS,
+      brain: request.brain
     });
     return { value: planned.value.says_back === true, usage: planned.usage };
   }
@@ -198,7 +205,8 @@ export class OpenAiLessonPlannerService implements LessonPlanner {
       schema: this.questionSchema,
       maxOutputTokens: LESSON_QUESTION_MAX_OUTPUT_TOKENS,
       reasoningEffort: LESSON_STEP_REASONING_EFFORT,
-      timeoutMs: LESSON_HINT_TIMEOUT_MS
+      timeoutMs: LESSON_HINT_TIMEOUT_MS,
+      brain: request.brain
     });
     return { value: writtenCheck(planned.value), usage: planned.usage };
   }
@@ -211,7 +219,8 @@ export class OpenAiLessonPlannerService implements LessonPlanner {
       schema: this.hintCheckSchema,
       maxOutputTokens: LESSON_HINT_CHECK_MAX_OUTPUT_TOKENS,
       reasoningEffort: LESSON_STEP_REASONING_EFFORT,
-      timeoutMs: LESSON_HINT_TIMEOUT_MS
+      timeoutMs: LESSON_HINT_TIMEOUT_MS,
+      brain: request.brain
     });
     return { value: planned.value.gives_away === true, usage: planned.usage };
   }
@@ -224,19 +233,21 @@ export class OpenAiLessonPlannerService implements LessonPlanner {
       schema: this.hintSchema,
       maxOutputTokens: LESSON_HINT_MAX_OUTPUT_TOKENS,
       reasoningEffort: LESSON_STEP_REASONING_EFFORT,
-      timeoutMs: LESSON_HINT_TIMEOUT_MS
+      timeoutMs: LESSON_HINT_TIMEOUT_MS,
+      brain: request.brain
     });
     return { value: spoken(planned.value.hint ?? ""), usage: planned.usage };
   }
 
-  private async prepared(instructions: string, input: string): Promise<Planned<LessonStep>> {
+  private async prepared(instructions: string, input: string, brain?: string): Promise<Planned<LessonStep>> {
     const planned = await this.structured<PlannedStep>({
       name: "lesson_step",
       instructions,
       input,
       schema: this.stepSchema,
       maxOutputTokens: LESSON_STEP_MAX_OUTPUT_TOKENS,
-      reasoningEffort: LESSON_STEP_REASONING_EFFORT
+      reasoningEffort: LESSON_STEP_REASONING_EFFORT,
+      brain
     });
     const { board, script, check, quote } = planned.value;
     return {
@@ -251,14 +262,18 @@ export class OpenAiLessonPlannerService implements LessonPlanner {
   }
 
   private async structured<T>(request: StructuredRequest): Promise<Planned<T>> {
-    const reply = await firstToAnswer((signal) => this.ask(request, signal), LESSON_PLAN_SECOND_TRY_AFTER_MS);
-    return { value: this.parse<T>(reply.choices[0]?.message?.content ?? ""), usage: this.usageOf(reply.usage) };
+    const model = this.brains.chosen(request.brain);
+    const reply = await firstToAnswer(
+      (signal) => this.ask(model, request, signal),
+      LESSON_PLAN_SECOND_TRY_AFTER_MS
+    );
+    return { value: this.parse<T>(reply.choices[0]?.message?.content ?? ""), usage: this.usageOf(model, reply.usage) };
   }
 
-  private async ask(request: StructuredRequest, signal: AbortSignal): Promise<ChatReply> {
+  private async ask(model: string, request: StructuredRequest, signal: AbortSignal): Promise<ChatReply> {
     const completion = await this.client.chat.completions.create(
       {
-        model: this.model,
+        model,
         messages: [
           { role: "developer", content: request.instructions },
           { role: "user", content: request.input }
@@ -284,9 +299,9 @@ export class OpenAiLessonPlannerService implements LessonPlanner {
     }
   }
 
-  private usageOf(usage: ChatUsage | undefined): AiUsage {
+  private usageOf(model: string, usage: ChatUsage | undefined): AiUsage {
     return {
-      model: this.model,
+      model,
       inputTokens: usage?.prompt_tokens ?? 0,
       outputTokens: usage?.completion_tokens ?? 0,
       cachedInputTokens: usage?.prompt_tokens_details?.cached_tokens ?? 0

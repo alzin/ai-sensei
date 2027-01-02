@@ -21,6 +21,9 @@ import { RecordLiveUsageUseCase } from "@/application/use-cases/live/record-live
 import { ResolveLiveHighlightUseCase } from "@/application/use-cases/live/resolve-live-highlight.use-case";
 import { StartAvatarSessionUseCase } from "@/application/use-cases/live/start-avatar-session.use-case";
 import { StartLiveLessonUseCase } from "@/application/use-cases/live/start-live-lesson.use-case";
+import { ChooseLessonMoveUseCase } from "@/application/use-cases/live/choose-lesson-move.use-case";
+import { RecordDuplexUsageUseCase } from "@/application/use-cases/live/record-duplex-usage.use-case";
+import { StartDuplexLessonUseCase } from "@/application/use-cases/live/start-duplex-lesson.use-case";
 import { DrawLessonIdeaUseCase } from "@/application/use-cases/live/draw-lesson-idea.use-case";
 import { PlanLiveLessonUseCase } from "@/application/use-cases/live/plan-live-lesson.use-case";
 import { PrepareLessonStepUseCase } from "@/application/use-cases/live/prepare-lesson-step.use-case";
@@ -40,6 +43,7 @@ import { QuoteLocator } from "@/domain/logic/citation/quote-locator";
 import { DocumentReferenceFactory } from "@/domain/logic/citation/document-reference-factory";
 import { ReferenceSelector } from "@/domain/logic/citation/reference-selector";
 import { LearnerQuestionExtractor } from "@/domain/logic/question/learner-question-extractor";
+import { LessonBrains } from "@/domain/logic/lesson-brains";
 import { UploadValidator } from "@/domain/logic/upload-validator";
 import { GhostscriptPdfCompressor } from "@/infrastructure/services/pdf/ghostscript-pdf-compressor";
 import { DocumentFileUrlSigner } from "@/domain/logic/document-file-url";
@@ -85,6 +89,9 @@ import { InProcessExtractionQueue } from "@/infrastructure/services/queue/in-pro
 import { DocumentsController } from "@/infrastructure/http/controllers/documents.controller";
 import { ChatController } from "@/infrastructure/http/controllers/chat.controller";
 import { LiveController } from "@/infrastructure/http/controllers/live.controller";
+import { DuplexController } from "@/infrastructure/http/controllers/duplex.controller";
+import { OpenAiDuplexSessionService } from "@/infrastructure/services/ai/openai-duplex-session.service";
+import { OpenAiLessonDirectorService } from "@/infrastructure/services/ai/openai-lesson-director.service";
 import { OpenAiLiveSessionService } from "@/infrastructure/services/ai/openai-live-session.service";
 import { SimliAvatarSessionService } from "@/infrastructure/services/ai/simli-avatar-session.service";
 import { TranscriptionController } from "@/infrastructure/http/controllers/transcription.controller";
@@ -281,19 +288,37 @@ export async function buildContainer(): Promise<Container> {
     costTracker,
     logger
   );
+  const liveVoices = {
+    default: ENV_CONFIG.OPENAI_SPEECH_VOICE,
+    female: ENV_CONFIG.OPENAI_REALTIME_VOICE_FEMALE
+  };
   const liveSessionService = new OpenAiLiveSessionService(ENV_CONFIG);
   const startLiveLesson = new StartLiveLessonUseCase(
     documentRepository,
     loadLessonPages,
     liveSessionService,
-    {
-      default: ENV_CONFIG.OPENAI_SPEECH_VOICE,
-      female: ENV_CONFIG.OPENAI_REALTIME_VOICE_FEMALE
-    },
+    liveVoices,
     logger
   );
+  const duplexSessionService = new OpenAiDuplexSessionService(ENV_CONFIG);
+  const duplexOffered = duplexSessionService.enabled && ENV_CONFIG.LIVE_LESSON_PLAN;
+  const startDuplexLesson = new StartDuplexLessonUseCase(
+    documentRepository,
+    loadLessonPages,
+    duplexSessionService,
+    liveVoices,
+    logger
+  );
+  const lessonBrains = new LessonBrains(ENV_CONFIG.OPENAI_LESSON_PLAN_MODEL, ENV_CONFIG.OPENAI_BRAIN_MODELS);
+  const chooseLessonMove = new ChooseLessonMoveUseCase(
+    duplexOffered,
+    new OpenAiLessonDirectorService(ENV_CONFIG, lessonBrains),
+    costTracker,
+    logger
+  );
+  const recordDuplexUsage = new RecordDuplexUsageUseCase(duplexSessionService, costTracker);
   const lessonMaterials = new LessonMaterialLoader(documentRepository, loadLessonPages);
-  const lessonPlanner = new OpenAiLessonPlannerService(ENV_CONFIG);
+  const lessonPlanner = new OpenAiLessonPlannerService(ENV_CONFIG, lessonBrains);
   const planLiveLesson = new PlanLiveLessonUseCase(
     ENV_CONFIG.LIVE_LESSON_PLAN,
     lessonMaterials,
@@ -360,7 +385,9 @@ export async function buildContainer(): Promise<Container> {
       {
         enabled: liveSessionService.enabled,
         only: ENV_CONFIG.LIVE_LESSON_ONLY,
-        avatar: liveSessionService.enabled && avatarSessionService.enabled
+        avatar: liveSessionService.enabled && avatarSessionService.enabled,
+        duplex: liveSessionService.enabled && duplexOffered,
+        brains: ENV_CONFIG.LIVE_LESSON_PLAN ? lessonBrains.offered : []
       },
       startLiveLesson,
       resolveLiveHighlight,
@@ -371,6 +398,7 @@ export async function buildContainer(): Promise<Container> {
       prepareLessonStep,
       drawLessonIdea
     ),
+    duplex: new DuplexController(startDuplexLesson, chooseLessonMove, recordDuplexUsage),
     transcription: new TranscriptionController(transcribeAudio),
     auth: new AuthController(
       getGoogleAuthUrl,

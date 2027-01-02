@@ -1,0 +1,168 @@
+import type { BoardBlock } from "@/lib/board/blocks";
+import { spokenWordCount } from "@/lib/board/pieces";
+import { DUPLEX_APPEND_TOKEN_BUDGET } from "@/lib/constants";
+import { drawingOf, hintOf, type LessonCheck, type LessonOutline, type LessonStep } from "@/lib/lessonPlan";
+
+const WIDE_SCRIPT_FROM = 0x2e80;
+const ARABIC_FROM = 0x0600;
+const ARABIC_TO = 0x06ff;
+const TOKENS_PER_WIDE_CHARACTER = 1.2;
+const TOKENS_PER_ARABIC_CHARACTER = 0.7;
+const TOKENS_PER_OTHER_CHARACTER = 0.3;
+const CUT_MARK = " […]";
+const SHARE_OF_THE_WORDS_THAT_COUNTS = 0.5;
+
+function tokensOf(character: string): number {
+  const code = character.codePointAt(0) ?? 0;
+  if (code >= WIDE_SCRIPT_FROM) return TOKENS_PER_WIDE_CHARACTER;
+  if (code >= ARABIC_FROM && code <= ARABIC_TO) return TOKENS_PER_ARABIC_CHARACTER;
+  return TOKENS_PER_OTHER_CHARACTER;
+}
+
+export function tokensIn(text: string): number {
+  let tokens = 0;
+  for (const character of text) tokens += tokensOf(character);
+  return tokens;
+}
+
+export function withinAppendBudget(text: string, budget = DUPLEX_APPEND_TOKEN_BUDGET): string {
+  let spent = 0;
+  let kept = 0;
+  for (const character of text) {
+    spent += tokensOf(character);
+    if (spent > budget) return text.slice(0, kept).trimEnd() + CUT_MARK;
+    kept += character.length;
+  }
+  return text;
+}
+
+export function wordsInParts(sentences: string[], budget = DUPLEX_APPEND_TOKEN_BUDGET): string[] {
+  const parts: string[] = [];
+  let part = "";
+  for (const sentence of sentences.map((each) => each.trim()).filter(Boolean)) {
+    const joined = part ? `${part} ${sentence}` : sentence;
+    if (part && tokensIn(joined) > budget) {
+      parts.push(part);
+      part = sentence;
+    } else {
+      part = joined;
+    }
+  }
+  if (part) parts.push(part);
+  return parts.map((each) => withinAppendBudget(each, budget));
+}
+
+export function mostlySaid(said: string, script: string): boolean {
+  return spokenWordCount(said) >= spokenWordCount(script) * SHARE_OF_THE_WORDS_THAT_COUNTS;
+}
+
+export interface StepContextInput {
+  number: number;
+  outline: LessonOutline;
+  step: LessonStep;
+  block: BoardBlock;
+  teacherAsks: boolean;
+  feedbackOwed: LessonCheck | null;
+}
+
+function feedbackFirst(asked: LessonCheck): string {
+  return `If the learner's last words were an answer to your question "${asked.question}", whose right answer is "${asked.answer}", and you have not told them how they did, say so in one short, kind sentence before the prepared words.`;
+}
+
+function endingOf(check: LessonCheck | null, teacherAsks: boolean): string {
+  if (!teacherAsks) return "After the prepared words, stop. Ask nothing.";
+  if (!check) {
+    return "After the prepared words, ask one short question of your own that only asks whether that makes sense or whether to go on.";
+  }
+  return `The prepared words end with your question: "${check.question}" The right answer, which you keep to yourself: "${check.answer}". Any reply with that meaning is right, also in other words. The hint, only for after a reply that is not right: "${hintOf(check)}"`;
+}
+
+export function stepContext({ number, outline, step, block, teacherAsks, feedbackOwed }: StepContextInput): string {
+  const outlined = outline.steps[number - 1]!;
+  const last = number === outline.steps.length ? "This is the last idea of these pages." : "";
+  return withinAppendBudget(
+    [
+      `The drawing for "${outlined.title}" (page ${outlined.page}) is on the learner's board now. The learner sees ${drawingOf(block)}`,
+      feedbackOwed ? feedbackFirst(feedbackOwed) : "",
+      "The prepared words for it follow: say them now, every sentence, in this order.",
+      endingOf(step.check, teacherAsks),
+      last
+    ]
+      .filter(Boolean)
+      .join("\n")
+  );
+}
+
+export function stepWords(step: LessonStep, teacherAsks: boolean): string[] {
+  const question = teacherAsks && step.check ? [step.check.question] : [];
+  return wordsInParts([...step.script, ...question]);
+}
+
+export function stepScript(step: LessonStep): string {
+  return step.script.join(" ");
+}
+
+export function drawingContext(block: BoardBlock, unanswered: LessonCheck | null): string {
+  const after = unanswered
+    ? `Your question "${unanswered.question}" is still waiting for the learner's answer: keep its answer, "${unanswered.answer}", to yourself. The prepared words end with that question.`
+    : "After the prepared words, ask in a few words of your own whether that helps.";
+  return withinAppendBudget(
+    [
+      `A new drawing is on the learner's board now. The learner sees ${drawingOf(block)}`,
+      "The prepared words for it follow: say them now, every sentence, in this order.",
+      after
+    ].join("\n")
+  );
+}
+
+export function drawingWords(step: LessonStep, unanswered: LessonCheck | null): string[] {
+  return wordsInParts([...step.script, ...(unanswered ? [unanswered.question] : [])]);
+}
+
+export function stepWithoutDrawing(title: string, page: number, idea: string): string {
+  return withinAppendBudget(
+    `The drawing for "${title}" (page ${page}) could not be made, so nothing new is on the board. Teach this idea yourself now, in four or five short spoken sentences from the learner's pages: ${idea}`
+  );
+}
+
+export function topicWords(topic: string): string {
+  return withinAppendBudget(`The pages are open. Today's lesson: ${topic}`);
+}
+
+export function typedByLearner(text: string): string {
+  return withinAppendBudget(
+    `The learner typed this message instead of saying it: "${text}". The backend is already acting on it: do not delegate for it, and wait for your next note.`
+  );
+}
+
+const ENDS_A_SENTENCE = /[.!?…:;,]$/;
+
+export function joinedSpeech(said: string, next: string): string {
+  if (!said) return next.trimStart();
+  const needsSpace = ENDS_A_SENTENCE.test(said) && /^\S/.test(next);
+  return needsSpace ? `${said} ${next}` : said + next;
+}
+
+export const PAGES_DONE_WORDS =
+  "That was the last idea on these pages. These pages are done: the learner can open the pages menu to add more.";
+export const GOODBYE_WORDS = "Say one short, warm goodbye sentence and nothing else.";
+export const NOTHING_NEW_CONTEXT =
+  "Nothing new goes on the board for this. The learner's last message is yours to answer in words, from the drawing on the board and their pages.";
+export const DRAWING_FAILED_CONTEXT =
+  "The drawing could not be made, so nothing new is on the board. Explain it in words instead, pointing at what is already on the board.";
+export const NO_PLAN_CONTEXT =
+  "No drawings could be prepared for these pages, so the board stays empty. Teach the pages yourself, one idea at a time in short spoken sentences, starting with the first idea on the first page.";
+export const TEACH_WITHOUT_DRAWING_NOW =
+  "Teach the idea in your latest note now, in four or five short spoken sentences, without speaking of a drawing.";
+export const ANSWER_NOW = "Answer the learner's last message now, yourself, in two to four short spoken sentences.";
+export const ANSWER_TYPED_NOW =
+  "The learner has just typed a message instead of saying it. Answer it now, aloud, exactly as you would if they had said it.";
+export const REACT_TO_BOARD_NOW =
+  "The learner has just done something on the board, described in your latest note. React to it now, aloud, in one or two short sentences.";
+export const BEGIN_WITHOUT_PLAN_NOW = "Begin teaching the first idea of the learner's pages now, in short spoken sentences.";
+export const PAUSE_NOW =
+  "Stop speaking immediately. The learner has paused the lesson. Say nothing at all until you are told that the learner is back.";
+export const RESUME_NOW =
+  "The learner is back. Carry on from where you stopped: say again the sentence you were in the middle of, then go on.";
+export const PRESENCE_NOW =
+  "Ask the learner, in one short sentence, whether they are still there and would like to go on. Then wait for their answer.";

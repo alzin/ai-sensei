@@ -13,6 +13,8 @@ export interface LiveAvailability {
   readonly enabled: boolean;
   readonly only: boolean;
   readonly avatar: boolean;
+  readonly duplex: boolean;
+  readonly brains: ReadonlyArray<string>;
 }
 
 export class LiveController {

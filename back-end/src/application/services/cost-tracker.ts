@@ -27,6 +27,7 @@ export class CostTracker {
           (usage.audio
             ? ` · audio in=${usage.audio.inputTokens} out=${usage.audio.outputTokens}`
             : "") +
+          (usage.seconds ? ` · ${usage.seconds}s` : "") +
           (questionDelta ? " · +1 question" : "")
         );
     } catch (error) {
