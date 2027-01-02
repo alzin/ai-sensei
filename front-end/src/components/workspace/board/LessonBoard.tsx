@@ -32,15 +32,17 @@ const SLIDE_MS = 650;
 export function LessonBoard({ shown }: { shown: boolean }) {
   const { t } = useTranslation();
   const blocks = useBoardStore((s) => s.blocks);
+  const explaining = useBoardStore((s) => s.explaining);
   const surface = useRef<HTMLDivElement | null>(null);
   const page = useRef<HTMLDivElement | null>(null);
-  const newest = useRef<HTMLElement | null>(null);
+  const explained = useRef<HTMLElement | null>(null);
+  const explainedId = blocks.some((block) => block.id === explaining) ? explaining : blocks.at(-1)?.id;
 
   useEffect(() => {
-    if (!surface.current || !page.current || !newest.current) return;
+    if (!surface.current || !page.current || !explained.current) return;
     const roomAbove = parseFloat(getComputedStyle(page.current).paddingTop) || 0;
-    return slideTo(surface.current, newest.current.offsetTop - roomAbove, SLIDE_MS);
-  }, [blocks.length]);
+    return slideTo(surface.current, explained.current.offsetTop - roomAbove, SLIDE_MS);
+  }, [blocks.length, explainedId]);
 
   return (
     <div
@@ -53,10 +55,10 @@ export function LessonBoard({ shown }: { shown: boolean }) {
     >
       <div className={topFade} aria-hidden />
       <div ref={page} className={sheet}>
-        {blocks.map((block, index) => (
+        {blocks.map((block) => (
           <section
             key={block.id}
-            ref={index === blocks.length - 1 ? newest : undefined}
+            ref={block.id === explainedId ? explained : undefined}
             data-board-block={block.kind}
             dir="ltr"
           >

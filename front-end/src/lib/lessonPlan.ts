@@ -1,5 +1,13 @@
 import { BOARD_TOOL_LAYOUT, layoutBlockFrom } from "@/lib/board/regionLayout";
-import { BOARD_TOOL_CODE, boardBlockFromTool, type BoardBlock, type BoardDraft } from "@/lib/board/blocks";
+import {
+  boardBlockFromTool,
+  type BoardBlock,
+  type BoardDraft,
+  type CodeBlock,
+  type CodeSentence,
+  type LineSpan,
+  type WalkStep
+} from "@/lib/board/blocks";
 import { pieceTexts } from "@/lib/board/pieces";
 import { BOARD_NOT_SHOWN } from "@/lib/board/teacherNotes";
 
@@ -30,6 +38,8 @@ export interface LessonCheck {
 export interface LessonStep {
   board: { tool: string; args: Record<string, unknown> };
   script: string[];
+  lines?: LineSpan[];
+  guess?: { prints: string; walk: WalkStep[] };
   check: LessonCheck | null;
   quote: string | null;
 }
@@ -132,13 +142,30 @@ export function stepNumberOf(argumentsJson: string): number {
   }
 }
 
+const NO_LINE: LineSpan = { first: 0, last: 0 };
+
+function sentencesOf(step: LessonStep, learnerAnswers: boolean): CodeSentence[] {
+  const explained = step.script.map((said, index) => ({ said, ...(step.lines?.[index] ?? NO_LINE) }));
+  const question = learnerAnswers && step.check ? [{ said: step.check.question, ...NO_LINE }] : [];
+  return [...explained, ...question];
+}
+
+function taughtCode(block: CodeBlock, step: LessonStep, learnerAnswers: boolean): CodeBlock {
+  const toGuess = learnerAnswers && step.guess && step.check ? step.guess : null;
+  return {
+    ...block,
+    expectedOutput: block.expectedOutput || (step.guess?.prints ?? ""),
+    predict: false,
+    explained: sentencesOf(step, learnerAnswers),
+    guess: toGuess && { ...toGuess, hint: hintOf(step.check!) },
+    guessing: toGuess ? "open" : "none"
+  };
+}
+
 export function plannedBlock(step: LessonStep, id: string, learnerAnswers: boolean): BoardDraft {
   if (step.board.tool === BOARD_TOOL_LAYOUT) return layoutBlockFrom(id, step.board.args);
-  const args =
-    step.board.tool === BOARD_TOOL_CODE && !learnerAnswers
-      ? { ...step.board.args, learner_predicts: false }
-      : step.board.args;
-  return boardBlockFromTool(step.board.tool, JSON.stringify(args), id);
+  const draft = boardBlockFromTool(step.board.tool, JSON.stringify(step.board.args), id);
+  return draft.block?.kind === "code" ? { block: taughtCode(draft.block, step, learnerAnswers) } : draft;
 }
 
 export function noSuchStepNote(step: number, outline: LessonOutline): string {

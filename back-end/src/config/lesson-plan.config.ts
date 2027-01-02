@@ -15,13 +15,14 @@ import type { AskedQuestion, LessonCheck } from "@/domain/entities/lesson-plan";
 
 export const LESSON_PLAN_MAX_STEPS = 12;
 export const LESSON_OUTLINE_MAX_OUTPUT_TOKENS = 1600;
-export const LESSON_STEP_MAX_OUTPUT_TOKENS = 1800;
+export const LESSON_STEP_MAX_OUTPUT_TOKENS = 2200;
 export const LESSON_OUTLINE_REASONING_EFFORT = "low";
 export const LESSON_STEP_REASONING_EFFORT = "low";
 export const LESSON_HINT_MAX_OUTPUT_TOKENS = 400;
 export const LESSON_HINT_CHECK_MAX_OUTPUT_TOKENS = 500;
 export const LESSON_QUESTION_CHECK_MAX_OUTPUT_TOKENS = 500;
 export const LESSON_QUESTION_MAX_OUTPUT_TOKENS = 1500;
+export const LESSON_RUN_MAX_OUTPUT_TOKENS = 1600;
 export const LESSON_PLAN_TIMEOUT_MS = 20000;
 export const LESSON_HINT_TIMEOUT_MS = 8000;
 // A planner call sometimes hangs until its timeout while a second call answers in seconds.
@@ -162,12 +163,40 @@ script, what you say while the drawing appears:
 - Speak only of what is there: everything the script says is on the board is written there in those very words, and the words of every piece on the board are said in the script, in the same order.
 - No greeting, no "in this step", no "as you can see", no "imagine", no question, and never read the page aloud.`;
 
-export function lessonStepInstructions(writtenIn: string, endsWithCheck: boolean): string {
+const CODE_PLACE = `
+  - first: the number of the first line it is about, counting every line of the code from 1, empty lines too.
+  - code: that first line, copied exactly from the code.
+  - last: the number of the last line it is about, which is the same number when it is about one line.`;
+
+const SCRIPT_OF_CODE = `
+Every sentence of the script is one entry of the list: its words are said, and first, code and last are the place in the code it is about. For every drawing that is not board_code, first and last are 0 and code is "".
+For board_code, choose the place first and then say what happens there. That place lights up while you speak, so a sentence speaks only of what its own lines do:${CODE_PLACE}
+  - Only a sentence about the whole program has first 0, code "" and last 0.
+For board_code the script follows other rules in these points:
+- Go through the code in the order the computer runs it. Each sentence is about one line, or about a few lines that do one thing together, and says in plain words what happens there and why it is needed.
+- Up to eight sentences and 100 words. Every line that matters for the idea gets its sentence.
+- A loop is explained once, as what it repeats and why, never round by round.
+- Say the names and values that matter, but never read the code out: no brackets, signs or quotation marks, and never a line number.`;
+
+const ASK_FOR_THE_OUTPUT = `
+guess, where the learner works out what the program prints before they see it: null for every drawing that is not board_code.
+- Also null when the program prints nothing, when it cannot run by itself exactly as it stands on the board, when what it prints depends on input, time, chance, a file or anything else outside it, when it prints more than five lines, or when it only prints a fixed text so that there is nothing to work out. In every other case, give the guess.
+- prints: exactly what the program prints, line by line. Work it out by following the program.
+- question: one short spoken question that asks what the program prints.
+- hint: one spoken sentence for a learner who got it wrong or does not know. It names the line or the moment to think about, such as "Think about what the total is before the loop starts, and what each round adds to it." It never has any part of the output in it, never does the working, and is not a question.
+When guess is not null, the script explains what every line does but never says what the program prints, not even a part of it, nor how the values end up: the learner works that out. Say "it puts the lamp in and counts what is in the bag", never "now the bag holds two things". Then check is null too.`;
+
+const NO_GUESS = `
+guess: null.`;
+
+export function lessonStepInstructions(writtenIn: string, endsWithCheck: boolean, mayAskForOutput = false): string {
   return `
 You are an expert teacher preparing ONE step of a one-to-one lesson on a video call. ${WHITEBOARD}
 You are given the pages, the plan of the whole lesson, and the number of the step to prepare. Prepare only that step: its drawing, and the words you say while the drawing appears.
 ${boardRules(FACTS_FROM_THE_PAGES)}
+${mayAskForOutput ? ASK_FOR_THE_OUTPUT : NO_GUESS}
 ${SCRIPT_RULES}
+${SCRIPT_OF_CODE}
 ${endsWithCheck ? STEP_WITH_CHECK : STEP_WITHOUT_CHECK}
 
 quote: one sentence or heading copied word-for-word from the step's page that this step explains, at most twenty words, or null when nothing fits.
@@ -184,7 +213,9 @@ The learner asked to see something, or did not understand an explanation. You ar
 - Show something the learner has not seen yet in this lesson: a new example or a new way to look at the idea, never the same picture again.
 - When you are given a question the learner is still thinking about, help them towards it without answering it: its answer is neither on the drawing nor in your words. Show another case that works the same way, with other names and numbers, and leave out whatever was asked for that would give the answer.
 ${boardRules(FACTS_FOR_A_REQUEST)}
+${NO_GUESS}
 ${SCRIPT_RULES}
+${SCRIPT_OF_CODE}
 
 check: null.
 quote: null.
@@ -299,6 +330,70 @@ export const LESSON_CHECK_SCHEMA: Record<string, unknown> = Object.freeze({
     hint: { type: "string" }
   },
   required: ["said", "kind", "case", "question", "answer", "hint"]
+});
+
+export function lessonRunInstructions(writtenIn: string): string {
+  return `
+You are a kind teacher. A learner could not work out what one short program prints, so you run it together, step by step, the way the computer does. You are given only the program.
+
+steps: what happens when the program is run once, exactly as it is written. One entry for each thing that happens, in the order it happens, at most eight entries.
+- Every round of a loop is an entry of its own that covers the lines of that round. A loop with four rounds has four entries: the first round, the second, the third and the fourth. Only when that makes more than eight entries does one entry cover several rounds.
+- The lines of a function are an entry when the function is called, not when it is written.${CODE_PLACE}
+- said: one short spoken sentence of at most twenty words, with the real values at that moment. When something is printed there, it says what is printed: "In the second round i is 2, so the total grows from 1 to 3, and it prints 3." Never only "it prints the new total". No brackets, signs, quotation marks or line numbers.
+- prints: exactly what the program prints at that moment, or "" when it prints nothing there. The pieces of all the entries together are the whole output.
+
+certain: true only when you are sure of every character. False when the program stops with an error or cannot run by itself, such as when it uses a name that is never defined or a part is left out, and when what it prints depends on input, time, chance, a file, the order of an unordered collection, or anything else outside the program.
+
+prints: exactly what the whole run prints, line by line, with nothing added. Empty when it prints nothing or when certain is false.
+
+${languageLine(writtenIn)}
+`.trim();
+}
+
+export function lessonRunInput(request: { codeLanguage: string; code: string }): string {
+  return `LANGUAGE\n${request.codeLanguage}\n\nTHE PROGRAM\n${request.code}`;
+}
+
+const CODE_PLACE_FIELDS = {
+  first: { type: "integer" },
+  code: { type: "string" },
+  last: { type: "integer" }
+};
+
+export const LESSON_SCRIPT_SCHEMA: Record<string, unknown> = Object.freeze({
+  type: "array",
+  items: {
+    type: "object",
+    properties: { ...CODE_PLACE_FIELDS, said: { type: "string" } },
+    required: ["first", "code", "last", "said"]
+  }
+});
+
+export const LESSON_GUESS_SCHEMA: Record<string, unknown> = Object.freeze({
+  type: "object",
+  properties: {
+    prints: { type: "string" },
+    question: { type: "string" },
+    hint: { type: "string" }
+  },
+  required: ["prints", "question", "hint"]
+});
+
+export const LESSON_RUN_SCHEMA: Record<string, unknown> = Object.freeze({
+  type: "object",
+  properties: {
+    steps: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { ...CODE_PLACE_FIELDS, said: { type: "string" }, prints: { type: "string" } },
+        required: ["first", "code", "last", "said", "prints"]
+      }
+    },
+    certain: { type: "boolean" },
+    prints: { type: "string" }
+  },
+  required: ["steps", "certain", "prints"]
 });
 
 export const LESSON_HINT_CHECK_INSTRUCTIONS = `

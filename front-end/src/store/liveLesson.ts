@@ -20,7 +20,15 @@ import {
 import { boardBlockFromTool, isBoardTool, type BoardBlock } from "@/lib/board/blocks";
 import { unreadableSteps } from "@/lib/board/math";
 import { pieceTexts } from "@/lib/board/pieces";
-import { BOARD_NOT_SHOWN, BOARD_SHOWN, codeShownNote, mathShownNote } from "@/lib/board/teacherNotes";
+import { followPieces, followSentences } from "@/lib/board/following";
+import { walkKey, type GuessedCode } from "@/lib/board/outputGuess";
+import {
+  BOARD_NOT_SHOWN,
+  BOARD_SHOWN,
+  codeShownNote,
+  mathShownNote,
+  walkThroughNote
+} from "@/lib/board/teacherNotes";
 import {
   type LessonOutline,
   BEGIN_PROMPT,
@@ -94,7 +102,7 @@ import {
   type LiveHealthKind,
   type LiveUsageReport
 } from "@/services/liveApi";
-import { settleCodeOutput } from "./boardCode";
+import { settleCodeOutput, settleOpenGuesses } from "./boardCode";
 import { useBoardStore } from "./boardStore";
 import { useChatStore } from "./chatStore";
 import { useDocumentStore } from "./documentStore";
@@ -405,6 +413,21 @@ class LiveLesson {
     const waiting = options.asksForHelp ? this.plan.stillAsked() : null;
     if (waiting) connection.addLearnerText(whileTheQuestionWaits(waiting));
     connection.sendLearnerText(trimmed, options.spokenOnly);
+    return true;
+  }
+
+  guessedOnBoard(note: string, settled: boolean): void {
+    if (settled) this.plan.ask(null);
+    else this.plan.hintGiven();
+    this.sendText(note, { hidden: true });
+  }
+
+  walkThrough(block: GuessedCode): boolean {
+    if (!this.sendText(walkThroughNote(block), { hidden: true })) return false;
+    this.plan.ask(null);
+    const sentences = block.guess.walk.map(({ said }) => said);
+    useBoardStore.getState().walkThrough(block.id);
+    this.boardPacer.follow(walkKey(block.id), sentences, followSentences(sentences));
     return true;
   }
 
@@ -843,9 +866,12 @@ class LiveLesson {
     const pieces = pieceTexts(block);
     const paced = pieces !== null && pieces.length > 1;
     useBoardStore.getState().add(block, paced);
-    if (paced) this.boardPacer.follow(block.id, pieces);
+    if (paced) {
+      this.boardPacer.follow(block.id, pieces, block.kind === "code" ? followSentences(pieces) : followPieces(pieces));
+    }
     if (block.kind === "math") return mathShownNote(await unreadableSteps(block.steps));
     if (block.kind !== "code") return BOARD_SHOWN;
+    if (block.guess) return BOARD_SHOWN;
     if (block.predict) return codeShownNote(block, "", "none", false);
     const outcome = await settleCodeOutput(block);
     return codeShownNote(block, outcome.output, outcome.problem, outcome.ran);
@@ -942,6 +968,7 @@ class LiveLesson {
     if (number >= outline.steps.length - 1) planNextPartAhead();
     const teacherAsks = useSessionStore.getState().teacherAsks;
     const asked = this.plan.feedbackOwedOn();
+    settleOpenGuesses();
     const step = await this.plan.stepWithin(number, LIVE_PLAN_STEP_WAIT_MS);
     if (generation !== this.generation) return "";
     const block = step ? plannedBlock(step, blockId, teacherAsks && step.check !== null).block : undefined;

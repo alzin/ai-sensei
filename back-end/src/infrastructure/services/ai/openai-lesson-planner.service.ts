@@ -2,6 +2,7 @@ import OpenAI from "openai";
 import type { EnvConfig } from "@/config/env.config";
 import {
   LESSON_CHECK_SCHEMA,
+  LESSON_GUESS_SCHEMA,
   LESSON_HINT_CHECK_INSTRUCTIONS,
   LESSON_HINT_CHECK_MAX_OUTPUT_TOKENS,
   LESSON_HINT_CHECK_SCHEMA,
@@ -20,7 +21,12 @@ import {
   LESSON_PLAN_TIMEOUT_MS,
   LESSON_STEP_MAX_OUTPUT_TOKENS,
   LESSON_STEP_REASONING_EFFORT,
+  LESSON_RUN_MAX_OUTPUT_TOKENS,
+  LESSON_RUN_SCHEMA,
+  LESSON_SCRIPT_SCHEMA,
   PLANNED_BOARD_TOOL_DEFINITIONS,
+  lessonRunInput,
+  lessonRunInstructions,
   lessonDrawingInput,
   lessonDrawingInstructions,
   lessonHintCheckInput,
@@ -33,12 +39,24 @@ import {
   lessonOutlineInstructions,
   lessonStepInstructions
 } from "@/config/lesson-plan.config";
-import type { LessonCheck, LessonOutline, LessonStep } from "@/domain/entities/lesson-plan";
+import { LIVE_TOOL_BOARD_CODE } from "@/config/live-lesson.config";
+import type { LessonCheck, LessonOutline, LessonStep, OutputGuess } from "@/domain/entities/lesson-plan";
 import { UpstreamError } from "@/domain/errors/app-error";
+import { languageOfCode } from "@/domain/logic/code-language";
+import {
+  linesOfSentences,
+  tidyOutput,
+  walkThrough,
+  worthGuessing,
+  type CopiedSentence,
+  type CopiedWalkStep
+} from "@/domain/logic/code-walk";
 import type { LessonBrains } from "@/domain/logic/lesson-brains";
 import { askedAboutACase } from "@/domain/logic/lesson-check";
 import type { AiUsage } from "@/domain/services/ai-usage";
 import type {
+  AskedOutput,
+  CodeRunRequest,
   LessonDrawingRequest,
   LessonCheckRequest,
   LessonHintRequest,
@@ -46,7 +64,8 @@ import type {
   LessonOutlineRequest,
   LessonPlanner,
   LessonStepRequest,
-  Planned
+  Planned,
+  PlannedLessonStep
 } from "@/domain/services/lesson-planner";
 import { firstToAnswer } from "./first-to-answer";
 import { strictSchema, withoutNulls } from "./strict-json-schema";
@@ -81,8 +100,47 @@ interface PlannedCheck extends LessonCheck {
   readonly case?: string;
 }
 
-interface PlannedStep extends Omit<LessonStep, "check"> {
+interface PlannedGuess {
+  readonly prints: string;
+  readonly question: string;
+  readonly hint: string;
+}
+
+interface PlannedRun {
+  readonly steps?: ReadonlyArray<CopiedWalkStep>;
+  readonly certain?: boolean;
+  readonly prints?: string;
+}
+
+interface PlannedStep extends Pick<LessonStep, "board" | "quote"> {
+  readonly script: ReadonlyArray<CopiedSentence>;
+  readonly guess: PlannedGuess | null;
   readonly check: PlannedCheck | null;
+}
+
+const LEFT_TO_THE_LESSON: ReadonlySet<string> = new Set(["learner_predicts"]);
+
+function drawnWith(tool: string, args: Record<string, unknown>): Record<string, unknown> {
+  const given = withoutNulls(args) as Record<string, unknown>;
+  const drawn = Object.fromEntries(Object.entries(given).filter(([name]) => !LEFT_TO_THE_LESSON.has(name)));
+  if (tool !== LIVE_TOOL_BOARD_CODE) return drawn;
+  return { ...drawn, language: languageOfCode(String(drawn.language ?? ""), String(drawn.code ?? "")) };
+}
+
+function codeLinesOf(tool: string, args: Record<string, unknown>): string[] {
+  return tool === LIVE_TOOL_BOARD_CODE && typeof args.code === "string" ? args.code.split(/\r?\n/) : [];
+}
+
+function askedOutput(guess: PlannedGuess | null, code: ReadonlyArray<string>): AskedOutput | undefined {
+  if (!guess || code.length === 0 || !guess.question.trim()) return undefined;
+  if (!worthGuessing(guess.prints)) return undefined;
+  return { prints: tidyOutput(guess.prints), question: guess.question.trim(), hint: spoken(guess.hint) };
+}
+
+function guessFrom({ steps = [], certain, prints = "" }: PlannedRun, code: ReadonlyArray<string>): OutputGuess | null {
+  const said = steps.map((step) => ({ ...step, said: spoken(step.said) }));
+  const walk = walkThrough(said, prints, code);
+  return certain === true && worthGuessing(prints) && walk.length > 0 ? { prints: tidyOutput(prints), walk } : null;
 }
 
 function writtenCheck(check: Partial<PlannedCheck>): LessonCheck | null {
@@ -111,13 +169,14 @@ const STEP_SCHEMA: Record<string, unknown> = {
   properties: {
     explanation: { type: "string" },
     board: boardSchema(),
-    script: { type: "array", items: { type: "string" } },
+    guess: { anyOf: [LESSON_GUESS_SCHEMA, { type: "null" }] },
+    script: LESSON_SCRIPT_SCHEMA,
     check: {
       anyOf: [LESSON_CHECK_SCHEMA, { type: "null" }]
     },
     quote: { type: ["string", "null"] }
   },
-  required: ["explanation", "board", "script", "check", "quote"]
+  required: ["explanation", "board", "guess", "script", "check", "quote"]
 };
 
 function strictUnion(schema: Record<string, unknown>): Record<string, unknown> {
@@ -138,6 +197,7 @@ export class OpenAiLessonPlannerService implements LessonPlanner {
   private readonly hintCheckSchema = strictSchema(LESSON_HINT_CHECK_SCHEMA);
   private readonly questionCheckSchema = strictSchema(LESSON_QUESTION_CHECK_SCHEMA);
   private readonly questionSchema = strictSchema(LESSON_CHECK_SCHEMA);
+  private readonly runSchema = strictSchema(LESSON_RUN_SCHEMA);
 
   constructor(
     config: Pick<EnvConfig, "OPENAI_API_KEY">,
@@ -162,13 +222,17 @@ export class OpenAiLessonPlannerService implements LessonPlanner {
     return { value: { language, topic: planned.value.topic, steps }, usage: planned.usage };
   }
 
-  async step(request: LessonStepRequest): Promise<Planned<LessonStep>> {
+  async step(request: LessonStepRequest): Promise<Planned<PlannedLessonStep>> {
     const plan = request.outline.steps
       .map((step, index) => `${index + 1}. ${step.title} (page ${step.page}): ${step.idea} Drawing: ${step.visual}`)
       .join("\n");
     const endsWithCheck = request.outline.steps[request.step - 1]?.check ?? false;
     return this.prepared(
-      lessonStepInstructions(lessonLanguage(request.language, request.outline.language), endsWithCheck),
+      lessonStepInstructions(
+        lessonLanguage(request.language, request.outline.language),
+        endsWithCheck,
+        request.mayAskForOutput
+      ),
       `${request.material}\n\nTHE PLAN OF THE LESSON\n${plan}\n\nPrepare step ${request.step}.`,
       request.brain
     );
@@ -180,7 +244,21 @@ export class OpenAiLessonPlannerService implements LessonPlanner {
       lessonDrawingInput(request),
       request.brain
     );
-    return { value: { ...planned.value, check: null, quote: null }, usage: planned.usage };
+    return { value: { ...planned.value, guess: undefined, check: null, quote: null }, usage: planned.usage };
+  }
+
+  async run(request: CodeRunRequest): Promise<Planned<OutputGuess | null>> {
+    const planned = await this.structured<PlannedRun>({
+      name: "lesson_code_run",
+      instructions: lessonRunInstructions(lessonLanguage(request.language, request.planLanguage)),
+      input: lessonRunInput(request),
+      schema: this.runSchema,
+      maxOutputTokens: LESSON_RUN_MAX_OUTPUT_TOKENS,
+      reasoningEffort: LESSON_STEP_REASONING_EFFORT,
+      timeoutMs: LESSON_HINT_TIMEOUT_MS,
+      brain: request.brain
+    });
+    return { value: guessFrom(planned.value, request.code.split(/\r?\n/)), usage: planned.usage };
   }
 
   async questionSaysBack(request: LessonCheckRequest): Promise<Planned<boolean>> {
@@ -239,7 +317,7 @@ export class OpenAiLessonPlannerService implements LessonPlanner {
     return { value: spoken(planned.value.hint ?? ""), usage: planned.usage };
   }
 
-  private async prepared(instructions: string, input: string, brain?: string): Promise<Planned<LessonStep>> {
+  private async prepared(instructions: string, input: string, brain?: string): Promise<Planned<PlannedLessonStep>> {
     const planned = await this.structured<PlannedStep>({
       name: "lesson_step",
       instructions,
@@ -249,11 +327,16 @@ export class OpenAiLessonPlannerService implements LessonPlanner {
       reasoningEffort: LESSON_STEP_REASONING_EFFORT,
       brain
     });
-    const { board, script, check, quote } = planned.value;
+    const { board, guess, script, check, quote } = planned.value;
+    const args = drawnWith(board.tool, board.args);
+    const sentences = script.map((sentence) => ({ ...sentence, said: spoken(sentence.said) })).filter(({ said }) => said);
+    const code = codeLinesOf(board.tool, args);
     return {
       value: {
-        board: { tool: board.tool, args: withoutNulls(board.args) as Record<string, unknown> },
-        script: script.map(spoken).filter(Boolean),
+        board: { tool: board.tool, args },
+        script: sentences.map(({ said }) => said),
+        lines: code.length > 0 ? linesOfSentences(sentences, code) : undefined,
+        guess: askedOutput(guess, code),
         check: check && askedAboutACase(check.case ?? "", check),
         quote
       },

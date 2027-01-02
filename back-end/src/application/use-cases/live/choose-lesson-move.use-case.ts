@@ -13,6 +13,7 @@ export interface ChooseLessonMoveInput {
   readonly steps: string[];
   readonly onBoard: number;
   readonly asked?: Partial<AskedQuestion> | null;
+  readonly walkReady?: boolean;
   readonly spoken: SpokenLine[];
   readonly brain?: string;
 }
@@ -35,13 +36,15 @@ export class ChooseLessonMoveUseCase {
     if (!this.enabled) throw new NotFoundError("This lesson style is not available.");
 
     const startedAt = Date.now();
+    const asked = stillAsked(input.asked);
     const chosen = await this.director.move({
       language: input.language,
       planLanguage: input.planLanguage,
       topic: input.topic,
       steps: input.steps,
       onBoard: input.onBoard,
-      asked: stillAsked(input.asked),
+      asked,
+      walkReady: asked !== null && input.walkReady === true,
       spoken: input.spoken,
       ...askedBrain(input)
     });

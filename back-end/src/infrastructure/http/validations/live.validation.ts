@@ -93,6 +93,12 @@ const teacherAsks: ValidationChain = body("teacherAsks")
   .withMessage("teacherAsks must be a boolean.")
   .toBoolean();
 
+const walkReady: ValidationChain = body("walkReady")
+  .customSanitizer((value) => (value === undefined ? false : value))
+  .isBoolean()
+  .withMessage("walkReady must be a boolean.")
+  .toBoolean();
+
 function planText(field: string, max: number): ValidationChain {
   return body(field)
     .isString()
@@ -135,6 +141,7 @@ export const livePlanStepValidation: RequestHandler[] = [
   documentId,
   ...selectedPages,
   language,
+  teacherAsks,
   body("step")
     .isInt({ min: 1, max: LESSON_PLAN_MAX_STEPS })
     .withMessage("step must be a step of the lesson plan.")
@@ -239,6 +246,7 @@ export const duplexMoveValidation: RequestHandler[] = [
     .toInt(),
   planTextIfGiven("asked.question", MAX_PLAN_SENTENCE_LENGTH),
   planTextIfGiven("asked.answer", MAX_PLAN_SENTENCE_LENGTH),
+  walkReady,
   body("spoken")
     .customSanitizer((value) => (value === undefined ? [] : value))
     .isArray({ max: MAX_SPOKEN_LINES })

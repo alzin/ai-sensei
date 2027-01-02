@@ -1,4 +1,5 @@
 import { hasKnownOutput, type CodeBlock, type RunProblem } from "@/lib/board/blocks";
+import { isGuessOpen } from "@/lib/board/outputGuess";
 import { canRun, runJavaScript } from "@/lib/board/runCode";
 import { useBoardStore } from "./boardStore";
 
@@ -6,6 +7,13 @@ export interface CodeOutcome {
   output: string;
   problem: RunProblem;
   ran: boolean;
+}
+
+export function settleOpenGuesses(): boolean {
+  const { blocks, settleGuess } = useBoardStore.getState();
+  const open = blocks.filter(isGuessOpen);
+  open.forEach((block) => settleGuess(block.id, "shown"));
+  return open.length > 0;
 }
 
 export async function settleCodeOutput(block: CodeBlock): Promise<CodeOutcome> {

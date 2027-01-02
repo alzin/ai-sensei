@@ -329,7 +329,8 @@ export const LIVE_LESSON_TOOLS: ReadonlyArray<Record<string, unknown>> = Object.
     parameters: {
       type: "object",
       properties: {
-        language: { type: "string", description: "The language name in lower case, such as javascript, python, rust." },
+        language: { type: "string", description:
+            "The language this code is really written in, in lower case, such as python, java, rust or javascript." },
         code: { type: "string", description: "The code, with line breaks and indentation." },
         expected_output: {
           type: "string",

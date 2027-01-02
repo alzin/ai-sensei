@@ -19,6 +19,7 @@ export function pieceTexts(block: BoardBlock): string[] | null {
   if (block.kind === "math") return block.steps.map((step) => `${step.note} ${step.math}`);
   if (block.kind === "graph") return block.graph === "function" ? null : block.labels;
   if (block.kind === "sketch") return block.shapes.map(shapeText);
+  if (block.kind === "code" && block.explained.length > 0) return block.explained.map(({ said }) => said);
   return null;
 }
 

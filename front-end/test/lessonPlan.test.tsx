@@ -329,11 +329,11 @@ describe("drawings made from a prepared step", () => {
     quote: null
   };
 
-  it("lets the learner guess the output only in a lesson with questions", () => {
-    const guessed = blockOf(code, true);
-    const shown = blockOf(code, false);
-    assert.ok(guessed.kind === "code" && guessed.predict);
-    assert.ok(shown.kind === "code" && !shown.predict);
+  it("leaves the output to the card when the step has nothing to guess", () => {
+    for (const learnerAnswers of [true, false]) {
+      const block = blockOf(code, learnerAnswers);
+      assert.ok(block.kind === "code" && !block.predict && block.guess === null);
+    }
   });
 
   it("lays a picture of named areas out without any positions from the planner", () => {

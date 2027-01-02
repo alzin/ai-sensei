@@ -4,9 +4,9 @@ import {
   DUPLEX_MOVE_MAX_OUTPUT_TOKENS,
   DUPLEX_MOVE_REASONING_EFFORT,
   DUPLEX_MOVE_TIMEOUT_MS,
-  LESSON_MOVE_SCHEMA,
   lessonMoveInput,
-  lessonMoveInstructions
+  lessonMoveInstructions,
+  lessonMoveSchema
 } from "@/config/duplex-lesson.config";
 import { lessonLanguage } from "@/config/lesson-plan.config";
 import type { LessonBrains } from "@/domain/logic/lesson-brains";
@@ -34,7 +34,8 @@ function chosenFrom(text: string): ChosenMove {
 
 export class OpenAiLessonDirectorService implements LessonDirector {
   private readonly client: OpenAI;
-  private readonly schema = strictSchema(LESSON_MOVE_SCHEMA);
+  private readonly schema = strictSchema(lessonMoveSchema(false));
+  private readonly schemaWithWalk = strictSchema(lessonMoveSchema(true));
 
   constructor(
     config: Pick<EnvConfig, "OPENAI_API_KEY">,
@@ -51,7 +52,10 @@ export class OpenAiLessonDirectorService implements LessonDirector {
         messages: [
           {
             role: "developer",
-            content: lessonMoveInstructions(lessonLanguage(request.language, request.planLanguage))
+            content: lessonMoveInstructions(
+              lessonLanguage(request.language, request.planLanguage),
+              request.walkReady
+            )
           },
           { role: "user", content: lessonMoveInput(request) }
         ],
@@ -60,14 +64,18 @@ export class OpenAiLessonDirectorService implements LessonDirector {
         max_completion_tokens: DUPLEX_MOVE_MAX_OUTPUT_TOKENS,
         response_format: {
           type: "json_schema",
-          json_schema: { name: "lesson_move", schema: this.schema, strict: true }
+          json_schema: {
+            name: "lesson_move",
+            schema: request.walkReady ? this.schemaWithWalk : this.schema,
+            strict: true
+          }
         }
       } as never,
       { timeout: DUPLEX_MOVE_TIMEOUT_MS }
     )) as unknown as ChatReply;
     const chosen = chosenFrom(completion.choices[0]?.message?.content ?? "");
     return {
-      value: lessonMoveFrom(chosen, request.steps.length),
+      value: lessonMoveFrom(chosen, request.steps.length, request.walkReady),
       usage: {
         model,
         inputTokens: completion.usage?.prompt_tokens ?? 0,

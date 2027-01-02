@@ -96,6 +96,27 @@ export interface PatternBlock {
   examples: string[];
 }
 
+export interface LineSpan {
+  first: number;
+  last: number;
+}
+
+export interface CodeSentence extends LineSpan {
+  said: string;
+}
+
+export interface WalkStep extends CodeSentence {
+  prints: string;
+}
+
+export interface OutputGuess {
+  prints: string;
+  hint: string;
+  walk: WalkStep[];
+}
+
+export type Guessing = "none" | "open" | "missed" | "walking" | "right" | "shown";
+
 export interface CodeBlock {
   kind: "code";
   id: string;
@@ -105,6 +126,9 @@ export interface CodeBlock {
   predict: boolean;
   output: string | null;
   problem: RunProblem;
+  explained: CodeSentence[];
+  guess: OutputGuess | null;
+  guessing: Guessing;
 }
 
 export interface QuestionBlock {
@@ -338,7 +362,10 @@ function codeFrom(id: string, input: Fields): BoardDraft {
       expectedOutput,
       predict: input.learner_predicts === true && hasKnownOutput({ language, expectedOutput }),
       output: null,
-      problem: "none"
+      problem: "none",
+      explained: [],
+      guess: null,
+      guessing: "none"
     }
   };
 }

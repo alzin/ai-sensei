@@ -1,7 +1,7 @@
 import type { AskedQuestion } from "@/domain/entities/lesson-plan";
 import type { Planned } from "@/domain/services/lesson-planner";
 
-export type LessonMoveKind = "next" | "step" | "draw" | "go" | "end" | "reply";
+export type LessonMoveKind = "next" | "step" | "draw" | "walk" | "go" | "end" | "reply";
 
 export interface LessonMove {
   readonly kind: LessonMoveKind;
@@ -22,6 +22,7 @@ export interface LessonMoveRequest {
   readonly steps: ReadonlyArray<string>;
   readonly onBoard: number;
   readonly asked: AskedQuestion | null;
+  readonly walkReady: boolean;
   readonly spoken: ReadonlyArray<SpokenLine>;
   readonly brain?: string;
 }

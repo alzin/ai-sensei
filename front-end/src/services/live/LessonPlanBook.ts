@@ -115,6 +115,10 @@ export class LessonPlanBook {
     return null;
   }
 
+  hintGiven(): void {
+    this.hinted = true;
+  }
+
   stillAsked(): LessonCheck | null {
     return this.settled ? null : this.asked;
   }
