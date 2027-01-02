@@ -577,6 +577,40 @@ test("each video teacher arrives with their own face", async () => {
   assert.deepEqual(faces, ["face-2", "builtin_claire_v1", "builtin_james_v1"]);
 });
 
+function refused(code: string): Response {
+  return new Response(JSON.stringify({ error: { type: "rate_limit_error", code } }), { status: 429 });
+}
+
+test("a teacher asked for too soon after another one still arrives", async () => {
+  const answers = [
+    refused("rate_limit_exceeded"),
+    refused("capacity_exhausted"),
+    new Response(JSON.stringify({ id: "avrt_2" }), { status: 201 })
+  ];
+  const session = await withFetch(
+    (async () => answers.shift()) as unknown as typeof fetch,
+    () => new HiggsAvatarSessionService(roomSettings, [0, 0]).createSession("claire")
+  );
+  assert.ok("room" in session);
+  assert.equal(session.room.sessionId, "avrt_2");
+});
+
+test("the wait for a teacher ends, and used up credit is not asked for twice", async () => {
+  const asked: Record<string, number> = {};
+  for (const code of ["rate_limit_exceeded", "insufficient_quota"]) {
+    asked[code] = 0;
+    const alwaysRefused = (async () => {
+      asked[code] += 1;
+      return refused(code);
+    }) as typeof fetch;
+    await assert.rejects(
+      () => withFetch(alwaysRefused, () => new HiggsAvatarSessionService(roomSettings, [0, 0]).createSession("james")),
+      new RegExp(code)
+    );
+  }
+  assert.deepEqual(asked, { rate_limit_exceeded: 3, insufficient_quota: 1 });
+});
+
 test("releasing an avatar that already left is not an error", async () => {
   const service = new HiggsAvatarSessionService(roomSettings);
   const answer = (status: number) => (async () => new Response(null, { status })) as typeof fetch;

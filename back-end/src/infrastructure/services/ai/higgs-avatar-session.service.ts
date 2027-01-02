@@ -5,6 +5,7 @@ import {
   AVATAR_ROOM_DESERTED_SECONDS,
   AVATAR_ROOM_MAX_SECONDS,
   AVATAR_ROOM_START_TIMEOUT_MS,
+  AVATAR_ROOM_START_WAITS_MS,
   AVATAR_ROOM_TOKEN_SPARE_SECONDS,
   AVATAR_ROOM_UNUSED_SECONDS,
   AVATAR_TOKEN_TIMEOUT_MS
@@ -18,16 +19,29 @@ const LESSON_IDENTITY = "lesson";
 const ROOM_DOES_NOT_WAIT_FOR_IT = { kind: "agent" };
 const CLAIRE_AVATAR_ID = "builtin_claire_v1";
 const JAMES_AVATAR_ID = "builtin_james_v1";
+const FREE_AGAIN_SOON = new Set(["rate_limit_exceeded", "capacity_exhausted"]);
 
 type HiggsAvatarConfig = Pick<
   EnvConfig,
   "BOSON_API_KEY" | "BOSON_AVATAR_ID" | "LIVEKIT_URL" | "LIVEKIT_API_KEY" | "LIVEKIT_API_SECRET"
 >;
 
+interface SessionAnswer {
+  readonly id: string | null;
+  readonly refusal: string;
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 export class HiggsAvatarSessionService implements AvatarSessionService {
   private readonly avatarIds: Readonly<Record<VideoTeacher, string>>;
 
-  constructor(private readonly config: HiggsAvatarConfig) {
+  constructor(
+    private readonly config: HiggsAvatarConfig,
+    private readonly startWaitsMs: readonly number[] = AVATAR_ROOM_START_WAITS_MS
+  ) {
     this.avatarIds = { video: config.BOSON_AVATAR_ID, claire: CLAIRE_AVATAR_ID, james: JAMES_AVATAR_ID };
   }
 
@@ -38,20 +52,10 @@ export class HiggsAvatarSessionService implements AvatarSessionService {
 
   async createSession(teacher: VideoTeacher): Promise<AvatarSession> {
     const roomName = `lesson-${randomUUID()}`;
-    const response = await this.call(SESSIONS_URL, AVATAR_ROOM_START_TIMEOUT_MS, {
-      method: "POST",
-      body: JSON.stringify(this.sessionRequest(roomName, this.avatarIds[teacher]))
-    });
-    if (!response?.ok) {
-      throw new UpstreamError(`The video teacher could not be started (${response?.status ?? "no answer"}).`);
-    }
-    const body = (await response.json().catch(() => null)) as { id?: unknown } | null;
-    if (typeof body?.id !== "string" || !body.id) {
-      throw new UpstreamError("The video teacher could not be started.");
-    }
+    const sessionId = await this.openSession(JSON.stringify(this.sessionRequest(roomName, this.avatarIds[teacher])));
     return {
       room: {
-        sessionId: body.id,
+        sessionId,
         url: this.config.LIVEKIT_URL,
         token: this.roomToken(roomName, LESSON_IDENTITY, { canPublish: false, canSubscribe: true }),
         avatarIdentity: AVATAR_IDENTITY
@@ -66,6 +70,26 @@ export class HiggsAvatarSessionService implements AvatarSessionService {
     if (!response?.ok && response?.status !== 404) {
       throw new UpstreamError(`The video teacher could not be released (${response?.status ?? "no answer"}).`);
     }
+  }
+
+  private async openSession(request: string): Promise<string> {
+    let answer = await this.askForSession(request);
+    for (const waitMs of this.startWaitsMs) {
+      if (!FREE_AGAIN_SOON.has(answer.refusal)) break;
+      await sleep(waitMs);
+      answer = await this.askForSession(request);
+    }
+    if (!answer.id) throw new UpstreamError(`The video teacher could not be started (${answer.refusal}).`);
+    return answer.id;
+  }
+
+  private async askForSession(request: string): Promise<SessionAnswer> {
+    const response = await this.call(SESSIONS_URL, AVATAR_ROOM_START_TIMEOUT_MS, { method: "POST", body: request });
+    if (!response) return { id: null, refusal: "no answer" };
+    const body = (await response.json().catch(() => null)) as Record<string, any> | null;
+    if (response.ok && typeof body?.id === "string" && body.id) return { id: body.id, refusal: "" };
+    const code = body?.error?.code ?? body?.code;
+    return { id: null, refusal: typeof code === "string" ? code : String(response.status) };
   }
 
   private sessionRequest(roomName: string, avatarId: string): Record<string, unknown> {
