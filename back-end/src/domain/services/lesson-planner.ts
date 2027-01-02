@@ -9,6 +9,7 @@ export interface Planned<T> {
 export interface LessonOutlineRequest {
   readonly material: string;
   readonly language: string;
+  readonly brain?: string;
 }
 
 export interface LessonStepRequest extends LessonOutlineRequest {
@@ -30,11 +31,13 @@ export interface LessonHintRequest {
   readonly question: string;
   readonly answer: string;
   readonly avoid: ReadonlyArray<string>;
+  readonly brain?: string;
 }
 
 export interface LessonCheckRequest {
   readonly script: ReadonlyArray<string>;
   readonly check: LessonCheck;
+  readonly brain?: string;
 }
 
 export interface LessonQuestionRequest extends LessonCheckRequest {

@@ -1,4 +1,5 @@
 import type { StateCreator } from "zustand";
+import { brainAmong } from "@/lib/lessonBrain";
 import { fetchLiveConfig } from "@/services/liveApi";
 import type { SessionStore, UiSlice } from "./types";
 
@@ -16,6 +17,9 @@ export const createUiSlice: StateCreator<SessionStore, [], [], UiSlice> = (set, 
   liveAvailable: false,
   liveOnly: false,
   liveConfigKnown: false,
+  duplexAvailable: false,
+  brainModels: [],
+  brainModel: "",
   pendingQuestion: null,
 
   setError: (error) => set({ error }),
@@ -37,17 +41,22 @@ export const createUiSlice: StateCreator<SessionStore, [], [], UiSlice> = (set, 
     set({ lessonMode });
     get().warmTeacherVideoForDialog();
   },
+  setBrainModel: (brainModel) => set({ brainModel }),
   loadLiveAvailability: async () => {
     const config = await fetchLiveConfig();
     if (!config) {
-      set({ liveAvailable: false, videoTeacherAvailable: false });
+      set({ liveAvailable: false, videoTeacherAvailable: false, duplexAvailable: false, brainModels: [] });
       return;
     }
     set({
       liveAvailable: config.enabled,
       liveOnly: config.only,
       liveConfigKnown: true,
-      videoTeacherAvailable: config.videoTeacher
+      videoTeacherAvailable: config.videoTeacher,
+      duplexAvailable: config.duplex,
+      lessonMode: get().lessonMode === "duplex" && !config.duplex ? "live" : get().lessonMode,
+      brainModels: config.brains,
+      brainModel: brainAmong(get().brainModel, config.brains)
     });
   },
   setSpeechLanguage: (speechLanguage) => set({ speechLanguage })

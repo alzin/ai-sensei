@@ -152,7 +152,7 @@ export function stepWithoutDrawingNote(step: number, outlined: LessonOutlineStep
   return `${BOARD_NOT_SHOWN} The drawing for step ${step} is not ready. Teach this step yourself: "${outlined.title}" on page ${outlined.page}. ${outlined.idea} Call ONE board tool to draw it (${outlined.visual}), then explain what you drew, piece by piece.`;
 }
 
-function drawingOf(block: BoardBlock): string {
+export function drawingOf(block: BoardBlock): string {
   const title = "heading" in block && block.heading ? ` titled "${block.heading}"` : "";
   if (block.kind === "code") return `this ${block.language} code:\n${block.code}\n`;
   if (block.kind === "table") {
@@ -169,7 +169,7 @@ function drawingOf(block: BoardBlock): string {
 const HINT_THAT_FITS_ANY_DRAWING =
   "Look at the drawing once more, piece by piece, and think about what each piece does.";
 
-function hintOf(check: LessonCheck): string {
+export function hintOf(check: LessonCheck): string {
   return check.hint?.trim() || HINT_THAT_FITS_ANY_DRAWING;
 }
 

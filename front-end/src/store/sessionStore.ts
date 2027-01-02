@@ -36,6 +36,9 @@ export const useSessionStore = create<SessionStore>()(
         lessonMode: s.lessonMode,
         liveOnly: s.liveOnly,
         liveConfigKnown: s.liveConfigKnown,
+        duplexAvailable: s.duplexAvailable,
+        brainModels: s.brainModels,
+        brainModel: s.brainModel,
         teacherAsks: s.teacherAsks
       })
     }

@@ -14,6 +14,9 @@ export interface UiSlice {
   liveAvailable: boolean;
   liveOnly: boolean;
   liveConfigKnown: boolean;
+  duplexAvailable: boolean;
+  brainModels: string[];
+  brainModel: string;
   pendingQuestion: string | null;
   setError: (error: string | null) => void;
   setMicProblem: (problem: MicProblem | null) => void;
@@ -24,6 +27,7 @@ export interface UiSlice {
   toggleCaption: () => void;
   setTeacherLook: (look: TeacherLook, onVideo?: boolean) => void;
   setLessonMode: (mode: LessonMode) => void;
+  setBrainModel: (model: string) => void;
   loadLiveAvailability: () => Promise<void>;
   setSpeechLanguage: (speechLanguage: SpeechLanguage) => void;
 }
@@ -31,6 +35,7 @@ export interface UiSlice {
 export interface CallSlice {
   callMode: boolean;
   liveCall: boolean;
+  duplexCall: boolean;
   hasIntroduced: boolean;
   selectedPages: number[];
   pageDialogOpen: boolean;

@@ -5,6 +5,7 @@ import type {
 } from "@/application/services/lesson-material-loader";
 import type { LessonCheck, LessonOutline, LessonStep } from "@/domain/entities/lesson-plan";
 import { NotFoundError, ValidationError } from "@/domain/errors/app-error";
+import { askedBrain } from "@/domain/logic/lesson-brains";
 import { offersTheAnswer, tellingWords, withSafeHint } from "@/domain/logic/lesson-check";
 import type { LessonPlanner } from "@/domain/services/lesson-planner";
 import type { Logger } from "@/domain/services/logger";
@@ -13,6 +14,7 @@ export interface PrepareLessonStepInput extends LessonMaterialRequest {
   readonly language: string;
   readonly outline: LessonOutline;
   readonly step: number;
+  readonly brain?: string;
 }
 
 export class PrepareLessonStepUseCase {
@@ -35,7 +37,8 @@ export class PrepareLessonStepUseCase {
       material: material.text,
       language: input.language,
       outline: input.outline,
-      step: input.step
+      step: input.step,
+      ...askedBrain(input)
     });
     await this.costTracker.track(input.userId, planned.usage);
 
@@ -43,6 +46,7 @@ export class PrepareLessonStepUseCase {
       .scope("live")
       .info(
         `lesson step ${input.step} for document ${material.documentId} · ${planned.value.board.tool} · ` +
+        `${planned.usage.model} · ` +
         `${Date.now() - startedAt}ms`
       );
     const asked = outlined.check ? planned.value.check : null;
@@ -64,7 +68,8 @@ export class PrepareLessonStepUseCase {
         planLanguage: input.outline.language,
         idea,
         script,
-        check: asked
+        check: asked,
+        ...askedBrain(input)
       });
       await this.costTracker.track(input.userId, second.usage);
       this.logger
@@ -83,7 +88,7 @@ export class PrepareLessonStepUseCase {
     asked: LessonCheck
   ): Promise<boolean> {
     if (offersTheAnswer(asked)) return true;
-    const verdict = await this.planner.questionSaysBack({ script, check: asked });
+    const verdict = await this.planner.questionSaysBack({ script, check: asked, ...askedBrain(input) });
     await this.costTracker.track(input.userId, verdict.usage);
     return verdict.value;
   }
@@ -109,7 +114,7 @@ export class PrepareLessonStepUseCase {
     const check = withSafeHint(asked);
     if (!check.hint) return check;
     try {
-      const verdict = await this.planner.hintGivesAway({ script, check });
+      const verdict = await this.planner.hintGivesAway({ script, check, ...askedBrain(input) });
       await this.costTracker.track(input.userId, verdict.usage);
       return verdict.value ? { ...check, hint: "" } : check;
     } catch (error) {
@@ -130,7 +135,8 @@ export class PrepareLessonStepUseCase {
         script,
         question: check.question,
         answer: check.answer,
-        avoid: tellingWords(check)
+        avoid: tellingWords(check),
+        ...askedBrain(input)
       });
       await this.costTracker.track(input.userId, second.usage);
       return { ...check, hint: second.value };

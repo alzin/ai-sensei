@@ -57,17 +57,55 @@ export interface LiveConfig {
   enabled: boolean;
   only: boolean;
   videoTeacher: boolean;
+  duplex: boolean;
+  brains: string[];
+}
+
+export type DuplexOpening = "greeting" | "pages" | "settings" | "reconnect";
+
+export interface DuplexSessionPayload extends LiveSessionPayload {
+  opening: DuplexOpening;
+  sdp: string;
+}
+
+export interface SpokenLine {
+  speaker: "teacher" | "learner";
+  text: string;
+}
+
+export interface LessonMoveRequest {
+  language: SpeechLanguage;
+  planLanguage: string;
+  topic: string;
+  steps: string[];
+  onBoard: number;
+  asked: { question: string; answer: string } | null;
+  spoken: SpokenLine[];
+  brain?: string;
+}
+
+export interface LessonMove {
+  kind: "next" | "step" | "draw" | "end" | "reply";
+  step: number | null;
+  idea: string;
+  show: string;
 }
 
 export async function fetchLiveConfig(): Promise<LiveConfig | null> {
   try {
-    const { data } = await api.get<{ enabled?: boolean; only?: boolean; avatar?: boolean }>(
-      "/api/live/config"
-    );
+    const { data } = await api.get<{
+      enabled?: boolean;
+      only?: boolean;
+      avatar?: boolean;
+      duplex?: boolean;
+      brains?: unknown;
+    }>("/api/live/config");
     return {
       enabled: data.enabled === true,
       only: data.only === true,
-      videoTeacher: data.avatar === true
+      videoTeacher: data.avatar === true,
+      duplex: data.duplex === true,
+      brains: Array.isArray(data.brains) ? data.brains.filter((brain) => typeof brain === "string") : []
     };
   } catch {
     return null;
@@ -83,6 +121,34 @@ export async function createLiveSession(payload: LiveSessionPayload): Promise<Li
       cause: error
     });
   }
+}
+
+export async function createDuplexSession(payload: DuplexSessionPayload): Promise<string> {
+  try {
+    const { data } = await api.post<{ sdp?: string }>("/api/live/duplex/session", payload);
+    if (!data.sdp) throw new Error("The live lesson could not start.");
+    return data.sdp;
+  } catch (error) {
+    throw new Error(extractErrorMessage(error, "The live lesson could not start."), {
+      cause: error
+    });
+  }
+}
+
+export async function chooseLessonMove(request: LessonMoveRequest): Promise<LessonMove | null> {
+  try {
+    const { data } = await api.post<{ move?: LessonMove }>("/api/live/duplex/move", request);
+    return data.move ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function reportDuplexUsage(seconds: number): Promise<void> {
+  return api.post("/api/live/duplex/usage", { seconds }).then(
+    () => undefined,
+    () => undefined
+  );
 }
 
 export async function createTeacherVideoSession(): Promise<string | null> {

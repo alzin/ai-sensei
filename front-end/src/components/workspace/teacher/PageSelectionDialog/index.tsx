@@ -16,6 +16,7 @@ import type { ExtractionState } from "@/types";
 import { parsePageDialogCommand, toGuideLanguage } from "@/voice-guide/commands";
 import { useGuideStep } from "@/voice-guide/useGuideStep";
 import { ExtractionProgressRow } from "./ExtractionProgressRow";
+import { BrainPicker } from "./BrainPicker";
 import { LessonModePicker } from "./LessonModePicker";
 import { PageButton } from "./PageButton";
 import { TeacherPicker } from "./TeacherPicker";
@@ -197,6 +198,8 @@ export function PageSelectionDialog({
           <TeacherPicker />
 
           {callMode ? null : <LessonModePicker />}
+
+          {callMode ? null : <BrainPicker />}
         </div>
 
         <div className={cx(ui.modalActions, "mt-0! shrink-0")}>

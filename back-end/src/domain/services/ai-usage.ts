@@ -10,4 +10,5 @@ export interface AiUsage {
   readonly outputTokens: number;
   readonly cachedInputTokens?: number;
   readonly audio?: AudioTokenUsage;
+  readonly seconds?: number;
 }

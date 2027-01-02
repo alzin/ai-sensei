@@ -21,7 +21,8 @@ export class CostCalculator {
     const rate = this.pricing[usage.model] ?? this.fallback(usage.model);
     const text = CostCalculator.tokensUsd(usage, rate);
     const audio = usage.audio ? CostCalculator.tokensUsd(usage.audio, rate.audio ?? rate) : 0;
-    return text + audio;
+    const duration = ((usage.seconds ?? 0) / 60) * (rate.perMinute ?? 0);
+    return text + audio + duration;
   }
 
   private static tokensUsd(counts: TokenCounts, rate: TokenRate): number {

@@ -1,6 +1,7 @@
 import type { RequestHandler } from "express";
 import { body, type ValidationChain } from "express-validator";
 import { MAX_LESSON_PAGES } from "@/config/constant.config";
+import { DUPLEX_OPENINGS } from "@/config/duplex-lesson.config";
 import { LESSON_PLAN_MAX_STEPS } from "@/config/lesson-plan.config";
 import { handleValidationErrors } from "./handle-validation-errors";
 
@@ -14,6 +15,11 @@ const GAIN_CONTROL_STATES = ["on", "off", "unknown"];
 const MAX_PLAN_TITLE_LENGTH = 120;
 const MAX_PLAN_SENTENCE_LENGTH = 600;
 const LANGUAGE_NAME = /^[\p{L}\p{M} ()-]{0,40}$/u;
+const MAX_SDP_LENGTH = 20_000;
+const MAX_SPOKEN_LINES = 12;
+const MAX_SPOKEN_LINE_LENGTH = 1500;
+const MAX_DUPLEX_SECONDS = 3600;
+const MODEL_NAME = /^[a-z0-9][a-z0-9.-]{0,59}$/;
 
 const documentId: ValidationChain = body("documentId")
   .isString()
@@ -104,11 +110,20 @@ function planTextIfGiven(field: string, max: number): ValidationChain {
     .withMessage(`${field} must be at most ${max} characters.`);
 }
 
+const brain: ValidationChain = body("brain")
+  .optional()
+  .isString()
+  .withMessage("brain must be text.")
+  .bail()
+  .matches(MODEL_NAME)
+  .withMessage("brain must be the name of a model.");
+
 export const livePlanValidation: RequestHandler[] = [
   documentId,
   ...selectedPages,
   language,
   teacherAsks,
+  brain,
   handleValidationErrors
 ];
 
@@ -136,6 +151,7 @@ export const livePlanStepValidation: RequestHandler[] = [
     .isBoolean()
     .withMessage("A step's check must be a boolean.")
     .toBoolean(),
+  brain,
   handleValidationErrors
 ];
 
@@ -148,6 +164,7 @@ export const livePlanDrawingValidation: RequestHandler[] = [
   planText("show", MAX_PLAN_SENTENCE_LENGTH),
   planTextIfGiven("unanswered.question", MAX_PLAN_SENTENCE_LENGTH),
   planTextIfGiven("unanswered.answer", MAX_PLAN_SENTENCE_LENGTH),
+  brain,
   handleValidationErrors
 ];
 
@@ -160,6 +177,63 @@ export const liveSessionValidation: RequestHandler[] = [
     .optional()
     .isIn(["classic", "human", "video"])
     .withMessage("teacher must be classic, human or video."),
+  handleValidationErrors
+];
+
+const teacher: ValidationChain = body("teacher")
+  .optional()
+  .isIn(["classic", "human", "video"])
+  .withMessage("teacher must be classic, human or video.");
+
+export const duplexSessionValidation: RequestHandler[] = [
+  documentId,
+  ...selectedPages,
+  language,
+  teacherAsks,
+  teacher,
+  body("opening")
+    .optional()
+    .isIn([...DUPLEX_OPENINGS])
+    .withMessage("opening must be a known way to open the lesson."),
+  body("sdp")
+    .isString()
+    .withMessage("An sdp offer is required.")
+    .bail()
+    .isLength({ min: 1, max: MAX_SDP_LENGTH })
+    .withMessage("The sdp offer is too long.")
+    .matches(/^v=0/)
+    .withMessage("sdp must be an SDP offer."),
+  handleValidationErrors
+];
+
+export const duplexMoveValidation: RequestHandler[] = [
+  language,
+  languageName("planLanguage"),
+  planText("topic", MAX_PLAN_SENTENCE_LENGTH),
+  body("steps")
+    .isArray({ min: 1, max: LESSON_PLAN_MAX_STEPS })
+    .withMessage(`A lesson plan has 1 to ${LESSON_PLAN_MAX_STEPS} steps.`),
+  planText("steps.*", MAX_PLAN_TITLE_LENGTH),
+  body("onBoard")
+    .isInt({ min: 0, max: LESSON_PLAN_MAX_STEPS })
+    .withMessage("onBoard must be a step of the lesson plan, or 0.")
+    .toInt(),
+  planTextIfGiven("asked.question", MAX_PLAN_SENTENCE_LENGTH),
+  planTextIfGiven("asked.answer", MAX_PLAN_SENTENCE_LENGTH),
+  body("spoken")
+    .customSanitizer((value) => (value === undefined ? [] : value))
+    .isArray({ max: MAX_SPOKEN_LINES })
+    .withMessage(`Send at most ${MAX_SPOKEN_LINES} spoken lines.`),
+  body("spoken.*.speaker")
+    .isIn(["teacher", "learner"])
+    .withMessage("A spoken line is the teacher's or the learner's."),
+  planText("spoken.*.text", MAX_SPOKEN_LINE_LENGTH),
+  brain,
+  handleValidationErrors
+];
+
+export const duplexUsageValidation: RequestHandler[] = [
+  boundedCount("seconds", MAX_DUPLEX_SECONDS),
   handleValidationErrors
 ];
 

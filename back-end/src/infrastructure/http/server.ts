@@ -15,6 +15,8 @@ import type { InternalController } from "@/infrastructure/http/controllers/inter
 import { buildChatRoutes } from "@/infrastructure/http/routes/chat.routes";
 import type { LiveController } from "@/infrastructure/http/controllers/live.controller";
 import { buildLiveRoutes, buildPublicLiveRoutes } from "@/infrastructure/http/routes/live.routes";
+import type { DuplexController } from "@/infrastructure/http/controllers/duplex.controller";
+import { buildDuplexRoutes } from "@/infrastructure/http/routes/duplex.routes";
 import { buildDocumentRoutes } from "@/infrastructure/http/routes/documents.routes";
 import { buildTranscriptionRoutes } from "@/infrastructure/http/routes/transcription.routes";
 import { buildAuthRoutes } from "@/infrastructure/http/routes/auth.routes";
@@ -26,6 +28,7 @@ export interface ServerDependencies {
   documents: DocumentsController;
   chat: ChatController;
   live: LiveController;
+  duplex: DuplexController;
   transcription: TranscriptionController;
   auth: AuthController;
   internal: InternalController;
@@ -65,6 +68,7 @@ export class Server {
     apiRoutes.use(buildDocumentRoutes(this.deps.documents));
     apiRoutes.use(buildChatRoutes(this.deps.chat));
     apiRoutes.use(buildLiveRoutes(this.deps.live));
+    apiRoutes.use(buildDuplexRoutes(this.deps.duplex));
     apiRoutes.use(buildTranscriptionRoutes(this.deps.transcription));
 
     this.app.get("/health", (_req, res) => {

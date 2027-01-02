@@ -281,6 +281,18 @@ function startLanguageBlock(language: string): string {
   return name ? `\nThe learner picked ${name} for this lesson. Start the lesson in ${name}.\n` : "";
 }
 
+export function liveTeacherIdentity(teacher: LiveTeacher | undefined, language: string): string {
+  return [
+    livePersonaBlock,
+    TEACHER_IDENTITY[teacher ?? "classic"],
+    liveLanguageBlock,
+    startLanguageBlock(language),
+    liveVoiceBlock
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
 export function buildLiveTutorInstructions(options: LiveTutorInstructionOptions): string {
   const rulesBlock = options.allowAsking ? liveTeachingBlock : lectureRulesBlock + liveLectureBlock;
   const boardQuestionLine = options.allowAsking ? BOARD_QUESTION_ALLOWED : BOARD_QUESTION_FORBIDDEN;

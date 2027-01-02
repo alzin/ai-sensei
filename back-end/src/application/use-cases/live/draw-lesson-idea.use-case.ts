@@ -5,6 +5,7 @@ import type {
 } from "@/application/services/lesson-material-loader";
 import type { AskedQuestion, LessonStep } from "@/domain/entities/lesson-plan";
 import { NotFoundError } from "@/domain/errors/app-error";
+import { askedBrain } from "@/domain/logic/lesson-brains";
 import { showsTheAnswer } from "@/domain/logic/lesson-check";
 import type { LessonDrawingRequest, LessonPlanner } from "@/domain/services/lesson-planner";
 import type { Logger } from "@/domain/services/logger";
@@ -15,6 +16,7 @@ export interface DrawLessonIdeaInput extends LessonMaterialRequest {
   readonly idea: string;
   readonly show: string;
   readonly unanswered?: Partial<AskedQuestion> | null;
+  readonly brain?: string;
 }
 
 function stillAsked(unanswered: DrawLessonIdeaInput["unanswered"]): AskedQuestion | null {
@@ -43,7 +45,8 @@ export class DrawLessonIdeaUseCase {
       planLanguage: input.planLanguage,
       idea: input.idea,
       show: input.show,
-      unanswered: stillAsked(input.unanswered)
+      unanswered: stillAsked(input.unanswered),
+      ...askedBrain(input)
     });
 
     this.logger

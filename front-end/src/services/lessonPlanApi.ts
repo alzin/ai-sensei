@@ -7,6 +7,7 @@ export interface LessonPlanRequest {
   selectedPages: number[];
   language: SpeechLanguage;
   teacherAsks: boolean;
+  brain?: string;
 }
 
 export interface LessonStepRequest extends LessonPlanRequest {
@@ -22,6 +23,7 @@ export interface LessonDrawingRequest {
   idea: string;
   show: string;
   unanswered: { question: string; answer: string } | null;
+  brain?: string;
 }
 
 export async function fetchLessonOutline(request: LessonPlanRequest): Promise<LessonOutline | null> {
