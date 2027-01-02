@@ -13,8 +13,10 @@ import {
   X
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 import { useAuthStore } from "@/store/authStore";
 import { cx, ui } from "@/lib/uiClasses";
+import { paths } from "@/routes/paths";
 import { BrandLockup } from "@/components/common/BrandMark";
 import { LanguageSwitcher } from "@/components/common/LanguageSwitcher";
 import { GoogleMark } from "./login/GoogleMark";
@@ -248,8 +250,14 @@ export function LoginPage() {
         </section>
       </main>
 
-      <footer className="border-t-2 border-night/10 py-6 text-center text-[0.8rem] text-muted">
-        {t("login.footer")}
+      <footer className="border-t-2 border-night/10 py-6 max-lg:pb-32 text-center text-[0.8rem] text-muted">
+        <p className="m-0">{t("login.footer")}</p>
+        <Link
+          to={paths.seller}
+          className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4 hover:text-night"
+        >
+          {t("seller.link")}
+        </Link>
       </footer>
 
       <TeacherCompanion />
